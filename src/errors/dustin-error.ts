@@ -29,7 +29,17 @@ export type DustinErrorCode =
   | "WRONG_SIGNER"
   | "ACCOUNT_NOT_FOUND"
   | "RESET_SUSPECTED"
-  | "LEDGER_DATA_INVALID";
+  | "LEDGER_DATA_INVALID"
+  // The second Instaward (docs/instaward-2/README.md): the wallet signer, the sponsor policy and
+  // its protocol, and the unsigned-XDR bundle of the CLI.
+  | "WALLET_REJECTED"
+  | "WALLET_ERROR"
+  | "WALLET_SIGNATURE_INVALID"
+  | "SPONSOR_POLICY_REFUSED"
+  | "SPONSOR_DISABLED"
+  | "SPONSOR_UNREACHABLE"
+  | "BUNDLE_INVALID"
+  | "BUNDLE_STALE";
 
 export type ErrorStage =
   "config" | "inspect" | "plan" | "build" | "sponsor" | "submit" | "confirm" | "merge";

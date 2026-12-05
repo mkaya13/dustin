@@ -48,6 +48,7 @@ export function exitCodeFor(error: DustinError): ExitCode {
     case "INVALID_ADDRESS":
     case "CONTRACT_ACCOUNT":
     case "WRONG_SIGNER":
+    case "BUNDLE_INVALID":
       return ExitCode.USAGE;
     // Nothing was signed: no confirmation, or a sponsor or budget precondition failed (canonical
     // decision 5, widened by the builder on 2026-09-28).
@@ -56,6 +57,16 @@ export function exitCodeFor(error: DustinError): ExitCode {
     case "SPONSOR_UNDERFUNDED":
     case "SPONSOR_BUDGET_EXCEEDED":
     case "RESET_SUSPECTED":
+    // The second Instaward, below: a wallet or the sponsor's policy refused before anything of
+    // this run was submitted (the rule at the top returned 5 otherwise), or a bundle is out of date.
+    // falls through
+    case "WALLET_REJECTED":
+    case "WALLET_ERROR":
+    case "WALLET_SIGNATURE_INVALID":
+    case "SPONSOR_POLICY_REFUSED":
+    case "SPONSOR_DISABLED":
+    case "SPONSOR_UNREACHABLE":
+    case "BUNDLE_STALE":
       return ExitCode.NOTHING_EXECUTED;
     case "EXECUTION_INTERRUPTED":
       // The rule above already returned 5 when something was submitted; an interruption before

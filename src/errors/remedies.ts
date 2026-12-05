@@ -50,6 +50,22 @@ export const DEFAULT_REMEDIES: Partial<Readonly<Record<DustinErrorCode, string>>
     "A testnet reset deletes every account a fixture had: build a new fixture with dustin fixture create (new keys, new manifest).",
   LEDGER_DATA_INVALID:
     "Run the command again: Dustin reads the account again, and one Horizon instance may have answered wrongly. If the snapshot or plan came from your own code, fix the value the message names; if Horizon keeps answering it, report it with the account address and that value.",
+  WALLET_REJECTED:
+    "The wallet declined to sign, so nothing more was submitted: look at the report for what already applied, then run the close again and approve each transaction in the wallet, or stop here.",
+  WALLET_ERROR:
+    "Check that the wallet is unlocked, set to the testnet and holds the account being closed, then run the close again; it continues from wherever the account is.",
+  WALLET_SIGNATURE_INVALID:
+    "Use the wallet that holds the account being closed, and one that signs the transaction as it is: a wallet that changes its fee, time bounds or memo before signing produces another transaction.",
+  SPONSOR_POLICY_REFUSED:
+    "The sponsor's policy refused this fee bump; details.guard names the guard (docs/sponsor-policy.md). For a budget, wait for its 24-hour window to move on or ask the sponsor's operator; for any other guard, close with the plan Dustin builds, which the policy accepts.",
+  SPONSOR_DISABLED:
+    "The sponsor's operator switched it off (its kill switch), so nothing was signed: try again later, or use another sponsor.",
+  SPONSOR_UNREACHABLE:
+    "Check the sponsor's URL and that its process is running (dustin sponsor serve), then run the close again.",
+  BUNDLE_INVALID:
+    "Pass the bundle that dustin close --export-unsigned wrote, with each signed transaction added and nothing else changed; when in doubt, export a new one.",
+  BUNDLE_STALE:
+    "The account changed, or the bundle's time bounds passed, since it was exported: export a new bundle, sign it and submit that one.",
 };
 
 /** The fallback for a code without an entry. */

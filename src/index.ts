@@ -56,3 +56,14 @@ export { verifyClosed } from "./execute/verify.js";
 export type { ClosedVerification, VerifyClosedOptions } from "./execute/verify.js";
 export { keypairSigner } from "./sponsor/signer.js";
 export type { Signer } from "./sponsor/signer.js";
+
+// The split signer of the second Instaward (docs/instaward-2/README.md): a SEP-43 wallet signs for
+// the account being closed, and a policy-guarded sponsor process signs the fee bumps.
+export { walletSigner } from "./sponsor/wallet-signer.js";
+export type { WalletSignerOptions } from "./sponsor/wallet-signer.js";
+export { createSponsorService, DEFAULT_SPONSOR_LIMITS } from "./sponsor/service.js";
+export type { SponsorService, SponsorServiceOptions } from "./sponsor/service.js";
+export { connectSponsor, httpSponsorTransport, sponsorSigner } from "./sponsor/remote.js";
+export type { HttpSponsorTransportOptions } from "./sponsor/remote.js";
+export { SEP43_USER_REJECTED, SPONSOR_PROTOCOL_VERSION } from "./sponsor/protocol.js";
+export type * from "./sponsor/protocol.js";
