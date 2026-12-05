@@ -216,7 +216,7 @@ The hashes of these runs are in the story records, next to what each transaction
 
 The second Instaward ([hub](instaward-2/README.md)) asks for one row per guard of the sponsor policy ([`sponsor-policy.md`](sponsor-policy.md)): rows G-01 to G-07. Rows W-01 to W-05 cover the wallet and the signing bundle. Two more rows record the parts that join them: S-HTTP, the sponsor server `dustin sponsor serve`, and P-01, the hosted page's execute path. These fourteen rows are not part of the 32-row D3 matrix above, and its counts stay as they are. Test references follow the legend above; `web/e2e/execute` is `web/e2e/execute.spec.ts`, a Playwright test of the built page in two browser projects.
 
-Each guard row needs an offline test that the guard refuses what it must and signs what it may. A guard that passed on a real close is listed under "Live tests". The live refusals of each guard, recorded through `dustin sponsor serve` with its audit log, are in the evidence package of this Instaward ([`evidence/instaward-2/`](../evidence/instaward-2/README.md)).
+Each guard row needs an offline test that the guard refuses what it must and signs what it may. A guard that passed on a real close is listed under "Live tests". The live refusals of each guard, recorded through `dustin sponsor serve` with its audit log on 2026-12-05, are the run [`20261205T113231Z-e6-guards`](../evidence/runs/20261205T113231Z-e6-guards/summary.md), listed in the evidence package of this Instaward ([`evidence/instaward-2/`](../evidence/instaward-2/README.md#the-sponsor-policys-guards-live-deliverable-2-2026-12-05)).
 
 | Row | Case | Level | Offline tests | Live tests | Status | Notes |
 |---|---|---|---|---|---|---|

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/mkaya13/dustin/actions/workflows/ci.yml/badge.svg)](https://github.com/mkaya13/dustin/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/%40mkaya13%2Fstellar-dustin.svg)](https://www.npmjs.com/package/@mkaya13/stellar-dustin) ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg) ![Network: testnet only](https://img.shields.io/badge/network-testnet%20only-orange.svg)
 
-**Links:** [npm package](https://www.npmjs.com/package/@mkaya13/stellar-dustin) · [Web page](https://dustin-pebk.onrender.com/) (plan in the browser, then close with a wallet) · [Demo video](https://www.youtube.com/watch?v=JoTat4bXGR0) (60 s, YouTube) · [Releases](https://github.com/mkaya13/dustin/releases) · [X](https://x.com/dustin_stellar) · [Issues](https://github.com/mkaya13/dustin/issues)
+**Links:** [npm package](https://www.npmjs.com/package/@mkaya13/stellar-dustin) · [Web page](https://dustin-pebk.onrender.com/) (plan in the browser; the close with a wallet reaches it with the second Instaward's deploy) · [Demo video](https://www.youtube.com/watch?v=JoTat4bXGR0) (60 s, YouTube) · [Releases](https://github.com/mkaya13/dustin/releases) · [X](https://x.com/dustin_stellar) · [Issues](https://github.com/mkaya13/dustin/issues)
 
 Dustin closes messy Stellar testnet accounts: it cancels offers, disposes of leftover balances, removes trustlines and data entries, and merges the account into a destination you choose. Every transaction is fee-bumped by a sponsor, so an account holding zero spendable XLM, which cannot pay for its own teardown, can still be closed. `planClose()` shows the whole ordered plan before anything is signed, so a wallet can offer account closure without sending its users to a web form.
 
@@ -193,7 +193,7 @@ Both snippets type-check with `tsc --strict --module nodenext` (with `@types/nod
 - Before signing, `executeClose()` re-reads the account and plans again. If the plan changed, it stops with status `aborted` and submits nothing; pass `onDrift: "replan"` to continue with the fresh plan.
 - Errors are `DustinError`s with a stable `code`; `remedyOf(error)` gives what to do, and every code is in [docs/errors.md](docs/errors.md). When a run stops on an error after something was submitted, the error carries the report so far in `error.report`.
 - Pass `signal` (an `AbortSignal`) to stop a run at the next safe point; the report then ends with the stop `INTERRUPTED`.
-- The SDK never reads environment variables or `.env`; the CLI does, for `dustin close --execute` only.
+- The SDK never reads environment variables or `.env`; the CLI does, for `dustin close --execute`, `dustin submit` and `dustin sponsor serve` only.
 
 Two programs show the SDK end to end, and CI type-checks both against the package's published types: [examples/close-with-sponsor.ts](examples/close-with-sponsor.ts), the whole close with the typed confirmation, the events, `allowPartial`, `preferDestination` and the error codes; and [examples/plan-a-fixture.ts](examples/plan-a-fixture.ts), which uses the second entry point, `@mkaya13/stellar-dustin/testing`: it builds a messy fixture on the testnet (every key new from `Keypair.random()`, every account funded by Friendbot), checks it against SOW Appendix B with `checkMessyFixture()`, and plans its close offline from the Horizon responses the build recorded (`recordedReader()`).
 
@@ -201,7 +201,7 @@ The [integration notes](docs/integration-notes.md) cover the whole wallet flow: 
 
 ## Web page: plan, then close with a wallet
 
-Paste a testnet account, and the SDK's read-only planner runs in your browser against Horizon (GET requests only) and shows the plan the CLI would print, with the exact commands to run it yourself ([docs/web-demo.md](docs/web-demo.md); added after the first sprint, outside its scope, [ADR-0007](docs/adr/ADR-0007-web-demo-plan-only.md)). Below a CLOSABLE plan, a panel closes the account, the second Instaward's deliverable D1 ([ADR-0009](docs/adr/ADR-0009-web-execute-path.md)): your wallet signs each transaction through a module of the Stellar Wallets Kit (Varial, formerly Freighter, and eleven others), a fee sponsor signs each fee bump (a demo sponsor in the tab, funded by Friendbot, or your own `dustin sponsor serve` on this computer), you type the destination's last four characters, and the receipt lists every hash and Horizon's 404 for the closed account. If the account changed since the plan you approved, nothing is signed. The page never asks for a secret key and stores none. It is hosted at <https://dustin-pebk.onrender.com/> (the production build of `web/`, built by the host from `main`, first deployed by the builder on 2026-10-15), and runs locally too:
+Paste a testnet account, and the SDK's read-only planner runs in your browser against Horizon (GET requests only) and shows the plan the CLI would print, with the exact commands to run it yourself ([docs/web-demo.md](docs/web-demo.md); added after the first sprint, outside its scope, [ADR-0007](docs/adr/ADR-0007-web-demo-plan-only.md)). Below a CLOSABLE plan, a panel closes the account, the second Instaward's deliverable D1 ([ADR-0009](docs/adr/ADR-0009-web-execute-path.md)): your wallet signs each transaction through a module of the Stellar Wallets Kit (Varial, formerly Freighter, and eleven others), a fee sponsor signs each fee bump (a demo sponsor in the tab, funded by Friendbot, or your own `dustin sponsor serve` on this computer), you type the destination's last four characters, and the receipt lists every hash and Horizon's 404 for the closed account. If the account changed since the plan you approved, nothing is signed. The page never asks for a secret key and stores none. It is hosted at <https://dustin-pebk.onrender.com/> (the production build of `web/`, built by the host from `main`, first deployed by the builder on 2026-10-15). **State on 2026-12-05:** the hosted page still serves the plan only; the close panel reaches it when the builder moves the second Instaward's branch to `main` and the host builds it again ([docs/web-demo.md](docs/web-demo.md), decision I2-01). The whole page, the panel included, runs locally:
 
 ```bash
 npm ci && npm run build            # the page imports the built SDK entry, dist/index.js
@@ -234,16 +234,16 @@ The CLI's exit codes ([canonical decision 5](docs/README.md), `src/cli/exit-code
 
 ## What is not handled
 
-Out of scope for this release (SOW section 4.1):
+Out of scope for 0.2.0 (the second Instaward's SOW, [out of scope](docs/instaward-2/sow.md)):
 
 - Mainnet. Testnet only, no real value.
-- Contract accounts (C addresses). Classic G address accounts only.
-- Liquidity pool share withdrawal. Detected and reported, not automated.
-- Multisig accounts with raised thresholds. Detected and reported, not automated.
-- Claimable balance cleanup.
-- Production key management. The sponsor uses an env key for this scope.
-- Wallet UI. A CLI demo is the interface for this scope, integration UI is left to the integrator.
-- Third-party wallet integration work.
+- A hosted fee-bump relay service. The sponsor is a process you run yourself (`dustin sponsor serve`) or the page's demo sponsor.
+- Production custody of the sponsor key. HSM or cloud KMS signing is a design ([docs/sponsor-key-custody.md](docs/sponsor-key-custody.md)), not built; the sponsor's key comes from the environment, `.env` or a hidden prompt.
+- Contract accounts (C addresses), liquidity pool share withdrawal, claimable balances, and multisig accounts with raised thresholds. Detected and reported, not automated, as in 0.1.0.
+- A mediator account for exchange destinations that reject account merges.
+- A wallet's own UI beyond the demo page. Wallets integrate through the SDK and the SEP-43 signer; the page is the demonstration.
+
+0.1.0's list (the first SOW, section 4.1) also left out wallet UI and third-party wallet integration; 0.2.0 adds wallet signing through SEP-43 and the Stellar Wallets Kit.
 
 Limits set by the protocol:
 
@@ -327,7 +327,7 @@ The deliverable tracker of SOW Appendix A, with its evidence links, is in the [e
 | Source and issues | https://github.com/mkaya13/dustin |
 | Releases (the demo video is an asset of `v0.1.0`) | https://github.com/mkaya13/dustin/releases |
 | npm package | https://www.npmjs.com/package/@mkaya13/stellar-dustin |
-| Web page: plan, then close with a wallet (testnet) | https://dustin-pebk.onrender.com/ |
+| Web page: plan, then close with a wallet (testnet; the close reaches the hosted page with the second Instaward's deploy) | https://dustin-pebk.onrender.com/ |
 | Demo video, 60 seconds | https://www.youtube.com/watch?v=JoTat4bXGR0 |
 | X | https://x.com/dustin_stellar |
 | Security reports | [SECURITY.md](SECURITY.md) (GitHub's private vulnerability reporting) |

@@ -49,7 +49,7 @@ This story covers SOW Deliverable 2 (the policy page, the release with provenanc
    - **Met.**
      - The fixture's flags and output lines are those of `src/cli/program.ts` and `src/cli/commands/fixture.ts`. The account's key is read from `keys.json` (`secrets.fixture`) without being printed.
      - The sponsor key comes from the Stellar CLI (`stellar keys generate ... --fund`) or from Stellar Lab.
-     - `sponsor serve`'s start-up lines, origin flag, kill switch and audit log file, the page's panel labels and its receipt export are `<pending: ...>` slots naming stories E6-S3 and E6-S4.
+     - `sponsor serve`'s start-up lines, origin flag, kill switch and audit log file, the page's panel labels and its receipt export were `<pending: ...>` slots naming stories E6-S3 and E6-S4 when the guide was first written; they were filled in once those stories were merged, and the guide's steps 3 and 4b now give them in full, with no slot left (closing review of 2026-12-05).
      - The check reads Horizon's `fee_account`, `source_account` and `fee_charged`.
      - The form has 22 questions, the last three asking for consent.
      - The support guide has the on-call slots and 21 symptoms with their causes and fixes, keyed to `docs/errors.md`. One of them is Chrome's Local Network Access prompt for a public page that calls `127.0.0.1`, which is sourced.
@@ -86,7 +86,7 @@ This story covers SOW Deliverable 2 (the policy page, the release with provenanc
      - **The runbook** covers the npm trusted publisher's fields (direct `npm publish` must be ticked for a configuration created after 2026-09-03, and an unvalidated configuration expires after 48 hours), the environment, "disallow tokens" after the first publish, the granular `NPM_TOKEN` alternative (at most 90 days, "Bypass 2FA"), a release step by step, what to do when a run fails, and the agent's checks.
      - **Checked by** actionlint, with shellcheck, with no finding. It has not run: no tag has been pushed.
 9. AC-E6-S5-9: **Then** `docs/runbooks/wallet-close-recording.md` tells the builder how to record the close from the hosted page with Varial or another kit wallet on testnet: the fixture, the key imported into a throwaway wallet, the demo sponsor, each signature, and the hashes captured. It also gives the 60-second storyboard and where the files go (`evidence/demo/`, the first video's YouTube channel).
-   - **Met.** The import happens off camera. Horizon's records are captured into a run directory before the reset, and the storyboard has seven shots with their captions. The page's labels are marked not final.
+   - **Met.** The import happens off camera. Horizon's records are captured into a run directory before the reset, and the storyboard has seven shots with their captions. The page's labels were marked not final in the first draft; the runbook now quotes the merged panel's labels and carries no such mark (closing review of 2026-12-05).
 10. AC-E6-S5-10: **Then** `docs/runbooks/chapter-lead-message-instaward-2.md` holds the closing message in English and Turkish, with slots for the links.
     - **Met.** It has the before-sending steps. Every link that does not exist yet, every count and date, and the signature are slots. No personal name is in either version.
 11. AC-E6-S5-11: **Then** this story file follows an existing story's structure, with the status `review`.
@@ -161,3 +161,4 @@ This story covers SOW Deliverable 2 (the policy page, the release with provenanc
 ## Change Log
 
 - 2026-12-05: every document of the story, the release workflow, the gates and the link check. Status: review.
+- 2026-12-05, closing review: the notes of AC-E6-S5-4 and AC-E6-S5-9 describe the filled guide and runbook; the release workflow split into a job that runs the gates and packs the tarball and a job that alone may request the identity token and publishes that tarball with no code of the package running (`docs/runbooks/release-0.2.0.md` follows).

@@ -2,9 +2,10 @@
 
 Each directory `evidence/runs/<UTC stamp>/` (for example `20261001T101500Z/`), or `<UTC stamp>-<label>/` when the run was labelled, records one live run on the Stellar testnet against a freshly built fixture. They let the SOW claims (an account with zero spendable XLM closed with sponsor-paid fee bumps; an unclosable item reported with its reason) be checked independently rather than taken on trust.
 
-Two writers produce them:
+Three writers produce them:
 
 - SDK runs: `test/testnet/execute-close.test.ts` with `DUSTIN_EVIDENCE=1`, the close of a `messy` fixture through `executeClose()`. Label `-e3` for the Epic 3 metric close.
+- Page runs (story E6-S6): `web/e2e/live.spec.ts` with `DUSTIN_TESTNET=1 DUSTIN_EVIDENCE=1`, the web page's execute path on a `messy` fixture, driven by Playwright in Chromium against the production build of `web/` served by `vite preview`, with an emulated Varial wallet that signs each inner transaction with the fixture account's key in the test's process. Labels `e6-page-demo` (the demo sponsor in a worker of the page), `e6-page-serve` (the reader's own `dustin sponsor serve`, started by the test on a free loopback port with the page's origin allowed and an audit log) and `e6-page-drift` (the account changed after the plan: the close stops with `PLAN_CHANGED` before the wallet is asked; after "Plan again" it closes). Each holds the page's plan and receipt as text, the report, the wallet's signatures (`wallet-signatures.json`), the sponsor's audit log, the requests the page made (`requests.txt`), Horizon's record of every transaction, the account's 404, and screenshots of the panel.
 - CLI runs: `scripts/evidence-cli.mjs <case>`, each case a run through the real command line (`node dist/cli/main.js`) on a fixture it builds with `dustin fixture create` (the `guards` case needs none: it submits nothing):
 
 | Case | Default label | What the run shows |
@@ -61,6 +62,17 @@ DUSTIN_TESTNET=1 DUSTIN_EVIDENCE=1 npm run test:testnet -- test/testnet/execute-
 ```
 
 The test builds a new fixture, verifies it, plans and executes the close, checks every transaction on Horizon and writes a new directory here; its path is printed at the end. `DUSTIN_EVIDENCE_LABEL=e3` appends `-e3` to the directory name; a label other than lower-case letters, digits and hyphens is refused before any fixture is built. Without `DUSTIN_EVIDENCE=1` the same test runs and writes nothing.
+
+Through the page, the three page runs at once (desktop project only; about four minutes):
+
+```sh
+npm ci && npm run build
+cd web && npm ci && npx playwright install chromium
+npm run build                      # the production build that vite preview serves
+DUSTIN_TESTNET=1 DUSTIN_EVIDENCE=1 npx playwright test e2e/live.spec.ts --project=desktop
+```
+
+Playwright serves the build, each test builds a fresh fixture, and each prints its run directory's path. Without `DUSTIN_EVIDENCE=1` the same tests run and write nothing; without `DUSTIN_TESTNET=1` they are skipped.
 
 Through the command line, one case per run:
 
