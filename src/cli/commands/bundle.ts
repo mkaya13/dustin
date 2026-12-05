@@ -334,7 +334,7 @@ async function submitSponsor(
     return {
       signer: remote.signer,
       key,
-      via: `the sponsor server at ${remote.url}`,
+      via: `signs through the sponsor server at ${remote.url}, under its policy`,
       limits: remoteFeeLimits(remote, baseFee, largest),
     };
   }
@@ -354,7 +354,12 @@ async function submitSponsor(
       },
     );
   }
-  return { signer: secret.feeSponsor, key, via: secret.sponsorSource, limits: null };
+  return {
+    signer: secret.feeSponsor,
+    key,
+    via: `signs with ${secret.sponsorSource}`,
+    limits: null,
+  };
 }
 
 async function submitGuarded(

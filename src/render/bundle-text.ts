@@ -52,6 +52,10 @@ function wrap(text: string, indent: number, first: string): string[] {
 /** A labelled field: two spaces, the label padded to 13 columns, the value wrapped under itself. */
 const field = (label: string, value: string) => wrap(value, 15, `  ${label.padEnd(13)}`);
 
+/** `first` and `text` on one line, as they are, when it fits; otherwise wrapped under `indent`. */
+const kept = (first: string, text: string, indent: number) =>
+  first.length + text.length <= WIDTH ? [first + text] : wrap(text, indent, first);
+
 /** A path as a shell word: as it is when that is safe, else in single quotes. */
 export function shellWord(path: string): string {
   return /^[\w./@%+=:,-]+$/.test(path) ? path : `'${path.replace(/'/g, "'\\''")}'`;
@@ -90,10 +94,10 @@ export function renderBundleExport(bundle: SigningBundle, file: string): string 
   ];
   for (const entry of bundle.transactions) {
     lines.push(
-      ...wrap(
+      ...kept(
+        `  ${txLabel(entry.index, total)}  `,
         `${entry.phase}  ${plural(entry.operations.length, "operation", "operations")}  sequence ${entry.sequence}${carriesMerge(entry) ? "  the merge, which cannot be undone" : ""}`,
         8,
-        `  ${txLabel(entry.index, total)}  `,
       ),
       `        hash  ${entry.hash}`,
     );
@@ -101,7 +105,7 @@ export function renderBundleExport(bundle: SigningBundle, file: string): string 
   lines.push(
     "",
     "Sign each transaction with the key of the account being closed, on the testnet, and put the signed",
-    `envelope (base64 XDR) in the same transaction's "signedXdr" in ${file}; change nothing else.`,
+    'envelope (base64 XDR) in the same transaction\'s "signedXdr" in the file; change nothing else.',
     ...wrap(
       `${LAB_SIGNER_URL}: choose the testnet, paste the transaction's "xdr", sign it with a wallet extension, a hardware wallet or a key, and copy the signed XDR.`,
       16,
@@ -111,9 +115,11 @@ export function renderBundleExport(bundle: SigningBundle, file: string): string 
     "                (or --sign-with-key <identity>; never type a secret key on a command line)",
     "                stellar tx hash --network testnet <xdr> prints the hash to compare with the one above",
     "",
-    "Then submit the bundle; a fee sponsor wraps each transaction in a fee bump and pays every fee:",
-    `  dustin submit ${word} --sponsor-url <url>   with a sponsor server (dustin sponsor serve)`,
-    `  dustin submit ${word}                       with DUSTIN_SPONSOR_SECRET (environment, .env or hidden prompt)`,
+    "Then submit the bundle; a fee sponsor wraps each transaction in a fee bump and pays every fee.",
+    "With a sponsor server (dustin sponsor serve):",
+    `  dustin submit ${word} --sponsor-url <url>`,
+    "With DUSTIN_SPONSOR_SECRET (from the environment, .env or a hidden prompt):",
+    `  dustin submit ${word}`,
     "Dustin never needs the account's secret key for a bundle.",
     "",
   );
@@ -124,7 +130,7 @@ export function renderBundleExport(bundle: SigningBundle, file: string): string 
 export interface BundleSponsorView {
   /** The sponsor's account. */
   key: string;
-  /** Where its signature comes from: a local secret, or a sponsor server. */
+  /** Where its signatures come from, as a phrase: "signs with the secret key in ...". */
   via: string;
   /** The most the run may bid in all, in stroops. */
   budgetStroops: number;
@@ -150,7 +156,8 @@ export function renderBundleCheck(
     ...field("file", file),
     ...field("account", bundle.account),
     ...field("destination", bundle.destination),
-    ...field("sponsor", `${sponsor.key} (${sponsor.via})`),
+    ...field("sponsor", sponsor.key),
+    ...wrap(sponsor.via, 15, " ".repeat(15)),
     ...(bundle.memo !== null ? field("memo", JSON.stringify(bundle.memo)) : []),
     ...field(
       "valid until",
@@ -168,10 +175,10 @@ export function renderBundleCheck(
         ? "to submit"
         : "not submitted";
     lines.push(
-      ...wrap(
-        `${entry.phase}  ${plural(entry.operations.length, "operation", "operations")}  ${state}${carriesMerge(entry) ? "  the merge" : ""}`,
-        8,
+      ...kept(
         `  ${txLabel(entry.index, total)}  `,
+        `${entry.phase}  ${plural(entry.operations.length, "operation", "operations")}  ${state}${carriesMerge(entry) ? ", the merge" : ""}`,
+        8,
       ),
       `        hash  ${entry.hash}`,
     );
@@ -295,7 +302,7 @@ export function renderBundleReport(
       ]
         .filter(Boolean)
         .join("  ");
-      lines.push(...wrap(head.trimStart(), 8, "  "));
+      lines.push(...kept("  ", head.trimStart(), 8));
       lines.push(`        outer hash  ${tx.hash}`, `        inner hash  ${tx.innerHash}`);
       lines.push(`        ${tx.explorerUrl}`);
       const codes = codesOf(tx);
