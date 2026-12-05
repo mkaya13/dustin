@@ -41,6 +41,7 @@ The SOW is the contract. Where a document below proposes something the SOW does 
 | `pilot/README.md`, `pilot/feedback-form.md`, `pilot/support.md` | The pilot kit: the guide (a messy account in one command, your own sponsor key with `dustin sponsor serve`, the close from the CLI or from the page with a wallet, the explorer check that your sponsor paid), the written feedback questions, and how the builder supports a pilot | story E6-S5 |
 | `discovery/README.md`, `discovery/targets.md` | Customer discovery: the same 17 questions every time, the call procedure (consent, notes, anonymisation, full notes to the chapter lead), and ten candidate teams from public sources, not contacted | story E6-S5 |
 | `customer-development-plan.md` | Segments, hypotheses with their refutation lines, the sourced public figures behind the SOW, the first round's themes mapped to what this Instaward answers, the measures, and the week-4 section left empty until the round happens | story E6-S5, Raven MCP |
+| `runbooks/release-0.2.0.md`, `runbooks/wallet-close-recording.md`, `runbooks/chapter-lead-message-instaward-2.md`, `stories/6-5-docs-pilot-discovery-release.md` | The second Instaward's runbooks: the tag-triggered npm release with provenance (`.github/workflows/release.yml`), recording the wallet close and its 60-second video, the closing message to the chapter lead in English and Turkish; and the story's record | story E6-S5 |
 
 ## Canonical decisions
 
