@@ -97,6 +97,16 @@ A stop's exit code follows the report's status (`exitCodeForReport`): 3 when not
 
 The report's `stop.code` can also be a `DustinErrorCode`: the code of the error that interrupted a run which then threw (review finding R1).
 
+### The stops of a signing bundle (`BundleStopCode`)
+
+`dustin submit` and `submitSigningBundle()` end with a `BundleReport` whose `stop` uses the codes above where they mean the same: `TRANSACTION_REJECTED`, `OUTCOME_UNKNOWN`, `FEE_LIMIT`, `RETRY_LIMIT`, `MERGE_PREFLIGHT_FAILED`, `SEQNUM_TOO_FAR`, `ACCOUNT_MISSING`, `ACCOUNT_STILL_EXISTS`, `INTERRUPTED`, and a `DustinErrorCode` such as `BUNDLE_STALE` or a sponsor's refusal. A bundle is signed elsewhere, so it cannot re-plan: where a close would plan again, a bundle stops and asks for a new export. One code is its own:
+
+| Code | Meaning | Stage | Exit | Remedy |
+|---|---|---|---|---|
+| `TRANSACTION_FAILED` | A bundle transaction was included in a ledger and failed: the sponsor paid its fee and none of it applied, so the rest of the bundle, built on top of it, is not submitted | submit | 5 | Read its result codes; plan again, export a new bundle (`dustin close --export-unsigned`), sign it and submit that one. |
+
+The exit code follows the bundle report (`exitCodeForBundleReport`): 0 when the merge applied and Horizon answers 404, 4 for a bundle without a merge that applied in full, 3 when nothing was submitted (6 when Horizon could not be reached, 1 for an unexpected error), 5 otherwise. Submitting a bundle again continues where it stopped: what applied is found by its hash, and a bundle that already closed its account exits 0 without posting anything.
+
 ## CLI-only codes
 
 These appear only in the CLI's output (the `code` of an `error` line with `--json`, or the first line of the message); the SDK never throws them.
