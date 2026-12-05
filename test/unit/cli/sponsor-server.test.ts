@@ -489,12 +489,49 @@ describe("S-HTTP sponsor server", () => {
     });
     expect(bad.code).toBe(2);
     expect(bad.err).toContain("CONFIG_INVALID");
+    expect(flat(bad.err)).toContain(
+      `Line 1 of the audit log ${log} is a signature without a valid time, account, sequence number or fee`,
+    );
     // The log a .env would be is refused outright.
     const env = await dustin(["sponsor", "serve", "--audit-log", join(dir, ".env")], {
       env: { DUSTIN_SPONSOR_SECRET: sponsorKey.secret() },
     });
     expect(env.code).toBe(2);
     expect(env.err).toContain("it is a .env file");
+  });
+
+  it("S-HTTP: a line of the audit log that is not a whole record stops the start, naming the line: a decision neither signed nor refused, no sponsor's G... key, a signature without its fee; a whole record of another sponsor is read back and costs nothing", async () => {
+    const dir = emptyDir();
+    const log = join(dir, "audit.jsonl");
+    const whole = auditRecord("signed", 1);
+    const cases: Array<[Record<string, unknown>, string]> = [
+      [{ ...whole, decision: "approved" }, 'has a decision that is neither "signed" nor "refused"'],
+      [{ ...whole, sponsor: "nobody" }, "names no sponsor's G... key"],
+      [{ ...whole, decision: "refused", sponsor: null }, "names no sponsor's G... key"],
+      [
+        { ...whole, feeStroops: null },
+        "is a signature without a valid time, account, sequence number or fee",
+      ],
+    ];
+    for (const [record, words] of cases) {
+      // Line 2 is blank: the line named is the file's own.
+      writeFileSync(log, `${JSON.stringify(whole)}\n\n${JSON.stringify(record)}\n`);
+      const r = await dustin(["sponsor", "serve", "--port", "0", "--audit-log", log], {
+        env: {},
+        signals: new FakeSignals(),
+      });
+      expect(r.code, words).toBe(2);
+      expect(flat(r.err)).toContain(
+        `Line 3 of the audit log ${log} ${words}, so the sponsor cannot tell what it already spent; it does not start.`,
+      );
+      expect(r.err).not.toContain("MISSING_SPONSOR_SECRET");
+    }
+    writeFileSync(log, `${JSON.stringify({ ...whole, sponsor: Keypair.random().publicKey() })}\n`);
+    const s = await serve(["--audit-log", log]);
+    const info = (await (await loopbackFetch(`${s.url}/info`)).json()) as SponsorInfo;
+    expect(info.spentInWindowStroops).toBe(0);
+    const r = await s.stop();
+    expect(flat(r.out)).toContain(`audit log ${log} (1 earlier record read back)`);
   });
 
   it("S-HTTP: the kill switch file: while it exists /info says enabled false and every request is SPONSOR_DISABLED (503)", async () => {

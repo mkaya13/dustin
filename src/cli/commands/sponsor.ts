@@ -15,6 +15,7 @@ import { TESTNET_PASSPHRASE } from "../../config/network.js";
 import { DustinError } from "../../errors/dustin-error.js";
 import { redact } from "../../errors/redact.js";
 import type { SponsorAuditRecord, SponsorInfo, SponsorLimits } from "../../sponsor/protocol.js";
+import { auditRecordProblem } from "../../sponsor/service.js";
 import { jsonText, textOf, type Channel } from "../channel.js";
 import { ExitCode } from "../exit-codes.js";
 import { sponsorServiceFactory, sponsorTransport, type SponsorDeps } from "../remote-sponsor.js";
@@ -131,10 +132,10 @@ function sameFile(a: string, b: string): boolean {
 }
 
 /**
- * Reads an audit log back (docs/sponsor-policy.md, "The audit log"): one JSON object per line.
- * A missing file is an empty log. A line that is not a JSON object stops the start (CONFIG_INVALID):
- * it may be a signature whose bid still counts, so it is never skipped. The service checks the
- * signed records it counts.
+ * Reads an audit log back (docs/sponsor-policy.md, "The audit log"): one JSON record per line, as
+ * the service writes it (`auditRecordProblem`). A missing file is an empty log. Any other line stops
+ * the start (CONFIG_INVALID, naming the line): it may be a signature whose bid still counts, so it
+ * is never skipped. Blank lines are skipped.
  */
 export function readAuditLog(path: string): SponsorAuditRecord[] {
   let text: string;
@@ -158,10 +159,11 @@ export function readAuditLog(path: string): SponsorAuditRecord[] {
     } catch {
       value = undefined;
     }
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    const problem = auditRecordProblem(value);
+    if (problem !== null) {
       throw new DustinError(
         "CONFIG_INVALID",
-        `Line ${i + 1} of the audit log ${path} is not a JSON record, so the sponsor cannot tell what it already spent; it does not start.`,
+        `Line ${i + 1} of the audit log ${path} ${problem}, so the sponsor cannot tell what it already spent; it does not start.`,
         {
           stage: "config",
           remedy:

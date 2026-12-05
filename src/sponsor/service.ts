@@ -65,7 +65,7 @@ export interface SponsorService extends SponsorTransport {
  *
  * The details (docs/stories/6-2-sponsor-policy-service.md):
  * - Construction refuses any network but the testnet (MAINNET_REFUSED), a limit that is not a
- *   positive whole number, a restored signature it cannot count (CONFIG_INVALID) and a signer
+ *   positive whole number, a restored record it cannot read (CONFIG_INVALID) and a signer
  *   without a classic G... key (INVALID_ADDRESS), all at stage "config".
  * - A request that is not `{ feeBumpXdr: string }` with a transaction envelope in it is refused
  *   with CONFIG_INVALID at stage "sponsor" and audited with the guard null; while the kill switch
@@ -86,7 +86,10 @@ export interface SponsorService extends SponsorTransport {
  * - A signer that throws leaves the request refused (audited with the guard null) and its error is
  *   thrown as it is: the sponsor's own key failed, not the client's request.
  * - `restore` counts the signed records of this sponsor; at every decision, and at `info()`, a bid
- *   older than `windowSeconds` leaves the window.
+ *   older than `windowSeconds` leaves the window. Refusals and other sponsors' records are skipped
+ *   only when whole: a record whose decision is neither "signed" nor "refused", that names no
+ *   sponsor's G... key, or a signature without a valid time, account, sequence number or fee stops
+ *   the construction (CONFIG_INVALID, naming the record).
  */
 export function createSponsorService(options: SponsorServiceOptions): SponsorService {
   const networkPassphrase = options.networkPassphrase ?? TESTNET_PASSPHRASE;
@@ -369,7 +372,45 @@ function resolveLimits(overrides: Partial<SponsorLimits> | undefined): SponsorLi
   return limits;
 }
 
-/** Counts the signed records of this sponsor; refusals and other sponsors' records cost nothing. */
+/**
+ * What is wrong with a record read back for `restore`, or null for a record as this service writes
+ * it: an object whose decision is "signed" or "refused" and whose sponsor is a G... key, and for a
+ * signature, a valid time, account, sequence number and fee. Any other record may be a signature
+ * whose bid still counts, so it is never skipped: the service does not start (CONFIG_INVALID).
+ */
+export function auditRecordProblem(entry: unknown): string | null {
+  if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+    return "is not a JSON record";
+  }
+  const r = entry as Partial<Record<keyof SponsorAuditRecord, unknown>>;
+  if (r.decision !== "signed" && r.decision !== "refused") {
+    return 'has a decision that is neither "signed" nor "refused"';
+  }
+  if (typeof r.sponsor !== "string" || !StrKey.isValidEd25519PublicKey(r.sponsor)) {
+    return "names no sponsor's G... key";
+  }
+  if (r.decision === "refused") return null;
+  const { at, account, sequence, feeStroops } = r;
+  if (
+    typeof at !== "string" ||
+    !Number.isFinite(Date.parse(at)) ||
+    typeof account !== "string" ||
+    !StrKey.isValidEd25519PublicKey(account) ||
+    typeof sequence !== "string" ||
+    !/^\d+$/.test(sequence) ||
+    typeof feeStroops !== "number" ||
+    !Number.isSafeInteger(feeStroops) ||
+    feeStroops <= 0
+  ) {
+    return "is a signature without a valid time, account, sequence number or fee";
+  }
+  return null;
+}
+
+/**
+ * Counts the signed records of this sponsor; refusals and other sponsors' records cost nothing and
+ * are skipped, but only when whole (`auditRecordProblem`): any other record stops the start.
+ */
 function restoreInto(
   window: BidWindow,
   records: readonly SponsorAuditRecord[],
@@ -381,24 +422,11 @@ function restoreInto(
     });
   }
   records.forEach((entry: unknown, i) => {
-    if (typeof entry !== "object" || entry === null) return;
-    const r = entry as Partial<Record<keyof SponsorAuditRecord, unknown>>;
-    if (r.decision !== "signed" || r.sponsor !== sponsor) return;
-    const at = typeof r.at === "string" ? Date.parse(r.at) : Number.NaN;
-    const { account, sequence, feeStroops } = r;
-    if (
-      !Number.isFinite(at) ||
-      typeof account !== "string" ||
-      !StrKey.isValidEd25519PublicKey(account) ||
-      typeof sequence !== "string" ||
-      !/^\d+$/.test(sequence) ||
-      typeof feeStroops !== "number" ||
-      !Number.isSafeInteger(feeStroops) ||
-      feeStroops <= 0
-    ) {
+    const problem = auditRecordProblem(entry);
+    if (problem !== null) {
       throw new DustinError(
         "CONFIG_INVALID",
-        `Restored audit record ${i + 1} is a signature without a valid time, account, sequence number or fee, so the sponsor cannot tell what it already spent.`,
+        `Restored audit record ${i + 1} ${problem}, so the sponsor cannot tell what it already spent.`,
         {
           stage: "config",
           remedy:
@@ -406,7 +434,9 @@ function restoreInto(
         },
       );
     }
-    window.reserve(account, sequence, feeStroops, at);
+    const r = entry as SponsorAuditRecord;
+    if (r.decision !== "signed" || r.sponsor !== sponsor) return;
+    window.reserve(r.account!, r.sequence!, r.feeStroops!, Date.parse(r.at));
   });
 }
 

@@ -426,23 +426,26 @@ describe("restore", () => {
     expect((await later.service.info()).spentInWindowStroops).toBe(0);
   });
 
+  /** A signature of this sponsor as the service writes it. */
+  const wholeSignature = (): SponsorAuditRecord => ({
+    at: new Date(START).toISOString(),
+    decision: "signed",
+    guard: null,
+    code: null,
+    reason: null,
+    sponsor: sponsor.publicKey(),
+    feeBumpHash: "ab".repeat(32),
+    innerHash: "cd".repeat(32),
+    account: account.publicKey(),
+    sequence: "101",
+    operations: ["accountMerge"],
+    feeStroops: 300,
+    spentForAccountStroops: 300,
+    spentInWindowStroops: 300,
+  });
+
   it("refuses a damaged signed record instead of leaving its bid out of the budget", () => {
-    const signed = {
-      at: new Date(START).toISOString(),
-      decision: "signed",
-      guard: null,
-      code: null,
-      reason: null,
-      sponsor: sponsor.publicKey(),
-      feeBumpHash: "ab".repeat(32),
-      innerHash: "cd".repeat(32),
-      account: account.publicKey(),
-      sequence: "101",
-      operations: ["accountMerge"],
-      feeStroops: 300,
-      spentForAccountStroops: 300,
-      spentInWindowStroops: 300,
-    } satisfies SponsorAuditRecord;
+    const signed = wholeSignature();
     expect(() => setup({ restore: [signed] })).not.toThrow();
     const damaged: unknown[] = [
       { ...signed, at: "yesterday" },
@@ -456,8 +459,53 @@ describe("restore", () => {
         expect.objectContaining({ code: "CONFIG_INVALID", stage: "config" }),
       );
     }
-    // A refusal, even a damaged one, costs nothing and is skipped.
+    // A refusal costs nothing: its time, account and fee are not read.
     expect(() => setup({ restore: [{ ...signed, decision: "refused", at: "?" }] })).not.toThrow();
+  });
+
+  it("refuses, naming it, a record whose decision is neither signed nor refused, that names no sponsor's G... key, or that is not a record: only whole records of another sponsor are skipped", async () => {
+    const signed = wholeSignature();
+    const cases: Array<[unknown, string]> = [
+      [{ ...signed, decision: "sign" }, 'has a decision that is neither "signed" nor "refused"'],
+      [{ ...signed, decision: undefined }, 'has a decision that is neither "signed" nor "refused"'],
+      [{ ...signed, sponsor: "GABC" }, "names no sponsor's G... key"],
+      [{ ...signed, sponsor: null }, "names no sponsor's G... key"],
+      [
+        { ...signed, decision: "refused", sponsor: account.secret() },
+        "names no sponsor's G... key",
+      ],
+      [null, "is not a JSON record"],
+      ["a line", "is not a JSON record"],
+      [[signed], "is not a JSON record"],
+      // A signature of another sponsor that is not whole: the service never writes one.
+      [
+        { ...signed, sponsor: second.publicKey(), feeStroops: "300" },
+        "is a signature without a valid time, account, sequence number or fee",
+      ],
+    ];
+    for (const [record, words] of cases) {
+      let thrown: unknown;
+      try {
+        setup({ restore: [signed, record as SponsorAuditRecord] });
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown, words).toMatchObject({ code: "CONFIG_INVALID", stage: "config" });
+      const message = (thrown as Error).message;
+      expect(message).toBe(
+        `Restored audit record 2 ${words}, so the sponsor cannot tell what it already spent.`,
+      );
+      expect(message).not.toContain(account.secret());
+    }
+    // Whole records of another sponsor, a signature and a refusal, cost this one nothing.
+    const foreign = setup({
+      restore: [
+        { ...signed, sponsor: second.publicKey() },
+        { ...signed, decision: "refused", sponsor: second.publicKey(), at: "?" },
+      ],
+    });
+    expect((await foreign.service.info()).spentInWindowStroops).toBe(0);
+    expect((await setup({ restore: [signed] }).service.info()).spentInWindowStroops).toBe(300);
   });
 });
 
