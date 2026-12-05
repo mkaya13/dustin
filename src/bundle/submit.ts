@@ -831,6 +831,52 @@ class BundleRun {
     };
   }
 
+  /**
+   * The BUNDLE_STALE stop once the bundle's time bound has passed, or is closer than
+   * BUNDLE_EXPIRY_MARGIN_SECONDS, by the ledger's clock (`closeTime`, else the latest ledger's): a
+   * fee bump included after it would still be charged, and its transaction would fail. `what` says
+   * what was held back. A latest ledger that cannot be read leaves the bound unjudged, so nothing
+   * is posted then either (HORIZON_UNAVAILABLE). Null while there is time.
+   */
+  private async expiryStop(
+    entry: SigningBundleTransaction,
+    what: string,
+    closeTime?: number,
+  ): Promise<Stopping | null> {
+    const { bundle, reader } = this.input;
+    let close = closeTime;
+    if (close === undefined) {
+      try {
+        close = Math.floor(Date.parse((await reader.latestLedger()).closed_at) / 1000);
+      } catch (error) {
+        const why =
+          error instanceof DustinError
+            ? `${error.code}: ${error.message}`
+            : error instanceof Error
+              ? error.message
+              : String(error);
+        return {
+          code: "HORIZON_UNAVAILABLE",
+          stage: "submit",
+          detail: `The latest ledger could not be read (${why}), so the bundle's time bound could not be judged and ${what}.`,
+          remedy:
+            "Submit the same bundle again in a moment: transactions already applied are found by their hash and skipped.",
+          txIndex: entry.index,
+        };
+      }
+    }
+    if (Number.isFinite(close) && bundle.maxTime - close >= BUNDLE_EXPIRY_MARGIN_SECONDS) {
+      return null;
+    }
+    return {
+      code: "BUNDLE_STALE",
+      stage: "submit",
+      detail: `The bundle's time bound (${bundle.validUntil}) has passed, or is too close, by the ledger's clock, so ${what}.`,
+      remedy: `Export a new bundle for what is left, sign it and submit that one. ${EXPORT_AGAIN}`,
+      txIndex: entry.index,
+    };
+  }
+
   /** Submits one bundle transaction; null once it applied, else the stop. */
   private async submitOne(
     entry: SigningBundleTransaction,
@@ -867,15 +913,8 @@ class BundleRun {
       };
     }
     const closeTime = Math.floor(Date.parse(ledger.closed_at) / 1000);
-    if (!Number.isFinite(closeTime) || bundle.maxTime - closeTime < BUNDLE_EXPIRY_MARGIN_SECONDS) {
-      return {
-        code: "BUNDLE_STALE",
-        stage: "submit",
-        detail: `The bundle's time bound (${bundle.validUntil}) has passed, or is too close, by the ledger's clock, so ${label} was not submitted.`,
-        remedy: `Export a new bundle for what is left, sign it and submit that one. ${EXPORT_AGAIN}`,
-        txIndex: entry.index,
-      };
-    }
+    const expired = await this.expiryStop(entry, `${label} was not submitted`, closeTime);
+    if (expired) return expired;
     if (carriesMerge(entry)) {
       const blocked = await this.mergeReady(entry, ledger.sequence, closeTime);
       if (blocked) return blocked;
@@ -1052,6 +1091,13 @@ class BundleRun {
         attempt,
       });
       const bump = await sponsor.wrap(inner, bid);
+      // The sponsor may take its time to sign (a remote sponsor, a wallet), and the merge may have
+      // waited for its ledger: the time bound is judged again right before the post (E6 review).
+      const expired = await this.expiryStop(entry, `the fee bump of ${label} was not posted`);
+      if (expired) {
+        sponsor.release([bump]);
+        return expired;
+      }
       const unposted = this.interruption(`before the fee bump of ${label} was posted`, entry.index);
       if (unposted) {
         sponsor.release([bump]);
@@ -1090,7 +1136,7 @@ class BundleRun {
         attempt,
       });
       this.stage = "submit";
-      const outcome = await this.post(record, entry);
+      const { outcome, expired: repostExpired } = await this.post(record, entry, label);
       recordOutcome(record, outcome);
       this.publish();
       if (outcome.kind === "applied") {
@@ -1111,6 +1157,7 @@ class BundleRun {
         result: outcome.kind,
         detail: record.explanation ?? "",
       });
+      if (repostExpired) return { ...repostExpired, hash };
       if (outcome.kind === "failed") {
         return stop(
           "TRANSACTION_FAILED",
@@ -1236,12 +1283,14 @@ class BundleRun {
 
   /**
    * Posts a fee bump and learns its fate through the submit engine (`submitAndConfirm`), posting
-   * the same fee bump again after a 429, with the pause doubled each time.
+   * the same fee bump again after a 429, with the pause doubled each time, but only while the
+   * bundle's time bound allows it (E6 review): otherwise `expired` is the stop, with the 429.
    */
   private async post(
     record: SubmittedTransaction,
     entry: SigningBundleTransaction,
-  ): Promise<SubmitOutcome> {
+    label: string,
+  ): Promise<{ outcome: SubmitOutcome; expired?: Stopping }> {
     const { options, reader, submitter, bundle } = this.input;
     const grace = options.graceSeconds ?? 10;
     const ledgerWait = options.ledgerWaitSeconds ?? 60;
@@ -1271,9 +1320,14 @@ class BundleRun {
         },
       );
       const limited = outcome.kind === "rejected" && outcome.status === 429;
-      if (!limited || retry >= retries || aborted?.()) return outcome;
+      if (!limited || retry >= retries || aborted?.()) return { outcome };
       await this.sleep(Math.min(backoff * 2 ** retry, MAX_PAUSE_MS));
-      if (aborted?.()) return outcome;
+      if (aborted?.()) return { outcome };
+      const expired = await this.expiryStop(
+        entry,
+        `the fee bump ${record.hash} of ${label}, refused with HTTP 429, was not posted again`,
+      );
+      if (expired) return { outcome, expired };
     }
   }
 }

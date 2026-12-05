@@ -2,9 +2,11 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import type { BundleEvent, SigningBundle } from "../../../src/bundle/model.js";
 import { ExitCode, exitCodeForBundleReport } from "../../../src/cli/exit-codes.js";
+import { submitSigningBundle } from "../../../src/bundle/submit.js";
 import { horizonSubmitter } from "../../../src/execute/submit.js";
 import { horizonJson, type FetchLike } from "../../../src/reader/horizon-json.js";
 import { horizonReader } from "../../../src/reader/ledger-reader.js";
+import type { Signer } from "../../../src/sponsor/signer.js";
 import { TESTNET_HORIZON } from "../../helpers/recorded-horizon.js";
 import { asFile, bundleWorld, signByHand, type BundleWorld } from "./bundle-world.js";
 
@@ -376,5 +378,80 @@ describe("W-05d a fee bump of the run found by inner hash settles the run's own 
     expect(report.stop?.detail).toContain(`in this run's fee bump ${own.hash}`);
     expect(report.recovery.feesPaidBySponsorStroops).toBe(600);
     expect(exitCodeForBundleReport(report)).toBe(ExitCode.STOPPED);
+  });
+});
+
+describe("W-05e the time bound is judged again right before each post (E6 review)", () => {
+  it("W-05e: a sponsor that signs too close to the bound: its fee bump is not posted (BUNDLE_STALE), and nothing was submitted", async () => {
+    const w = bundleWorld();
+    const bundle = asFile(signByHand(await w.exported(), w.account));
+    // A remote sponsor, or a person at a wallet, signs while the ledger's clock runs on to 5 s
+    // before the bound, past the margin of 10 s.
+    const slow: Signer = {
+      publicKey: () => w.sponsor.publicKey(),
+      sign: (tx) => {
+        w.clock.advance((3600 - 5) * 1000);
+        tx.sign(w.sponsor);
+      },
+    };
+    const report = await submitSigningBundle(bundle, slow, w.submitOptions());
+    expect(report.status).toBe("aborted");
+    expect(report.stop).toMatchObject({ code: "BUNDLE_STALE", stage: "submit", txIndex: 0 });
+    expect(report.stop?.detail).toContain("has passed, or is too close, by the ledger's clock");
+    expect(report.stop?.detail).toContain("the fee bump of transaction 1 (cleanup) was not posted");
+    expect(report.stop?.remedy).toContain("Export a new bundle for what is left");
+    expect(report.transactions).toHaveLength(0);
+    expect(w.ledger.submissions).toHaveLength(0);
+    expect(exitCodeForBundleReport(report)).toBe(ExitCode.NOTHING_EXECUTED);
+  });
+
+  it("W-05e: after an HTTP 429 the same fee bump is posted again only within the bound: past it, BUNDLE_STALE with the refused fee bump", async () => {
+    const w = bundleWorld();
+    const bundle = asFile(signByHand(await w.exported(), w.account));
+    w.ledger.faults.push({ status: 429, body: { status: 429, title: "Rate Limit Exceeded" } });
+    // The backoff's pause runs the ledger's clock past the bound.
+    const report = await w.submit(bundle, {
+      sleep: (ms) => {
+        w.clock.advance(3600 * 1000);
+        return w.clock.sleep(ms);
+      },
+    });
+    expect(report.status).toBe("failed");
+    expect(report.transactions).toHaveLength(1);
+    const refused = report.transactions[0]!;
+    expect(refused).toMatchObject({ result: "rejected", attempts: 1 });
+    expect(report.stop).toMatchObject({ code: "BUNDLE_STALE", txIndex: 0, hash: refused.hash });
+    expect(report.stop?.detail).toContain(
+      `the fee bump ${refused.hash} of transaction 1 (cleanup), refused with HTTP 429, was not posted again`,
+    );
+    expect(w.ledger.submissions).toHaveLength(1);
+  });
+
+  it("W-05e: a latest ledger that cannot be read right before the post leaves the bound unjudged: nothing is posted (HORIZON_UNAVAILABLE)", async () => {
+    const w = bundleWorld();
+    const bundle = asFile(signByHand(await w.exported(), w.account));
+    let signed = false;
+    const fetch: FetchLike = (url, init) =>
+      signed && url.includes("/ledgers")
+        ? Promise.resolve(new Response(JSON.stringify({ status: 503 }), { status: 503 }))
+        : w.fetch(url, init);
+    const watching: Signer = {
+      publicKey: () => w.sponsor.publicKey(),
+      sign: (tx) => {
+        signed = true;
+        tx.sign(w.sponsor);
+      },
+    };
+    const report = await submitSigningBundle(
+      bundle,
+      watching,
+      w.submitOptions({
+        reader: horizonReader(horizonJson(TESTNET_HORIZON, { fetch, retries: 0 })),
+      }),
+    );
+    expect(report.status).toBe("aborted");
+    expect(report.stop).toMatchObject({ code: "HORIZON_UNAVAILABLE", txIndex: 0 });
+    expect(report.stop?.detail).toContain("the bundle's time bound could not be judged");
+    expect(w.ledger.submissions).toHaveLength(0);
   });
 });
