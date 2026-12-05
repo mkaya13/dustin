@@ -2907,6 +2907,21 @@ async function guardsFirstRun(server) {
   g.restart = { spentBefore: after.response.body?.spentInWindowStroops ?? null, linesBefore };
 }
 
+/**
+ * The line the server printed on standard error when it could not write G-07's decision
+ * (auditFailureLine, src/cli/commands/sponsor.ts), or null when it printed none.
+ */
+function auditFailureOnStderr() {
+  const line = readStaged("serve.txt")
+    .split("\n")
+    .find((l) =>
+      /audit-log: the audit log \S+ could not be written \(.+\), so the signature was withheld/.test(
+        l,
+      ),
+    );
+  return line === undefined ? null : line.trim();
+}
+
 /** G-07: refused with the guard audit-log and no signature; the log cannot hold a line for it. */
 function expectAuditLogRefusal(entry) {
   const verdict = expectRefused(403, "SPONSOR_POLICY_REFUSED", "audit-log", false)(entry);
@@ -3050,16 +3065,18 @@ function guardsChecks() {
       "G-06",
     ),
     check(
-      "G-07, the audit log fails closed: with its disk image detached, a request no other guard refuses is refused (HTTP 403, guard audit-log) without a signature, its bid taken back; every earlier line is intact once the image is attached again",
+      "G-07, the audit log fails closed: with its disk image detached, a request no other guard refuses is refused (HTTP 403, guard audit-log) without a signature, its bid taken back, and the server says on standard error that the log could not be written; every earlier line is intact once the image is attached again",
       () => {
         const entries = rows("G-07");
+        const stderr = auditFailureOnStderr();
         return {
           pass:
             entries.length === 2 &&
             entries.every((r) => r.asExpected) &&
+            stderr !== null &&
             g07.unreadable === null &&
             g07.linesAfter === g07.linesBefore,
-          observed: `${said(entries)}; the log held ${g07.linesBefore} lines before the image was detached and ${g07.unreadable ?? g07.linesAfter} once it was attached again`,
+          observed: `${said(entries)}; on standard error ${stderr === null ? "no line about the audit log" : `\`${stderr}\``}; the log held ${g07.linesBefore} lines before the image was detached and ${g07.unreadable ?? g07.linesAfter} once it was attached again`,
         };
       },
     ),
@@ -3187,6 +3204,7 @@ function guardsSee() {
   const [afterWithheld] = gets("G-07");
   const [restart] = rows("restart");
   const [again] = rows("G-07, after");
+  const withheldOnStderr = auditFailureOnStderr();
   const [allowed, other] = rows("CORS");
   const servers = run.servers;
   const g07 = g.g07 ?? {};
@@ -3217,7 +3235,7 @@ function guardsSee() {
     `G-04, the per-close budget of ${grouped(l.perCloseBudgetStroops)} stroops: ${no(second)}, A's second fee bump (sequence 2), is ${second?.asExpected ? "signed" : answer(second)} (A's bids at ${grouped(second?.audit?.[0]?.record.spentForAccountStroops ?? "?")}); ${no(third)}, its third (sequence 3), is refused with ${answer(third)}: ${said(third)}`,
     `G-05, the per-day budget of ${grouped(l.perDayBudgetStroops)} stroops: ${b && c ? `requests ${b.n} and ${c.n}` : `${no(b)} and ${no(c)}`}, B's and C's, are ${b?.asExpected && c?.asExpected ? "signed" : `${answer(b)} and ${answer(c)}`} (the window at ${windowAt(b)}, then ${windowAt(c)}); ${no(d)}, D's bid of 200 per operation (fee 400), within D's own ${grouped(l.perCloseBudgetStroops)}, is refused with ${answer(d)}: ${said(d)}`,
     `G-06, the kill switch: with the file \`sponsor-off\` created, ${no(off)}, \`GET /info\`, says enabled ${body(off).enabled} (${answer(off)}); ${no(disabled)}, E's fee bump, which no other guard refuses, is refused with ${answer(disabled)}: ${said(disabled)} It left one \`refused\` line. With the file deleted, ${no(on)} says enabled ${body(on).enabled} again, the window still at ${grouped(body(on).spentInWindowStroops)} stroops.`,
-    `G-07, the audit log fails closed: the server writes its audit log to \`log/audit-log.jsonl\`, on a disk image the script attached at \`log/\`; with the server running, the script detached that image by force (\`hdiutil detach -force\`), as a disk that fails or is pulled, so the server's next write to its open log fails. ${No(withheld)}, E's same fee bump again, which every other guard lets through, is refused with ${answer(withheld)}: ${said(withheld)} The answer carries no signature, and the bid was taken back: ${no(afterWithheld)}, \`GET /info\`, still says ${grouped(body(afterWithheld).spentInWindowStroops)} stroops spent. No line could be written for it, and the server printed none on standard error either. Attached again, the log held its ${grouped(g07.linesBefore ?? "?")} earlier lines, ${g07.linesAfter === g07.linesBefore && g07.unreadable === null ? "intact" : `but now ${g07.unreadable ?? g07.linesAfter}`}. Making the file read-only (\`chmod 0444\`) would not cause this refusal: the server opens its log once, when it starts, and a file's mode is checked only when it is opened, so its writes to the open file go on.`,
+    `G-07, the audit log fails closed: the server writes its audit log to \`log/audit-log.jsonl\`, on a disk image the script attached at \`log/\`; with the server running, the script detached that image by force (\`hdiutil detach -force\`), as a disk that fails or is pulled, so the server's next write to its open log fails. ${No(withheld)}, E's same fee bump again, which every other guard lets through, is refused with ${answer(withheld)}: ${said(withheld)} The answer carries no signature, and the bid was taken back: ${no(afterWithheld)}, \`GET /info\`, still says ${grouped(body(afterWithheld).spentInWindowStroops)} stroops spent. No line could be written for it; ${withheldOnStderr === null ? "the server printed no line about it on standard error either" : `the server said so on standard error instead (\`serve.txt\`): \`${withheldOnStderr}\``}. Attached again, the log held its ${grouped(g07.linesBefore ?? "?")} earlier lines, ${g07.linesAfter === g07.linesBefore && g07.unreadable === null ? "intact" : `but now ${g07.unreadable ?? g07.linesAfter}`}. Making the file read-only (\`chmod 0444\`) would not cause this refusal: the server opens its log once, when it starts, and a file's mode is checked only when it is opened, so its writes to the open file go on.`,
     `The restart: the second run's start-up text says it read ${grouped(r.readBack ?? "?")} earlier records back from the audit log (the log held ${grouped(r.linesBefore ?? "?")}) and that ${grouped(r.spentAtStart ?? "?")} stroops were spent in the current window; ${no(restart)}, \`GET /info\`, says ${grouped(body(restart).spentInWindowStroops)}, the ${grouped(r.spentBefore ?? "?")} of ${no(afterWithheld)} before the restart (${answer(restart)}). The budgets outlive a restart through the audit log.`,
     `${No(again)}, E's same fee bump once more, now that the log can be written, is ${signedBy(again)}; ${line(again)}, the window at ${windowAt(again)} of ${grouped(l.perDayBudgetStroops)} stroops: G-07 refused it only because its decision could not be recorded.`,
     `CORS: ${no(allowed)}, the preflight a browser sends before \`POST /sign\` from the allowed origin \`${ALLOWED_ORIGIN}\`, is answered with ${answer(allowed)} and ${preflightHeaders(allowed) || "no CORS header"}; ${no(other)}, the same from \`${OTHER_ORIGIN}\`, is refused with ${answer(other)}: ${said(other)} Its answer carries no \`access-control-allow-origin\` header, so a browser keeps it from that page. Neither left an audit line: no request reached the policy.`,
