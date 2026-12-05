@@ -67,10 +67,15 @@ jobs:
             exit 1
           fi
           echo "The tag $TAG matches package.json $version."
+      # One of main's own commits, on its first-parent line: a commit inside a merged branch, which
+      # never was main's tip and never ran CI as main, does not count.
       - name: The tagged commit is on main
         run: |
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::The tagged commit $GITHUB_SHA is not on main; nothing is published."
+          # Listed to a file first: grep -q in a pipe would close it early, and the shell's pipefail
+          # would then read the SIGPIPE of git rev-list as a failure.
+          git rev-list --first-parent origin/main > "$RUNNER_TEMP/main-first-parent.txt"
+          if ! grep -qx "$GITHUB_SHA" "$RUNNER_TEMP/main-first-parent.txt"; then
+            echo "::error::The tagged commit $GITHUB_SHA is not one of main's own commits (its first-parent line); nothing is published."
             exit 1
           fi
       - name: The version is not on npm yet

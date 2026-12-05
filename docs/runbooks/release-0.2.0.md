@@ -25,7 +25,7 @@ The release candidate itself is story E6-S7: the version in `package.json` and t
 
 - npm is older than 11.5.1;
 - the tag is not `v` followed by the version in `package.json`;
-- the tagged commit is not on `main`;
+- the tagged commit is not one of `main`'s own commits (on its first-parent line, so not a commit inside a merged branch);
 - the version is already on npm;
 - any gate fails.
 
