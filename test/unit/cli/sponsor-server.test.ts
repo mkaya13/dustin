@@ -1,4 +1,13 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  fstatSync,
+  fsyncSync,
+  ftruncateSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   Account,
@@ -9,6 +18,7 @@ import {
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
 import { afterEach, describe, expect, it } from "vitest";
+import { openAuditLog, readAuditLog, type AuditLogFs } from "../../../src/cli/commands/sponsor.js";
 import {
   handleSponsorRequest,
   startSponsorServer,
@@ -573,5 +583,232 @@ describe("S-HTTP sponsor server", () => {
       type: "error",
       code: "SPONSOR_UNREACHABLE",
     });
+  });
+});
+
+/** An audit record of the test's sponsor, as the service writes one. */
+function auditRecord(decision: "signed" | "refused", second: number): SponsorAuditRecord {
+  const signed = decision === "signed";
+  return {
+    at: new Date(Date.UTC(2026, 11, 5, 12, 0, second)).toISOString(),
+    decision,
+    guard: signed ? null : "fee-cap",
+    code: signed ? null : "SPONSOR_POLICY_REFUSED",
+    reason: signed ? null : "its bid is above the cap",
+    sponsor: sponsorKey.publicKey(),
+    feeBumpHash: "ab".repeat(32),
+    innerHash: "cd".repeat(32),
+    account: Keypair.random().publicKey(),
+    sequence: String(100 + second),
+    operations: ["manageData", "accountMerge"],
+    feeStroops: 300,
+    spentForAccountStroops: signed ? 300 : 0,
+    spentInWindowStroops: signed ? 300 : 0,
+  };
+}
+
+const NODE_FS: AuditLogFs = {
+  write: (fd, bytes, offset, length) => writeSync(fd, bytes, offset, length),
+  fsync: (fd) => fsyncSync(fd),
+  size: (fd) => fstatSync(fd).size,
+  truncate: (fd, length) => ftruncateSync(fd, length),
+};
+
+/** An audit log in a new directory whose operations fail as `fault` says while `state.broken`. */
+function faultyLog(fault: Partial<AuditLogFs>) {
+  const path = join(emptyDir(), "audit.jsonl");
+  const state = { broken: false };
+  const log = openAuditLog(path, {
+    write: (fd, bytes, offset, length) =>
+      (state.broken && fault.write ? fault.write : NODE_FS.write)(fd, bytes, offset, length),
+    fsync: (fd) => (state.broken && fault.fsync ? fault.fsync : NODE_FS.fsync)(fd),
+    truncate: (fd, length) =>
+      (state.broken && fault.truncate ? fault.truncate : NODE_FS.truncate)(fd, length),
+  });
+  return { log, path, state };
+}
+
+/** A write that lands half of what it is given the first time, then answers `then()`. */
+function halfThen(then: () => number): AuditLogFs["write"] {
+  let calls = 0;
+  return (fd, bytes, offset, length) => {
+    calls += 1;
+    return calls === 1 ? writeSync(fd, bytes, offset, Math.ceil(length / 2)) : then();
+  };
+}
+
+const failure = (message: string, code: string) => Object.assign(new Error(message), { code });
+
+describe("G-07 the audit log of sponsor serve", () => {
+  it("G-07: a write that comes up short is continued until the whole record is written, then flushed: every record is one whole line", () => {
+    const path = join(emptyDir(), "audit.jsonl");
+    const calls: string[] = [];
+    const log = openAuditLog(path, {
+      // At most 7 bytes per write, as a disk may take.
+      write: (fd, bytes, offset, length) => {
+        const n = writeSync(fd, bytes, offset, Math.min(length, 7));
+        calls.push(`write ${n}`);
+        return n;
+      },
+      fsync: (fd) => {
+        calls.push("fsync");
+        fsyncSync(fd);
+      },
+    });
+    const records = [auditRecord("signed", 1), auditRecord("refused", 2)];
+    for (const record of records) log.append(record);
+    log.close();
+    expect(readFileSync(path, "utf8")).toBe(records.map((r) => `${JSON.stringify(r)}\n`).join(""));
+    expect(readAuditLog(path)).toEqual(records);
+    // One flush per record, after its last byte.
+    expect(calls.filter((c) => c === "fsync")).toHaveLength(2);
+    expect(calls.indexOf("fsync")).toBeGreaterThan(10);
+    expect(calls.at(-1)).toBe("fsync");
+  });
+
+  it("G-07: a write of no byte, a write or a flush that fails throws, and the log keeps no part of the record: it is cut back, and the next record is a line of its own", () => {
+    const cases: Array<[string, Partial<AuditLogFs>, string]> = [
+      [
+        "a write of no byte after half the record",
+        { write: halfThen(() => 0) },
+        "the write stopped after",
+      ],
+      [
+        "a write that fails after half the record",
+        {
+          write: halfThen(() => {
+            throw failure("ENOSPC: no space left on device, write", "ENOSPC");
+          }),
+        },
+        "ENOSPC",
+      ],
+      [
+        "a flush that fails after the whole record",
+        {
+          fsync: () => {
+            throw failure("EIO: i/o error, fsync", "EIO");
+          },
+        },
+        "EIO",
+      ],
+    ];
+    for (const [what, fault, why] of cases) {
+      const { log, path, state } = faultyLog(fault);
+      const first = auditRecord("signed", 1);
+      log.append(first);
+      const size = statSync(path).size;
+      state.broken = true;
+      expect(() => log.append(auditRecord("signed", 2)), what).toThrow(why);
+      expect(statSync(path).size, what).toBe(size);
+      state.broken = false;
+      const third = auditRecord("refused", 3);
+      log.append(third);
+      log.close();
+      expect(readAuditLog(path), what).toEqual([first, third]);
+    }
+  });
+
+  it("G-07: cutting the log back is best effort: when that fails too, the write's own error is thrown", () => {
+    const { log, path, state } = faultyLog({
+      fsync: () => {
+        throw failure("EIO: i/o error, fsync", "EIO");
+      },
+      truncate: () => {
+        throw failure("EROFS: read-only file system, ftruncate", "EROFS");
+      },
+    });
+    state.broken = true;
+    expect(() => log.append(auditRecord("signed", 1))).toThrow("EIO: i/o error, fsync");
+    log.close();
+    // The record was written whole before its flush failed: it counts again at a start, which
+    // overstates what was spent rather than understate it.
+    expect(readAuditLog(path)).toHaveLength(1);
+  });
+
+  it("G-07: when part of a record stays because the log cannot be cut back, the next record starts a line of its own, and a start refuses the part left, naming its line", () => {
+    const { log, path, state } = faultyLog({
+      write: halfThen(() => {
+        throw failure("ENOSPC: no space left on device, write", "ENOSPC");
+      }),
+      truncate: () => {
+        throw failure("EROFS: read-only file system, ftruncate", "EROFS");
+      },
+    });
+    const first = auditRecord("signed", 1);
+    log.append(first);
+    state.broken = true;
+    expect(() => log.append(auditRecord("signed", 2))).toThrow("ENOSPC");
+    state.broken = false;
+    const third = auditRecord("refused", 3);
+    log.append(third);
+    const fourth = auditRecord("signed", 4);
+    log.append(fourth);
+    log.close();
+    const lines = readFileSync(path, "utf8").split("\n");
+    expect(lines).toHaveLength(5);
+    expect(lines[0]).toBe(JSON.stringify(first));
+    expect(JSON.stringify(auditRecord("signed", 2)).startsWith(lines[1]!.slice(0, 20))).toBe(true);
+    expect(() => JSON.parse(lines[1]!) as unknown).toThrow();
+    expect(lines.slice(2)).toEqual([JSON.stringify(third), JSON.stringify(fourth), ""]);
+    expect(() => readAuditLog(path)).toThrow(`Line 2 of the audit log ${path}`);
+  });
+
+  it("G-07: when sponsor serve cannot write its audit log, it answers 403 audit-log, says why on standard error, keeps no part of the record, and signs again once it can", async () => {
+    const log = join(emptyDir(), "audit.jsonl");
+    let broken = false;
+    const s = await serve(["--audit-log", log], {
+      sponsor: {
+        auditLogFs: {
+          fsync: (fd) => {
+            if (broken) throw failure("ENOSPC: no space left on device, fsync", "ENOSPC");
+            fsyncSync(fd);
+          },
+        },
+      },
+    });
+    const account = Keypair.random();
+    const feeBumps: string[] = [];
+    const sign = (sequence: string) => {
+      const feeBumpXdr = closeFeeBump(account, sponsorKey.publicKey(), sequence).toXDR();
+      feeBumps.push(feeBumpXdr);
+      return rawRequest(`${s.url}/sign`, {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({ feeBumpXdr }),
+      });
+    };
+    broken = true;
+    const withheld = await sign("100");
+    expect(withheld.status).toBe(403);
+    expect(bodyOf(withheld.body).error).toMatchObject({
+      code: "SPONSOR_POLICY_REFUSED",
+      guard: "audit-log",
+    });
+    expect(bodyOf(withheld.body).error!.message).toContain("its signature was withheld");
+    const notOne = await rawRequest(`${s.url}/sign`, { method: "POST", headers: json, body: "{}" });
+    expect(notOne.status).toBe(403);
+    expect(readFileSync(log, "utf8")).toBe("");
+    broken = false;
+    expect((await sign("101")).status).toBe(200);
+    const r = await s.stop();
+    expect(r.code).toBe(0);
+    expect(readAuditLog(log).map((record) => [record.decision, record.sequence])).toEqual([
+      ["signed", "102"],
+    ]);
+    // One line each on standard error, the refusals' as the others: public data only.
+    const lines = r.err.split("\n").filter((line) => line.startsWith("dustin sponsor: "));
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toMatch(/^dustin sponsor: \S+ refused {2}/);
+    expect(
+      lines[0]!.endsWith(
+        `refused  ${account.publicKey()} seq 101, audit-log: the audit log ${log} could not be written (ENOSPC: no space left on device, fsync), so the signature was withheld`,
+      ),
+    ).toBe(true);
+    expect(lines[1]).toContain(
+      `refused  a request that is not a fee bump, audit-log: the audit log ${log} could not be written (ENOSPC: no space left on device, fsync); the request was refused anyway (CONFIG_INVALID: The request is not a sponsor request`,
+    );
+    expect(lines[2]).toContain(`signed   ${account.publicKey()} seq 102, fee 300 stroops`);
+    for (const form of secretForms(sponsorKey)) expect(r.out + r.err).not.toContain(form);
+    for (const feeBumpXdr of feeBumps) expect(r.err).not.toContain(feeBumpXdr);
   });
 });

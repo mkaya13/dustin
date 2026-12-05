@@ -8,6 +8,7 @@ import {
   type SponsorServiceOptions,
 } from "../sponsor/service.js";
 import type { Signer } from "../sponsor/signer.js";
+import type { AuditLogFs } from "./commands/sponsor.js";
 
 /**
  * How the CLI reaches a sponsor of the second Instaward (story E6-S3): a sponsor URL becomes a
@@ -21,6 +22,11 @@ export interface SponsorDeps {
   connect?: (transport: SponsorTransport) => Promise<{ info: SponsorInfo; signer: Signer }>;
   /** The policy-guarded sponsor of `dustin sponsor serve`; default `createSponsorService`. */
   createService?: (options: SponsorServiceOptions) => SponsorService;
+  /**
+   * The file operations of the audit log of `dustin sponsor serve` (`openAuditLog`), each one
+   * replaced only when given; default node:fs. Tests make a write come up short or fail.
+   */
+  auditLogFs?: Partial<AuditLogFs>;
 }
 
 /** A sponsor reached over HTTP: where, what it said about itself, and its signer. */

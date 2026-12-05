@@ -1,7 +1,9 @@
 import {
   closeSync,
   existsSync,
+  fstatSync,
   fsyncSync,
+  ftruncateSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -14,7 +16,7 @@ import { TESTNET_PASSPHRASE } from "../../config/network.js";
 import { DustinError } from "../../errors/dustin-error.js";
 import { redact } from "../../errors/redact.js";
 import type { SponsorAuditRecord, SponsorInfo, SponsorLimits } from "../../sponsor/protocol.js";
-import { jsonText, type Channel } from "../channel.js";
+import { jsonText, textOf, type Channel } from "../channel.js";
 import { ExitCode } from "../exit-codes.js";
 import { sponsorServiceFactory, sponsorTransport, type SponsorDeps } from "../remote-sponsor.js";
 import { askSponsorSecret, type SecretPrompt, type SecretSources } from "../secrets.js";
@@ -175,10 +177,47 @@ export function readAuditLog(path: string): SponsorAuditRecord[] {
 }
 
 /** The audit log a running server appends to: one line per decision, on disk before the answer. */
-interface AuditLog {
+export interface AuditLog {
   path: string;
   append(record: SponsorAuditRecord): void;
   close(): void;
+}
+
+/**
+ * The file operations of an audit log, each on its open file descriptor (node:fs by default); a
+ * test replaces one to make a write come up short or fail.
+ */
+export interface AuditLogFs {
+  /** Writes `length` bytes of `bytes` from `offset`; returns how many it wrote (`writeSync`). */
+  write: (fd: number, bytes: Uint8Array, offset: number, length: number) => number;
+  /** Flushes the file to the disk (`fsyncSync`). */
+  fsync: (fd: number) => void;
+  /** The file's size in bytes (`fstatSync`). */
+  size: (fd: number) => number;
+  /** Cuts the file to `length` bytes (`ftruncateSync`). */
+  truncate: (fd: number, length: number) => void;
+}
+
+const NODE_AUDIT_LOG_FS: AuditLogFs = {
+  write: (fd, bytes, offset, length) => writeSync(fd, bytes, offset, length),
+  fsync: (fd) => fsyncSync(fd),
+  size: (fd) => fstatSync(fd).size,
+  truncate: (fd, length) => ftruncateSync(fd, length),
+};
+
+/**
+ * Writes every byte of `bytes`: a write that comes up short is continued from where it stopped, and
+ * a write of no byte throws, since it would never finish.
+ */
+function writeWhole(fs: AuditLogFs, fd: number, bytes: Uint8Array): void {
+  let written = 0;
+  while (written < bytes.length) {
+    const n = fs.write(fd, bytes, written, bytes.length - written);
+    if (!Number.isSafeInteger(n) || n <= 0) {
+      throw new Error(`the write stopped after ${written} of ${bytes.length} bytes`);
+    }
+    written += n;
+  }
 }
 
 const auditRefusal = (path: string, detail: string) =>
@@ -202,10 +241,14 @@ function checkAuditPath(path: string, secrets: SecretSources): void {
 /**
  * Opens the audit log for appending; its directory is created. Each record is written whole and
  * flushed to the disk (fsync) before the service answers, so a signature handed out is always on
- * disk; a write that fails throws, and the service then refuses the request (guard `audit-log`:
- * it fails closed).
+ * disk: a write that comes up short is continued until every byte of the record is written. A write
+ * of no byte, or one that fails, and a flush that fails throw once the file is cut back to its size
+ * before the record, so the log keeps no part of a record; should the cut fail too, the next record
+ * starts a line of its own all the same. The service then refuses the request (guard `audit-log`:
+ * it fails closed). `fs` replaces node:fs operations, for tests.
  */
-function openAuditLog(path: string): AuditLog {
+export function openAuditLog(path: string, fs: Partial<AuditLogFs> = {}): AuditLog {
+  const io: AuditLogFs = { ...NODE_AUDIT_LOG_FS, ...fs };
   let fd: number;
   try {
     mkdirSync(dirname(path), { recursive: true });
@@ -215,12 +258,35 @@ function openAuditLog(path: string): AuditLog {
   }
   // A last line without its line break (an edit by hand) is closed before the next record.
   const text = readFileSync(path, "utf8");
-  if (text.length > 0 && !text.endsWith("\n")) writeSync(fd, "\n");
+  if (text.length > 0 && !text.endsWith("\n")) {
+    try {
+      writeWhole(io, fd, Buffer.from("\n"));
+    } catch (error) {
+      closeSync(fd);
+      throw auditRefusal(path, (error as NodeJS.ErrnoException).code ?? textOf(error));
+    }
+  }
+  // True while the log may end in part of a record it could not cut back: the next record then
+  // starts on a new line, and a start-up refuses the part left rather than skip it.
+  let partial = false;
   return {
     path,
     append(record) {
-      writeSync(fd, `${JSON.stringify(record)}\n`);
-      fsyncSync(fd);
+      const bytes = Buffer.from(`${partial ? "\n" : ""}${JSON.stringify(record)}\n`, "utf8");
+      const before = io.size(fd);
+      try {
+        writeWhole(io, fd, bytes);
+        io.fsync(fd);
+        partial = false;
+      } catch (error) {
+        try {
+          io.truncate(fd, before);
+        } catch {
+          // Best effort: the request is refused either way.
+          partial = true;
+        }
+        throw error;
+      }
     },
     close() {
       try {
@@ -232,16 +298,31 @@ function openAuditLog(path: string): AuditLog {
   };
 }
 
+/** Who a record is about, as the server's log names it. */
+function whoOf(record: SponsorAuditRecord): string {
+  return record.account !== null
+    ? `${record.account} seq ${record.sequence ?? "?"}`
+    : "a request that is not a fee bump";
+}
+
 /** One line of the server's log for a decision of the service; public data only. */
 export function decisionLine(record: SponsorAuditRecord): string {
-  const who =
-    record.account !== null
-      ? `${record.account} seq ${record.sequence ?? "?"}`
-      : "a request that is not a fee bump";
+  const who = whoOf(record);
   if (record.decision === "signed") {
     return `${record.at} signed   ${who}, fee ${grouped(record.feeStroops ?? 0)} stroops, fee bump ${record.feeBumpHash ?? "?"}; window: ${grouped(record.spentForAccountStroops)} stroops for the account, ${grouped(record.spentInWindowStroops)} in all`;
   }
   return `${record.at} refused  ${who}, ${record.guard ?? record.code ?? "refused"}: ${record.reason ?? "no reason given"}`;
+}
+
+/**
+ * The line of the server's log for a decision its audit log could not write (G-07): the service
+ * then withholds the signature, or answers its refusal as the guard `audit-log`, and the client sees
+ * only that refusal, so the operator learns it here. Public data only, as `decisionLine`.
+ */
+export function auditFailureLine(record: SponsorAuditRecord, path: string, error: unknown): string {
+  const head = `${record.at} refused  ${whoOf(record)}, audit-log: the audit log ${path} could not be written (${textOf(error)})`;
+  if (record.decision === "signed") return `${head}, so the signature was withheld`;
+  return `${head}; the request was refused anyway (${record.guard ?? record.code ?? "refused"}: ${record.reason ?? "no reason given"})`;
 }
 
 /**
@@ -275,7 +356,8 @@ export async function sponsorServe(
   if (options.auditLog !== undefined) checkAuditPath(options.auditLog, ctx.secrets);
   const earlier = options.auditLog !== undefined ? readAuditLog(options.auditLog) : [];
   const secret = await askSponsorSecret(null, ctx.secrets, ctx.secretPrompt, "sponsor serve");
-  const log = options.auditLog !== undefined ? openAuditLog(options.auditLog) : null;
+  const log =
+    options.auditLog !== undefined ? openAuditLog(options.auditLog, ctx.sponsor?.auditLogFs) : null;
   const killFile = options.killSwitchFile;
   const signals = signalWaiter(ctx);
   const stderrLine = (line: string) => ctx.io.stderr(`${redact(`dustin sponsor: ${line}`)}\n`);
@@ -287,7 +369,20 @@ export async function sponsorServe(
       limits,
       ...(killFile !== undefined ? { killSwitch: () => existsSync(killFile) } : {}),
       audit: (record) => {
-        log?.append(record);
+        if (log) {
+          try {
+            log.append(record);
+          } catch (error) {
+            // G-07 fails closed: the service refuses with the guard audit-log, and the client's
+            // 403 says no more, so the operator reads why here.
+            try {
+              stderrLine(auditFailureLine(record, log.path, error));
+            } catch {
+              // Standard error is gone too; the refusal stands with the log's own error.
+            }
+            throw error;
+          }
+        }
         stderrLine(decisionLine(record));
       },
       restore: earlier,
