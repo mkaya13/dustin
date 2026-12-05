@@ -1,14 +1,17 @@
 import "./styles.css";
-import { DEFAULT_EXPLORER_BASE, renderPlan } from "@mkaya13/stellar-dustin";
+import { DEFAULT_EXPLORER_BASE, renderPlan, type ClosePlan } from "@mkaya13/stellar-dustin";
 import { EXAMPLE } from "./example";
 import { readInputs } from "./inputs";
 import { describeError, planInBrowser } from "./plan";
 import { renderCommands, renderError, renderView } from "./render";
 import { toView } from "./view";
+import type { Panel } from "./execute/panel";
 
 /**
  * The page's wiring: read the form, plan with the SDK in the browser, render. Nothing here signs
- * or submits; the SDK's planner only sends GET requests to the testnet Horizon.
+ * or submits; the SDK's planner only sends GET requests to the testnet Horizon. Below a CLOSABLE
+ * plan the page offers the execute panel (story E6-S4), whose code (wallets, sponsors, executor)
+ * is a separate chunk imported only when the reader opens it.
  */
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -26,6 +29,10 @@ const staleNote = byId<HTMLParagraphElement>("stale-note");
 const commands = byId<HTMLDivElement>("commands");
 const planButton = byId<HTMLButtonElement>("plan-button");
 const loadExample = byId<HTMLButtonElement>("load-example");
+const execute = byId<HTMLElement>("execute");
+const executeOpen = byId<HTMLButtonElement>("execute-open");
+const executeStatus = byId<HTMLDivElement>("execute-status");
+const executeBody = byId<HTMLDivElement>("execute-body");
 
 /**
  * While Horizon is slow the status says so in plain words: the SDK's read client retries a failed
@@ -66,12 +73,67 @@ function clearStale(): void {
 function inputsChanged(): void {
   refreshCommands();
   markStale();
+  // The panel would close the plan's account, not the one the inputs now name.
+  if (!panel?.isRunning()) hideExecute();
+}
+
+/** The plan the execute panel would close; set for a CLOSABLE plan only. */
+let closable: ClosePlan | null = null;
+let panel: Panel | null = null;
+let running = false;
+
+/** Ends the panel (its demo sponsor's worker included) and hides the section; not while it runs. */
+function hideExecute(): void {
+  if (panel && !panel.dispose()) return;
+  panel = null;
+  closable = null;
+  execute.hidden = true;
+  executeOpen.hidden = false;
+  executeOpen.disabled = false;
+  executeStatus.replaceChildren();
+  executeBody.replaceChildren();
+}
+
+function offerExecute(closePlan: ClosePlan): void {
+  hideExecute();
+  if (closePlan.status !== "closable") return;
+  closable = closePlan;
+  execute.hidden = false;
+}
+
+function onRunningChange(isRunning: boolean): void {
+  running = isRunning;
+  planButton.disabled = isRunning;
+  loadExample.disabled = isRunning;
+  if (isRunning) {
+    announce("A close is running in the panel below; planning waits until it ends.");
+  }
+}
+
+async function openPanel(): Promise<void> {
+  const target = closable;
+  if (!target || panel) return;
+  executeOpen.disabled = true;
+  executeStatus.replaceChildren(document.createTextNode("Loading the panel..."));
+  try {
+    const { mountPanel } = await import("./execute/panel");
+    if (closable !== target) return;
+    panel = mountPanel(executeBody, target, {
+      onRunningChange,
+      planAgain: () => void plan(),
+    });
+    executeOpen.hidden = true;
+    executeStatus.replaceChildren();
+  } catch (error) {
+    executeStatus.replaceChildren(renderError(describeError(error)));
+    executeOpen.disabled = false;
+  }
 }
 
 let planning = false;
 
 async function plan(): Promise<void> {
-  if (planning) return;
+  if (planning || running) return;
   const inputs = readInputs(form);
   if (!inputs.account) {
     status.replaceChildren(
@@ -92,6 +154,7 @@ async function plan(): Promise<void> {
   // The previous plan, if any, goes before the request leaves: it was for other inputs, or it is
   // being replaced.
   result.hidden = true;
+  hideExecute();
   clearStale();
   announce("Asking the testnet Horizon... GET requests only; nothing is signed or submitted.");
   const slow = setTimeout(() => announce(SLOW_MESSAGE), SLOW_AFTER_MS);
@@ -104,6 +167,7 @@ async function plan(): Promise<void> {
     });
     resultBody.replaceChildren(renderView(view, closePlan, renderPlan(closePlan)));
     result.hidden = false;
+    offerExecute(closePlan);
     const n = view.steps.length;
     announce(`Plan ready: ${view.status.word}, ${n} step${n === 1 ? "" : "s"}.`);
     resultHeading.focus();
@@ -124,6 +188,8 @@ form.addEventListener("submit", (event) => {
   void plan();
 });
 form.addEventListener("input", inputsChanged);
+
+executeOpen.addEventListener("click", () => void openPanel());
 
 loadExample.addEventListener("click", () => {
   byId<HTMLInputElement>("account").value = EXAMPLE.account;

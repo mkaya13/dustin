@@ -109,6 +109,57 @@ describe("describeError", () => {
     expect(describeError(odd).title).toBe("Error NOT_IMPLEMENTED");
   });
 
+  it("titles the wallet and sponsor errors of the execute panel, with the SDK's remedies", () => {
+    const titles: Array<[string, string]> = [
+      ["WALLET_REJECTED", "You declined in the wallet"],
+      ["WALLET_ERROR", "The wallet reported an error"],
+      ["WALLET_SIGNATURE_INVALID", "The wallet's answer does not match the transaction"],
+      ["SPONSOR_POLICY_REFUSED", "The sponsor's policy refused the fee bump"],
+      ["SPONSOR_DISABLED", "The sponsor is switched off"],
+      ["SPONSOR_UNREACHABLE", "The sponsor could not be reached"],
+      ["FRIENDBOT_FAILED", "Friendbot could not fund the demo sponsor"],
+      ["WRONG_SIGNER", "The signer is not the one the plan names"],
+      ["EXECUTION_INTERRUPTED", "The close was stopped"],
+    ];
+    for (const [code, title] of titles) {
+      const error = new DustinError(code as DustinError["code"], "Said by the SDK.", {
+        stage: "sponsor",
+      });
+      const plain = describeError(error);
+      expect(plain).toMatchObject({ code, title, message: "Said by the SDK." });
+      // The SDK's default remedy for the code (docs/errors.md), not the pointer to the docs.
+      expect(plain.remedy).not.toMatch(/See docs\/errors\.md/);
+    }
+  });
+
+  it("names the guard that refused in the title of a policy refusal", () => {
+    const refusal = (guard: string) =>
+      new DustinError("SPONSOR_POLICY_REFUSED", "Refused.", {
+        stage: "sponsor",
+        details: { guard },
+      });
+    expect(describeError(refusal("fee-cap")).title).toBe(
+      "The sponsor's policy refused the fee bump: the fee cap",
+    );
+    expect(describeError(refusal("per-close-budget")).title).toBe(
+      "The sponsor's policy refused the fee bump: the per-close budget",
+    );
+    expect(describeError(refusal("proof-of-control")).title).toBe(
+      "The sponsor's policy refused the fee bump: proof of control",
+    );
+    // The audit log refuses only when it cannot record the decision (story E6-S2).
+    expect(describeError(refusal("audit-log")).title).toBe(
+      "The sponsor's policy refused the fee bump: the audit log could not record it",
+    );
+    // A guard this page does not know is named as the sponsor sent it, an inherited name included.
+    expect(describeError(refusal("new-guard")).title).toBe(
+      "The sponsor's policy refused the fee bump: new-guard",
+    );
+    expect(describeError(refusal("constructor")).title).toBe(
+      "The sponsor's policy refused the fee bump: constructor",
+    );
+  });
+
   it("describes any other error as unexpected, with its message", () => {
     expect(describeError(new TypeError("boom"))).toMatchObject({
       code: null,
