@@ -15,34 +15,52 @@
 //                                     and closed; its recipe hash is the baseline fixture's
 //   baseline-plus1  label b03-base2   matrix row B-03: the same with 1 XLM added by the fee sponsor
 //                                     (FIX-base-2); scripts/baseline-b03.mjs runs both
+//   sponsor-url   label e6-sponsor-url  E6-S6, matrix row S-HTTP: `dustin sponsor serve` with the
+//                                     fixture's fee sponsor key, then `dustin close --execute
+//                                     --sponsor-url` with the account's secret alone
+//   bundle        label e6-bundle     E6-S6, matrix rows W-04 and W-05: `close --export-unsigned`
+//                                     with no secret, each transaction signed with `stellar tx
+//                                     sign`, then `dustin submit --sponsor-url`, and again
+//   guards        label e6-guards     E6-S6, matrix rows G-01 to G-07: one request per guard of the
+//                                     sponsor policy through `dustin sponsor serve`, built here with
+//                                     unfunded throwaway keys; nothing is submitted to the network
+//                                     (macOS only: G-07 takes away the disk image of the audit log)
 //
 // Usage, after `npm run build`:  node scripts/evidence-cli.mjs <case> [label]
 //
-// Testnet only; every account is a throwaway funded by Friendbot. The fixture's secret keys stay in
-// its keys file under .fixture/ (gitignored). They reach `dustin close` only through its
-// environment, never its command line; this script signs its own setup transactions in memory.
+// Testnet only; every account is a throwaway funded by Friendbot, or never funded at all (guards).
+// The fixture's secret keys stay in its keys file under .fixture/ (gitignored). Each reaches only
+// the command that needs it, through that command's environment, never a command line: both
+// `dustin close --execute`; the sponsor's alone `dustin sponsor serve`; the account's alone
+// `dustin close --sponsor-url` and `stellar tx sign` (as STELLAR_SIGN_WITH_KEY); `close
+// --export-unsigned` and `dustin submit` get none. This script signs its own setup transactions
+// and the guards' requests in memory.
 // Everything is staged in a temporary directory first: each transcript is written there while its
 // command runs, and the CLI's --report and --snapshot files are written there. Before anything is
 // moved into evidence/runs/, every staged file is scanned for a secret seed with both rules of
 // containsSecretSeed (through the exported redact(), which changes a text exactly when it holds
-// one) and for each of the fixture's secret keys as StrKey, raw hex and raw base64; one hit refuses
+// one) and for each of the run's secret keys as StrKey, raw hex and raw base64; one hit refuses
 // the whole run. Once anything was submitted, a step that fails still leaves what was gathered,
 // with FAILED.md naming the step, so the record of a spent fixture is never lost.
 import { Buffer } from "node:buffer";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   appendFileSync,
   chmodSync,
   closeSync,
+  copyFileSync,
   cpSync,
   existsSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
   readFileSync,
   readdirSync,
   renameSync,
   rmSync,
+  rmdirSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -60,6 +78,9 @@ const DEFAULT_LABELS = {
   "seq-wait": "e3s4-wait",
   "baseline-zero": "b03-base1",
   "baseline-plus1": "b03-base2",
+  "sponsor-url": "e6-sponsor-url",
+  bundle: "e6-bundle",
+  guards: "e6-guards",
 };
 const LABEL_RULE = /^[a-z0-9][a-z0-9-]*$/;
 const USAGE = [
@@ -103,10 +124,17 @@ const SHOWN = `evidence/runs/${NAME}`;
 if (existsSync(TARGET)) refuse(`${SHOWN} exists; a run directory is never overwritten`, 1);
 
 const require = createRequire(join(ROOT, "package.json"));
-const { Account, Asset, Keypair, Operation, TransactionBuilder } = require("@stellar/stellar-sdk");
+const {
+  Account,
+  Asset,
+  Keypair,
+  Operation,
+  TimeoutInfinite,
+  TransactionBuilder,
+} = require("@stellar/stellar-sdk");
 // The rules and the network constants of the build whose CLI runs here.
 const lib = await import(pathToFileURL(LIB).href);
-const { redact, verifyHorizonIsTestnet } = lib;
+const { parseSigningBundle, redact, verifyHorizonIsTestnet } = lib;
 const HORIZON = lib.DEFAULT_HORIZON_URL;
 const EXPLORER = lib.DEFAULT_EXPLORER_BASE;
 const PASSPHRASE = lib.TESTNET_PASSPHRASE;
@@ -171,6 +199,14 @@ const run = {
   bump: null,
   topUp: null,
   gathered: false,
+  /** The `dustin sponsor serve` processes of this run, running or stopped. */
+  servers: [],
+  /** What `dustin sponsor info --json` printed (sponsor-url, bundle). */
+  sponsorInfo: null,
+  /** The bundle case: the bundle as exported and signed, and the second submission. */
+  bundle: null,
+  /** The guards case: the sponsor, the accounts and every request with its answer. */
+  guards: null,
 };
 
 // 2. The staging directory.
@@ -379,18 +415,31 @@ const shellWord = (word) =>
   /^[\w./=:@%+,-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
 
 /**
- * The CLI's environment: this process's, without any DUSTIN_ variable (so the public testnet
- * defaults apply and no stray secret leaks in), plus the two secrets for `dustin close` only.
+ * A child's environment: this process's, without any DUSTIN_ or STELLAR_ variable (so the public
+ * testnet defaults apply and no stray secret leaks in), plus `secrets`, the variables this one
+ * command is given: DUSTIN_ACCOUNT_SECRET and DUSTIN_SPONSOR_SECRET for `dustin close --execute`,
+ * DUSTIN_SPONSOR_SECRET alone for `dustin sponsor serve`, DUSTIN_ACCOUNT_SECRET alone for `dustin
+ * close --sponsor-url`, none for `close --export-unsigned` and `dustin submit`.
  */
-function childEnv(secrets) {
+function childEnv(secrets = {}) {
   const env = { ...process.env, NO_COLOR: "1" };
-  for (const key of Object.keys(env)) if (key.startsWith("DUSTIN_")) delete env[key];
-  if (secrets) {
-    env.DUSTIN_ACCOUNT_SECRET = secrets.account;
-    env.DUSTIN_SPONSOR_SECRET = secrets.sponsor;
+  for (const key of Object.keys(env)) {
+    if (key.startsWith("DUSTIN_") || key.startsWith("STELLAR_")) delete env[key];
   }
-  return env;
+  return { ...env, ...secrets };
 }
+
+/** The names of the secrets a command was given, as the Commands table shows them; never values. */
+const secretNames = (secrets = {}) =>
+  Object.keys(secrets)
+    .map((name) => `\`${name}\``)
+    .join(", ") || "none";
+
+/** Both secrets, for `dustin close --execute` with a local sponsor. */
+const bothSecrets = () => ({
+  DUSTIN_ACCOUNT_SECRET: run.secrets.account,
+  DUSTIN_SPONSOR_SECRET: run.secrets.sponsor,
+});
 
 /**
  * Runs `dustin <args>`. Its standard output and standard error go straight into the staged
@@ -410,7 +459,7 @@ function dustin({ step: stepName, args, transcript, stdoutFile, cwd, secrets, ex
   try {
     result = spawnSync(process.execPath, [CLI, ...args], {
       cwd: cwd ?? run.staging,
-      env: childEnv(secrets),
+      env: childEnv(secrets ?? {}),
       stdio: ["ignore", stdoutFile ? "pipe" : fd, fd],
       encoding: "utf8",
       maxBuffer: 256 * 1024 * 1024,
@@ -433,7 +482,16 @@ function dustin({ step: stepName, args, transcript, stdoutFile, cwd, secrets, ex
   appendFileSync(stagePath(transcript), `${newline}[exit code ${exit ?? `none: ${why}`}]\n`);
   if (stdoutFile) stageText(stdoutFile, result.stdout ?? "");
   const seconds = Math.round((Date.now() - started) / 1000);
-  run.commands.push({ step: stepName, command, transcript, stdoutFile, expected, exit, why });
+  run.commands.push({
+    step: stepName,
+    command,
+    transcript,
+    stdoutFile,
+    expected,
+    exit,
+    why,
+    secrets: secretNames(secrets),
+  });
   log(`${command}: exit ${exit ?? why} (this case expects ${expected}), ${seconds} s`);
   if (exit !== expected) {
     showScrubbed(transcript);
@@ -443,6 +501,159 @@ function dustin({ step: stepName, args, transcript, stdoutFile, cwd, secrets, ex
     );
   }
   return { stdout: result.stdout ?? "" };
+}
+
+// 6b. `dustin sponsor serve`, which runs until it is stopped.
+
+/** Appends the exit code of a stopped server to its transcript, and to its row of commands. */
+function settleServer(server, { code, signal, error }) {
+  server.done = true;
+  const why =
+    code === null || code === undefined
+      ? error
+        ? `could not start (${error.code ?? "unknown error"})`
+        : `ended by ${signal ?? "an unknown signal"}`
+      : null;
+  const newline = readStaged(server.transcript).endsWith("\n") ? "" : "\n";
+  appendFileSync(
+    stagePath(server.transcript),
+    `${newline}[exit code ${why === null ? code : `none: ${why}`}]\n`,
+  );
+  server.entry.exit = why === null ? code : null;
+  server.entry.why = why;
+}
+
+/**
+ * Starts `dustin sponsor serve <args>` in the staging directory, with `secrets` in its environment
+ * only. Its standard output and standard error go straight into the staged transcript, after its
+ * command line, in the order a terminal shows them; a second run appends to the same transcript.
+ * It is listed with the other commands and gets its exit code when it stops. Resolves once the
+ * server printed where it listens ("listening    http://127.0.0.1:<port>"); `--port 0` lets it
+ * pick a free port.
+ */
+async function startServer({ step: stepName, args, transcript, secrets }) {
+  const all = ["sponsor", "serve", ...args];
+  const command = `dustin ${all.map(shellWord).join(" ")}`;
+  const earlier = readStaged(transcript);
+  const gap = earlier === "" ? "" : "\n";
+  appendFileSync(stagePath(transcript), `${gap}$ ${command}\n`);
+  const from = readStaged(transcript).length;
+  const fd = openSync(stagePath(transcript), "a");
+  let child;
+  try {
+    child = spawn(process.execPath, [CLI, ...all], {
+      cwd: run.staging,
+      env: childEnv(secrets),
+      stdio: ["ignore", fd, fd],
+    });
+  } finally {
+    closeSync(fd);
+  }
+  const entry = {
+    step: stepName,
+    command,
+    transcript,
+    stdoutFile: null,
+    expected: 0,
+    exit: null,
+    why: "still running",
+    secrets: secretNames(secrets),
+  };
+  run.commands.push(entry);
+  const server = { step: stepName, command, transcript, child, entry, url: null, done: false };
+  server.exited = new Promise((resolve) => {
+    child.once("exit", (code, signal) => resolve({ code, signal }));
+    child.once("error", (error) => resolve({ code: null, signal: null, error }));
+  });
+  run.servers.push(server);
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const match = /listening\s+(http:\/\/\S+)/.exec(readStaged(transcript).slice(from));
+    if (match) {
+      server.url = match[1];
+      break;
+    }
+    const ended = await Promise.race([server.exited, sleep(200).then(() => null)]);
+    if (ended) {
+      settleServer(server, ended);
+      showScrubbed(transcript);
+      throw new StepFailure(
+        stepName,
+        `\`${command}\` stopped before it listened (exit ${entry.exit ?? entry.why}); its output is in ${transcript}`,
+      );
+    }
+    if (Date.now() > deadline) {
+      child.kill("SIGKILL");
+      settleServer(server, await server.exited);
+      showScrubbed(transcript);
+      throw new StepFailure(stepName, `\`${command}\` did not listen within 60 s`);
+    }
+  }
+  log(`${command}: listening at ${server.url}`);
+  return server;
+}
+
+/**
+ * Stops a server with SIGINT, as Ctrl-C does: it stops accepting requests, lets the ones in flight
+ * finish and exits 0. After 30 s without an exit it is killed, and the step fails.
+ */
+async function stopServer(server) {
+  if (server.done) return;
+  server.child.kill("SIGINT");
+  let ended = await Promise.race([
+    server.exited,
+    sleep(30_000, null, { ref: false }).then(() => null),
+  ]);
+  if (!ended) {
+    server.child.kill("SIGKILL");
+    ended = await server.exited;
+  }
+  settleServer(server, ended);
+  log(`${server.command}: stopped with SIGINT, exit ${server.entry.exit ?? server.entry.why}`);
+  if (server.entry.exit !== 0) {
+    showScrubbed(server.transcript);
+    throw new StepFailure(
+      `stop the sponsor server (${server.step})`,
+      `\`${server.command}\` ${server.entry.exit === null ? server.entry.why : `exited ${server.entry.exit}`} after SIGINT, where this case expects exit 0; its output is in ${server.transcript}`,
+    );
+  }
+}
+
+/** Ends every server still running, whatever happened to the run; nothing is recorded. */
+async function killServers() {
+  for (const server of run.servers) {
+    if (server.done) continue;
+    server.child.kill("SIGKILL");
+    await Promise.race([server.exited, sleep(5000, null, { ref: false })]);
+    server.done = true;
+  }
+}
+
+/** The audit log a server wrote, one record per line; `name` is its staged path. */
+function auditRecords(name) {
+  return readStaged(name)
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => JSON.parse(line));
+}
+
+/** `dustin sponsor info <url> --json`: what the server says about itself, kept as JSON. */
+function sponsorInfoCommand(url) {
+  const printed = dustin({
+    step: "what the sponsor server says about itself",
+    args: ["sponsor", "info", url, "--json"],
+    transcript: "sponsor-info.txt",
+    stdoutFile: "sponsor-info.json",
+    expected: 0,
+  });
+  try {
+    run.sponsorInfo = JSON.parse(printed.stdout);
+  } catch {
+    throw new StepFailure(
+      "what the sponsor server says about itself",
+      "`dustin sponsor info --json` printed no JSON",
+    );
+  }
 }
 
 // 7. The steps the cases share.
@@ -610,7 +821,7 @@ function closeCommand({ step: stepName, transcript, partial, report, expected })
       ...(report ? ["--report", "report.json"] : []),
     ],
     transcript,
-    secrets: run.secrets,
+    secrets: bothSecrets(),
     expected,
   });
 }
@@ -1243,6 +1454,252 @@ const CASES = {
       "Matrix row B-03 (docs/edge-cases-and-test-matrix.md, section 4): the baseline recipe rebuilt as for B-02 (FIX-base-2), a fresh `messy` fixture to which the fee sponsor pays 1 XLM, so the account holds 1 XLM it can spend, then closed by Dustin through the command line with the default ladder order. The recipe hash in the new manifest is the baseline fixture's.",
     see: () => baselineSee(true),
   },
+
+  "sponsor-url": {
+    title: "Close through a sponsor server (`dustin close --sponsor-url`)",
+    purpose: "story E6-S6; matrix row S-HTTP and close --sponsor-url (story E6-S3, AC 5 and 6)",
+    secretsNote: () =>
+      "The fee sponsor's secret key reached only `dustin sponsor serve`, and the account's only `dustin close`, each through that command's environment",
+    files: {
+      "transcript.txt":
+        "the close through the sponsor server, `dustin close --execute --yes --sponsor-url <url> --report report.json`, with `DUSTIN_ACCOUNT_SECRET` alone in its environment, and its receipt",
+    },
+    runRows: serverRunRows,
+    async run() {
+      await buildFixture("messy");
+      useMessyFixture(["Destination", "Reserve sponsor", "Fee sponsor"]);
+      run.people[2][0] =
+        "Fee sponsor: the key `dustin sponsor serve` signs with (fee account of every transaction of the close)";
+      await step("wait for Horizon's DUSTA path", () => waitForDustaPath(false));
+      const plan = dryRunPlan();
+      requireChecks("the dry-run plan", [closableCheck(plan)]);
+      const server = await serveFixtureSponsor();
+      await whileServing(server, async () => {
+        sponsorInfoCommand(server.url);
+        requireChecks("the sponsor server", [sponsorInfoCheck()]);
+        await step("read the account and the balances before the close", recordBefore);
+        requireChecks("the close's working directory", [noDotEnvCheck()]);
+        run.changed.push("`dustin close --execute --sponsor-url` ran");
+        dustin({
+          step: "the close through the sponsor server",
+          args: [
+            "close",
+            run.account,
+            "--to",
+            run.destination,
+            "--execute",
+            "--yes",
+            "--sponsor-url",
+            server.url,
+            "--report",
+            "report.json",
+          ],
+          transcript: "transcript.txt",
+          secrets: { DUSTIN_ACCOUNT_SECRET: run.secrets.account },
+          expected: 0,
+        });
+        await gatherAfter();
+      });
+      run.checks.push(
+        ...closedChecks(),
+        reportSponsorCheck(),
+        check(
+          "The close ran with `DUSTIN_ACCOUNT_SECRET` alone in its environment: no `DUSTIN_SPONSOR_SECRET`, no .env in its working directory",
+          () => {
+            const c = run.commands.find((x) => x.step === "the close through the sponsor server");
+            return {
+              pass: c?.secrets === "`DUSTIN_ACCOUNT_SECRET`" && c.exit === 0 && !staged(".env"),
+              observed: `its environment held ${c?.secrets ?? "-"}; .env in its working directory: ${staged(".env") ? "yes" : "no"}; exit ${c?.exit ?? c?.why}`,
+            };
+          },
+        ),
+        ...auditChecks(),
+        serverStoppedCheck(),
+        check(
+          "The reserve sponsor's num_sponsoring went from 1 to 0 (the SPTA reserve went back to it)",
+          () => {
+            const before = roleState(run.before, "Reserve sponsor");
+            const after = roleState(run.after, "Reserve sponsor");
+            return {
+              pass: before.numSponsoring === 1 && after.numSponsoring === 0,
+              observed: `${before.numSponsoring} -> ${after.numSponsoring}`,
+            };
+          },
+        ),
+      );
+    },
+    intro: () =>
+      "Story E6-S6, the CLI's sponsor server end to end on a fresh `messy` fixture (matrix row S-HTTP; story E6-S3, acceptance criteria 5 and 6): `dustin sponsor serve` runs on a free loopback port with the fixture's fee sponsor key in its environment alone, an audit log and a kill switch file, and `dustin close --execute --sponsor-url` closes the account with the account's secret alone in its environment. The server signs every fee bump under its policy (docs/sponsor-policy.md, default limits), writes each decision to its audit log before it answers, and is stopped with SIGINT, as Ctrl-C stops it.",
+    see: () => {
+      const v = run.verification.result;
+      const merged = run.report?.recovery?.mergedXlm;
+      return [
+        `${ran("verify the fixture")}: ${passed(v)} right after the build. See \`fixture-verify.txt\` and \`fixture-verification.json\`.`,
+        `${ran("the dry-run plan")}: status ${run.plan.status.toUpperCase()}, ${run.plan.transactions.length} transactions (${phasesOf(run.plan)}). See \`plan.txt\` and \`plan.json\`.`,
+        serverLine(),
+        `${ran("the close through the sponsor server")}, with \`DUSTIN_ACCOUNT_SECRET\` alone in its environment: report status \`${run.report?.status}\`, fee sponsor \`${run.report?.feeSponsor}\`, the server's; the command itself checked the account gone ("Verifying GET /accounts/... -> 404"). See \`transcript.txt\`, with the receipt, and \`report.json\`.`,
+        `On the explorer, each transaction of the close is a fee bump whose fee account is the server's sponsor and whose source is the account: ${txList(run.report?.transactions ?? [])}. Horizon's records are in \`tx-<n>.json\`.`,
+        auditLine(),
+        `Horizon answers HTTP ${run.accountAfter?.status} for the account afterwards (${horizonAccount(run.account)}, \`account-after.json\`); the destination received the merged ${merged} XLM (\`balances.json\`).`,
+      ];
+    },
+  },
+
+  bundle: {
+    title: "Signing bundle signed with the Stellar CLI, submitted through a sponsor server",
+    purpose:
+      "story E6-S6; matrix rows W-04 and W-05 (story E6-S3, AC 3 and 4), with `dustin sponsor serve`",
+    secretsNote: () =>
+      "No `dustin` command but `dustin sponsor serve` was given a secret key: the fee sponsor's reached that server through its environment, and the account's reached only `stellar tx sign`, as `STELLAR_SIGN_WITH_KEY` in that command's environment",
+    files: {
+      "transcript.txt":
+        "`dustin submit bundle-signed.json --sponsor-url <url> --yes --report report.json`, with no secret in its environment, and its receipt",
+      "report.json":
+        "the bundle report written by `--report`: for every fee bump posted its hash, inner hash, ledger, fee and envelopes as XDR",
+    },
+    runRows: serverRunRows,
+    async run() {
+      await buildFixture("messy");
+      useMessyFixture(["Destination", "Reserve sponsor", "Fee sponsor"]);
+      run.people[2][0] =
+        "Fee sponsor: the key `dustin sponsor serve` signs with (fee account of every transaction of the close)";
+      run.bundle = { exported: null, signed: null, signing: [], afterExport: null };
+      await step("wait for Horizon's DUSTA path", () => waitForDustaPath(false));
+      const plan = dryRunPlan();
+      requireChecks("the dry-run plan", [closableCheck(plan)]);
+      const server = await serveFixtureSponsor();
+      await whileServing(server, async () => {
+        sponsorInfoCommand(server.url);
+        requireChecks("the sponsor server", [sponsorInfoCheck()]);
+        await step("read the account and the balances before the close", recordBefore);
+        requireChecks("the working directory", [noDotEnvCheck()]);
+        dustin({
+          step: "the export",
+          args: [
+            "close",
+            run.account,
+            "--to",
+            run.destination,
+            "--export-unsigned",
+            "bundle-unsigned.json",
+          ],
+          transcript: "transcript-export.txt",
+          expected: 0,
+        });
+        run.bundle.exported = readStagedJson("bundle-unsigned.json", "the export");
+        await step("read the account after the export", async () => {
+          run.bundle.afterExport = (await accountOf(run.account))?.sequence ?? null;
+        });
+        requireChecks("the export", exportChecks());
+        await step("sign the bundle with the Stellar CLI", signBundleWithStellarCli);
+        requireChecks("the signed bundle", signedBundleChecks());
+        run.changed.push("`dustin submit` ran");
+        const submitArgs = ["submit", "bundle-signed.json", "--sponsor-url", server.url, "--yes"];
+        dustin({
+          step: "the submission",
+          args: [...submitArgs, "--report", "report.json"],
+          transcript: "transcript.txt",
+          expected: 0,
+        });
+        await gatherAfter();
+        run.bundle.linesBeforeAgain = auditRecords("audit-log.jsonl").length;
+        dustin({
+          step: "the same submission again",
+          args: [...submitArgs, "--report", "report-resubmit.json"],
+          transcript: "transcript-resubmit.txt",
+          expected: 0,
+        });
+        run.bundle.again = readStagedJson("report-resubmit.json", "the same submission again");
+        run.bundle.linesAfterAgain = auditRecords("audit-log.jsonl").length;
+      });
+      run.checks.push(
+        ...closedChecks(),
+        reportSponsorCheck(),
+        check(
+          "Each transaction on the ledger carries a transaction of the bundle, in order (Horizon's inner hash is the bundle's hash)",
+          () => {
+            const expected = run.bundle.exported.transactions.map((t) => t.hash);
+            const onLedger = (run.report?.transactions ?? []).map(
+              (t) => run.records.get(t.hash)?.inner_transaction?.hash ?? null,
+            );
+            return {
+              pass: onLedger.length > 0 && onLedger.join() === expected.join(),
+              observed: `${onLedger.length} on the ledger, ${expected.length} in the bundle; ${onLedger.filter((h, i) => h === expected[i]).length} match in order`,
+            };
+          },
+        ),
+        check(
+          "The export and both submissions ran with no secret in their environment, and no .env in their working directory",
+          () => {
+            const steps = ["the export", "the submission", "the same submission again"];
+            const env = steps.map((s) => run.commands.find((x) => x.step === s)?.secrets ?? "-");
+            return {
+              pass: env.every((e) => e === "none") && !staged(".env"),
+              observed: `${steps.map((s, i) => `${s}: ${env[i]}`).join("; ")}; .env: ${staged(".env") ? "yes" : "no"}`,
+            };
+          },
+        ),
+        ...auditChecks(),
+        check(
+          "The same `dustin submit` again posted nothing and exited 0: every transaction applied earlier, found by its inner hash, and the server was asked to sign nothing",
+          () => {
+            const again = run.bundle.again;
+            const c = run.commands.find((x) => x.step === "the same submission again");
+            const found = (again?.appliedEarlier ?? []).map((t) => t.innerHash);
+            const expected = run.bundle.exported.transactions.map((t) => t.hash);
+            return {
+              pass:
+                c?.exit === 0 &&
+                again?.status === "closed" &&
+                again.transactions.length === 0 &&
+                found.join() === expected.join() &&
+                run.bundle.linesAfterAgain === run.bundle.linesBeforeAgain,
+              observed: `exit ${c?.exit ?? c?.why}; status ${again?.status}; ${again?.transactions?.length} posted; ${found.length} of ${expected.length} applied earlier, found by inner hash; audit log lines ${run.bundle.linesBeforeAgain} before, ${run.bundle.linesAfterAgain} after`,
+            };
+          },
+        ),
+        serverStoppedCheck(),
+      );
+    },
+    intro: () =>
+      "Story E6-S6, the signing bundle end to end on a fresh `messy` fixture (matrix rows W-04 and W-05; story E6-S3, acceptance criteria 3 and 4). `dustin close --export-unsigned` writes the close's transactions, unsigned, with no secret in its environment; the Stellar CLI signs each one (`stellar tx sign --network testnet`, the account's key in its environment only), the script puts each signed envelope into a copy of the bundle, and `dustin submit --sponsor-url` submits it through `dustin sponsor serve`, with no secret in its environment either: the CLI builds the fee bump around each transaction the account signed, and the server, which holds the fee sponsor's key, signs that fee bump under its policy. The same submission is then run again, and finds everything done.",
+    see: () => {
+      const v = run.verification.result;
+      const b = run.bundle;
+      const exported = b.exported;
+      const merged = run.report?.recovery?.mergedXlm;
+      const again = b.again;
+      const signing = run.commands.filter((x) => x.step.startsWith("sign transaction"));
+      return [
+        `${ran("verify the fixture")}: ${passed(v)} right after the build. See \`fixture-verify.txt\` and \`fixture-verification.json\`.`,
+        `${ran("the dry-run plan")}: status ${run.plan.status.toUpperCase()}, ${run.plan.transactions.length} transactions (${phasesOf(run.plan)}). See \`plan.txt\` and \`plan.json\`.`,
+        serverLine(),
+        `${ran("the export")}, with no secret in its environment: "Nothing was signed or submitted"; the bundle holds ${exported.transactions.length} transactions (${exported.transactions.map((t) => `${t.phase}, ${t.operations.length} ${t.operations.length === 1 ? "operation" : "operations"}, sequence ${t.sequence}`).join("; ")}), each with fee 0 and no signature, valid until ${exported.validUntil} by the ledger's clock, and names no fee sponsor (no \`--sponsor\`), so the sponsor that submits pays. The account's sequence number was ${run.accountBefore?.sequence} before the export and ${b.afterExport} after it. See \`transcript-export.txt\` and \`bundle-unsigned.json\`.`,
+        `Each transaction was signed with the Stellar CLI (${b.stellarVersion ?? "version not read"}): \`stellar tx sign --network testnet\`, the transaction's \`xdr\` on standard input and the account's secret key in \`STELLAR_SIGN_WITH_KEY\` in that command's environment only; ${signing.length} commands, each exited ${[...new Set(signing.map((x) => x.exit))].join(", ")}, and each printed the hash of the bundle's transaction it signed. The signed envelopes went into \`bundle-signed.json\`, a copy of the bundle with each \`signedXdr\` added and nothing else changed, which the library's \`parseSigningBundle\` accepts. See \`transcript-sign.txt\`.`,
+        `${ran("the submission")}, with no secret in its environment: report status \`${run.report?.status}\`, fee sponsor \`${run.report?.feeSponsor}\`, the server's; ${txList(run.report?.transactions ?? [])}, each a fee bump paid by the server's sponsor around the transaction the Stellar CLI signed (Horizon's inner hash is the bundle's). See \`transcript.txt\`, \`report.json\` and \`tx-<n>.json\`.`,
+        auditLine(),
+        `${ran("the same submission again")}: it found every transaction on the ledger by its inner hash ("applied earlier"), posted nothing (${again?.transactions?.length} fee bumps; status \`${again?.status}\`) and asked the server to sign nothing (the audit log had ${b.linesBeforeAgain} lines before and ${b.linesAfterAgain} after). See \`transcript-resubmit.txt\` and \`report-resubmit.json\`.`,
+        `Horizon answers HTTP ${run.accountAfter?.status} for the account afterwards (${horizonAccount(run.account)}, \`account-after.json\`); the destination received the merged ${merged} XLM (\`balances.json\`).`,
+      ];
+    },
+  },
+
+  guards: {
+    title: "The sponsor policy's guards through `dustin sponsor serve`",
+    purpose: "story E6-S6; matrix rows G-01 to G-07 (docs/sponsor-policy.md), through the CLI",
+    offLedger: true,
+    files: {
+      "serve.txt":
+        "both runs of `dustin sponsor serve`, the second one the restart: each command, its start-up text, one line per decision on standard error, and its exit code once SIGINT stopped it",
+      "audit-log.jsonl":
+        "the server's audit log, copied out of its disk image at the end: one JSON line per decision of both runs, each on disk before its answer",
+    },
+    run: guardsRun,
+    intro: () =>
+      `Story E6-S6: each guard of the sponsor policy (docs/sponsor-policy.md, matrix rows G-01 to G-07) met through the real server, \`dustin sponsor serve\`, one request each, over HTTP on a loopback port. The script built every request itself with \`@stellar/stellar-sdk\`: closing accounts that are fresh keys, never funded; inner transactions with fee 0, one operation and an upper time bound five minutes ahead, unless the request is about that; and the fee bump around each, its fee source the server's sponsor. The sponsor is a fresh key too, never funded: the sponsor never reads the ledger to sign (\`createSponsorService\`, src/sponsor/service.ts, signs with a keypair in memory and keeps its budgets itself), so it needs no account. Its budgets are set small, so that G-04 and G-05 are reached in a few requests: \`${GUARD_LIMIT_FLAGS.join(" ")}\`. Nothing in this run was submitted to the network.`,
+    see: guardsSee,
+    summary: guardsSummary,
+  },
 };
 
 /** The recipe hash of the builder's baseline fixture, from its public manifest. */
@@ -1439,6 +1896,1335 @@ async function bumpSequence(ahead) {
   run.bump = { observed, ahead, bumpTo, hash: outcome.hash, ledger: outcome.ledger };
 }
 
+// 9b. The sponsor server cases: sponsor-url and bundle.
+
+/** The gate before anything is signed: the dry-run plan is closable and ends in the merge. */
+const closableCheck = (plan) =>
+  check("The dry-run plan is closable and ends in the merge", () => ({
+    pass: plan.status === "closable" && lastTx(plan)?.phase === "merge",
+    observed: `status ${plan.status}; transactions ${phasesOf(plan)}`,
+  }));
+
+/**
+ * `dustin sponsor serve` with the fixture's fee sponsor key in its environment alone, on a free
+ * loopback port, with its audit log and a kill switch file (never created) in the staging directory.
+ */
+const serveFixtureSponsor = () =>
+  startServer({
+    step: "the sponsor server",
+    args: ["--port", "0", "--audit-log", "audit-log.jsonl", "--kill-switch-file", "sponsor-off"],
+    transcript: "serve.txt",
+    secrets: { DUSTIN_SPONSOR_SECRET: run.secrets.sponsor },
+  });
+
+/**
+ * Runs `action` while `server` serves, then stops the server with SIGINT whatever happened, so its
+ * transcript ends with its exit code. A failure of the action is the one reported.
+ */
+async function whileServing(server, action) {
+  let outcome;
+  try {
+    outcome = { value: await action() };
+  } catch (error) {
+    outcome = { error };
+  }
+  try {
+    await stopServer(server);
+  } catch (error) {
+    if (!outcome.error) throw error;
+    run.failures.push({ step: "stop the sponsor server", detail: errorText(error) });
+  }
+  if (outcome.error) throw outcome.error;
+  return outcome.value;
+}
+
+const noDotEnvCheck = () =>
+  check("No .env in the working directory of the commands that follow", () => ({
+    pass: !staged(".env"),
+    observed: staged(".env") ? "a .env file is there" : "none",
+  }));
+
+function sponsorInfoCheck() {
+  return check(
+    "`dustin sponsor info --json`: the server's key is the fixture's fee sponsor; it serves the testnet, switched on, with the default limits and nothing spent",
+    () => {
+      const info = run.sponsorInfo;
+      const limits = info?.limits ?? {};
+      const defaults = Object.entries(lib.DEFAULT_SPONSOR_LIMITS).every(
+        ([name, value]) => limits[name] === value,
+      );
+      return {
+        pass:
+          info?.sponsor === run.sponsor &&
+          info.networkPassphrase === PASSPHRASE &&
+          info.enabled === true &&
+          info.protocol === 1 &&
+          info.spentInWindowStroops === 0 &&
+          defaults,
+        observed: `sponsor ${info?.sponsor}; ${info?.networkPassphrase}; enabled ${info?.enabled}; protocol ${info?.protocol}; spent ${info?.spentInWindowStroops}; limits ${Object.entries(
+          limits,
+        )
+          .map(([name, value]) => `${name} ${value}`)
+          .join(", ")}`,
+      };
+    },
+  );
+}
+
+const reportSponsorCheck = () =>
+  check("The report names the server's sponsor as the fee sponsor of the run", () => ({
+    pass: run.report?.feeSponsor === run.sponsor && run.sponsorInfo?.sponsor === run.sponsor,
+    observed: `report ${run.report?.feeSponsor ?? "none"}; server ${run.sponsorInfo?.sponsor ?? "-"}`,
+  }));
+
+/** The server's audit log against the fee bumps the run posted. */
+function auditChecks() {
+  let records = [];
+  let unreadable = null;
+  try {
+    records = auditRecords("audit-log.jsonl");
+  } catch (error) {
+    unreadable = `audit-log.jsonl is not readable as JSON lines (${errorText(error)})`;
+  }
+  const signed = new Set(records.filter((r) => r.decision === "signed").map((r) => r.feeBumpHash));
+  const txs = run.report?.transactions ?? [];
+  return [
+    check(`Every fee bump the run posted is a "signed" line of the server's audit log`, () => {
+      const missing = txs.filter((t) => !signed.has(t.hash));
+      return {
+        pass: unreadable === null && txs.length > 0 && missing.length === 0,
+        observed:
+          unreadable ??
+          `${txs.length - missing.length} of ${txs.length} fee bumps${missing.length > 0 ? `; not in the log: ${missing.map((t) => t.hash).join(", ")}` : ""}`,
+      };
+    }),
+    check(
+      "Every line of the audit log is a signature of this sponsor for this account; none is a refusal",
+      () => ({
+        pass:
+          unreadable === null &&
+          records.length > 0 &&
+          records.every(
+            (r) =>
+              r.decision === "signed" && r.sponsor === run.sponsor && r.account === run.account,
+          ),
+        observed:
+          unreadable ??
+          `${records.length} lines: ${records.filter((r) => r.decision === "signed").length} signed, ${records.filter((r) => r.decision !== "signed").length} refused`,
+      }),
+    ),
+  ];
+}
+
+const serverStoppedCheck = () =>
+  check("The sponsor server stopped on SIGINT and exited 0 (the end of `serve.txt`)", () => ({
+    pass: run.servers.length > 0 && run.servers.every((s) => s.entry.exit === 0),
+    observed: `exit ${run.servers.map((s) => s.entry.exit ?? s.entry.why).join(", ") || "none"}`,
+  }));
+
+/** Rows of the Run table about the server and its audit log. */
+function serverRunRows() {
+  let lines;
+  try {
+    const records = auditRecords("audit-log.jsonl");
+    lines = `${records.length} lines (${records.filter((r) => r.decision === "signed").length} signed, ${records.filter((r) => r.decision !== "signed").length} refused): \`audit-log.jsonl\``;
+  } catch {
+    lines = "not readable";
+  }
+  return [
+    `| Sponsor server | \`dustin sponsor serve\` on loopback, at ${run.servers.map((s) => `\`${s.url}\``).join(", ") || "-"} |`,
+    `| Audit log | ${lines} |`,
+  ];
+}
+
+/** "What the reviewer should see" about the server and `dustin sponsor info`. */
+function serverLine() {
+  const info = run.sponsorInfo;
+  const l = info?.limits;
+  const limits = l
+    ? `at most ${l.maxBaseFeeStroops} stroops per operation and ${l.maxFeePerTransactionStroops} per fee bump, ${l.perCloseBudgetStroops} per closing account and ${l.perDayBudgetStroops} in all, per ${l.windowSeconds / 3600} hours (the defaults of docs/sponsor-policy.md)`
+    : "limits not read";
+  return `${ran("the sponsor server")} once SIGINT stopped it; it had listened at \`${run.servers[0]?.url}\` with the fee sponsor's secret key in its environment alone (\`DUSTIN_SPONSOR_SECRET\`). Its start-up text, one line per decision and its stop are in \`serve.txt\`. ${ran("what the sponsor server says about itself")}: sponsor \`${info?.sponsor}\` (the fixture's fee sponsor), the testnet, enabled, ${limits}, ${info?.spentInWindowStroops} spent. See \`sponsor-info.json\`.`;
+}
+
+/** "What the reviewer should see" about the audit log. */
+function auditLine() {
+  const records = auditRecords("audit-log.jsonl");
+  const lineOf = (hash) =>
+    records.findIndex((r) => r.decision === "signed" && r.feeBumpHash === hash) + 1;
+  const txs = run.report?.transactions ?? [];
+  return `The server's audit log holds ${records.length} lines, each a signature for this account, each written before the server answered: ${txs.map((t, i) => `tx ${i + 1} is line ${lineOf(t.hash) || "none"}`).join(", ")}. See \`audit-log.jsonl\`; \`serve.txt\` shows the same decisions on standard error.`;
+}
+
+/** What `close --export-unsigned` wrote, before anything is signed. */
+function exportChecks() {
+  const b = run.bundle.exported;
+  const said = flat(readStaged("transcript-export.txt")).includes(
+    "Nothing was signed or submitted",
+  );
+  return [
+    check(
+      "The export says nothing was signed or submitted, and the account's sequence number did not move",
+      () => ({
+        pass: said && run.bundle.afterExport === run.accountBefore?.sequence,
+        observed: `${said ? `"Nothing was signed or submitted"` : "no such line"}; sequence ${run.accountBefore?.sequence} before, ${run.bundle.afterExport} after`,
+      }),
+    ),
+    check(
+      "bundle-unsigned.json: a closable bundle of this account and destination that ends in the merge; each transaction unsigned, fee 0, from the account, at consecutive sequence numbers from the next one",
+      () => {
+        const txs = b?.transactions ?? [];
+        const problems = [];
+        txs.forEach((t, i) => {
+          const tx = TransactionBuilder.fromXDR(t.xdr, PASSPHRASE);
+          if (Buffer.from(tx.hash()).toString("hex") !== t.hash) problems.push(`tx ${i + 1} hash`);
+          if (tx.fee !== "0") problems.push(`tx ${i + 1} fee ${tx.fee}`);
+          if (tx.signatures.length !== 0 || t.signedXdr !== undefined) {
+            problems.push(`tx ${i + 1} signed`);
+          }
+          if (tx.source !== run.account) problems.push(`tx ${i + 1} source`);
+          if (BigInt(tx.sequence) !== BigInt(b.sequenceStart) + BigInt(i)) {
+            problems.push(`tx ${i + 1} sequence`);
+          }
+        });
+        return {
+          pass:
+            b?.format === "dustin-signing-bundle" &&
+            b.account === run.account &&
+            b.destination === run.destination &&
+            b.planStatus === "closable" &&
+            txs.at(-1)?.phase === "merge" &&
+            BigInt(b.sequenceStart) === BigInt(run.accountBefore.sequence) + 1n &&
+            problems.length === 0,
+          observed: `${b?.format}; plan status ${b?.planStatus}; ${txs.length} transactions (${txs.map((t) => t.phase).join(", ")}) from sequence ${b?.sequenceStart}; ${problems.length > 0 ? problems.join(", ") : "each unsigned, fee 0"}`,
+        };
+      },
+    ),
+  ];
+}
+
+/** A DecoratedSignature's 64 bytes, whichever way this SDK exposes them. */
+const signatureBytes = (sig) =>
+  typeof sig.signature === "function" ? sig.signature() : sig.signature;
+
+/**
+ * Signs each transaction of bundle-unsigned.json with the Stellar CLI, as a signer elsewhere
+ * would: `stellar tx sign --network testnet` with the transaction's `xdr` on standard input and the
+ * account's secret key in STELLAR_SIGN_WITH_KEY, in that command's environment only. HOME, the XDG
+ * directories and the working directory are an empty temporary directory, so no configuration of
+ * this machine is read and none of its paths is printed. The signed envelopes go into a copy of the
+ * bundle, bundle-signed.json, written as the CLI writes the bundle; nothing else changes.
+ */
+function signBundleWithStellarCli() {
+  const transcript = "transcript-sign.txt";
+  const home = mkdtempSync(join(tmpdir(), "dustin-evidence-stellar-"));
+  const env = {
+    PATH: process.env.PATH ?? "",
+    HOME: home,
+    XDG_CONFIG_HOME: join(home, "config"),
+    XDG_CACHE_HOME: join(home, "cache"),
+    XDG_DATA_HOME: join(home, "data"),
+    NO_COLOR: "1",
+  };
+  try {
+    const version = spawnSync("stellar", ["--version"], {
+      cwd: home,
+      env,
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    stageText(
+      transcript,
+      `$ stellar --version\n${version.stdout ?? ""}${version.stderr ?? ""}[exit code ${version.status ?? `none: ${version.error?.code ?? version.signal}`}]\n`,
+    );
+    if (version.status !== 0) {
+      throw new Error(
+        `the Stellar CLI (stellar) did not run: ${version.error?.code ?? `exit ${version.status}`}`,
+      );
+    }
+    run.bundle.stellarVersion = (version.stdout.split("\n")[0] ?? "").trim();
+    const bundle = run.bundle.exported;
+    const total = bundle.transactions.length;
+    const signed = [];
+    for (const entry of bundle.transactions) {
+      const command = "stellar tx sign --network testnet";
+      const stepName = `sign transaction ${entry.index + 1} with the Stellar CLI`;
+      appendFileSync(
+        stagePath(transcript),
+        [
+          "",
+          `$ ${command}`,
+          `(standard input: the "xdr" of transaction ${entry.index + 1} of ${total} in bundle-unsigned.json, hash ${entry.hash};`,
+          " STELLAR_SIGN_WITH_KEY, in this command's environment only, holds the account's secret key, not shown;",
+          " standard error comes first, then standard output: the signed envelope)",
+          "",
+        ].join("\n"),
+      );
+      const fd = openSync(stagePath(transcript), "a");
+      let result;
+      try {
+        result = spawnSync("stellar", ["tx", "sign", "--network", "testnet"], {
+          cwd: home,
+          env: { ...env, STELLAR_SIGN_WITH_KEY: run.secrets.account },
+          input: entry.xdr,
+          stdio: ["pipe", "pipe", fd],
+          encoding: "utf8",
+          timeout: 120_000,
+        });
+      } finally {
+        closeSync(fd);
+      }
+      const out = result.stdout ?? "";
+      const why =
+        result.status === null ? (result.error?.code ?? `ended by ${result.signal}`) : null;
+      const newline = out === "" || out.endsWith("\n") ? "" : "\n";
+      appendFileSync(
+        stagePath(transcript),
+        `${out}${newline}[exit code ${result.status ?? `none: ${why}`}]\n`,
+      );
+      run.commands.push({
+        step: stepName,
+        command,
+        transcript,
+        stdoutFile: null,
+        expected: 0,
+        exit: result.status,
+        why,
+        secrets: "`STELLAR_SIGN_WITH_KEY` (the account's secret key)",
+      });
+      log(`${command} (transaction ${entry.index + 1} of ${total}): exit ${result.status ?? why}`);
+      if (result.status !== 0) {
+        showScrubbed(transcript);
+        throw new StepFailure(
+          stepName,
+          `\`${command}\` ${result.status === null ? why : `exited ${result.status}`}; its output is in ${transcript}`,
+        );
+      }
+      signed.push(out.trim());
+    }
+    run.bundle.signed = {
+      ...bundle,
+      transactions: bundle.transactions.map((entry, i) => ({ ...entry, signedXdr: signed[i] })),
+    };
+    stageText("bundle-signed.json", `${JSON.stringify(run.bundle.signed, null, 2)}\n`);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+/** The signed bundle against the exported one, before it is submitted. */
+function signedBundleChecks() {
+  const unsigned = readStagedJson("bundle-unsigned.json", "the signed bundle");
+  const text = readStaged("bundle-signed.json");
+  const signed = JSON.parse(text);
+  const signing = readStaged("transcript-sign.txt");
+  const account = Keypair.fromPublicKey(run.account);
+  return [
+    check(
+      "bundle-signed.json is bundle-unsigned.json with a `signedXdr` added to each transaction, nothing else changed",
+      () => {
+        const stripped = {
+          ...signed,
+          transactions: signed.transactions.map(({ signedXdr: _signed, ...rest }) => rest),
+        };
+        const same = JSON.stringify(stripped) === JSON.stringify(unsigned);
+        const count = signed.transactions.filter((t) => typeof t.signedXdr === "string").length;
+        return {
+          pass: same && count === signed.transactions.length && count > 0,
+          observed: `${count} of ${signed.transactions.length} transactions carry a signedXdr; everything else is ${same ? "identical" : "DIFFERENT"}`,
+        };
+      },
+    ),
+    check(
+      "Each signed envelope is the exported transaction (same hash) with one valid signature, the account's; the Stellar CLI printed that hash when it signed",
+      () => {
+        const problems = [];
+        signed.transactions.forEach((t, i) => {
+          const tx = TransactionBuilder.fromXDR(t.signedXdr, PASSPHRASE);
+          const hash = Buffer.from(tx.hash());
+          if (hash.toString("hex") !== t.hash) problems.push(`tx ${i + 1}: another hash`);
+          const sigs = tx.signatures;
+          if (sigs.length !== 1 || !account.verify(hash, signatureBytes(sigs[0]))) {
+            problems.push(`tx ${i + 1}: not one valid signature of the account`);
+          }
+          if (!signing.includes(`Signing transaction: ${t.hash}`)) {
+            problems.push(`tx ${i + 1}: the Stellar CLI did not print its hash`);
+          }
+        });
+        return {
+          pass: signed.transactions.length > 0 && problems.length === 0,
+          observed:
+            problems.join("; ") ||
+            `${signed.transactions.length} of ${signed.transactions.length}: one valid signature of the account each`,
+        };
+      },
+    ),
+    check("The library's `parseSigningBundle` accepts bundle-signed.json", () => {
+      try {
+        parseSigningBundle(text);
+        return { pass: true, observed: "accepted" };
+      } catch (error) {
+        return { pass: false, observed: `refused: ${error.code ?? ""} ${errorText(error)}` };
+      }
+    }),
+  ];
+}
+
+// 9c. The guards case: one request per guard of the sponsor policy, through the real server.
+
+const ALLOWED_ORIGIN = "https://dustin-pebk.onrender.com";
+const OTHER_ORIGIN = "https://example.com";
+/** Small limits, so that G-04 and G-05 are reached in a few requests of 200 stroops each. */
+const GUARD_LIMIT_FLAGS = [
+  "--max-base-fee",
+  "1000",
+  "--per-close-budget",
+  "500",
+  "--per-day-budget",
+  "1000",
+];
+/** The limits GET /info must report for those flags; the rest are the defaults. */
+const GUARD_LIMITS = {
+  maxBaseFeeStroops: 1000,
+  maxFeePerTransactionStroops: 1_000_000,
+  perCloseBudgetStroops: 500,
+  perDayBudgetStroops: 1000,
+  windowSeconds: 86_400,
+};
+/** Where the server writes its audit log: on a disk image mounted at log/ in the staging directory. */
+const LOG_ON_VOLUME = "log/audit-log.jsonl";
+/** The disk image of the audit log, so that G-07 can take the log's disk away from the server. */
+const volume = { dir: null, image: null, mountpoint: null, attached: false };
+/** The guards case's throwaway keys, in memory only. */
+const guardKeys = new Map();
+
+/** A text with this machine's temporary paths replaced, for messages that may be kept. */
+function local(text) {
+  let out = text;
+  if (volume.dir) out = out.split(volume.dir).join("<volume>");
+  if (run.staging) out = out.split(run.staging).join("<staging>");
+  return out;
+}
+
+function hdiutil(args) {
+  const result = spawnSync("hdiutil", args, { encoding: "utf8", timeout: 120_000 });
+  if (result.status !== 0) {
+    const how =
+      result.status === null
+        ? (result.error?.code ?? `ended by ${result.signal}`)
+        : `exit ${result.status}`;
+    throw new Error(
+      local(
+        `hdiutil ${args[0]} failed (${how}): ${flat(`${result.stderr ?? ""} ${result.stdout ?? ""}`).trim()}`,
+      ),
+    );
+  }
+}
+
+/** A 2 MiB HFS+ disk image, created in its own temporary directory and attached at log/. */
+function createLogVolume() {
+  volume.dir = mkdtempSync(join(tmpdir(), "dustin-evidence-volume-"));
+  volume.image = join(volume.dir, "audit-log.dmg");
+  hdiutil([
+    "create",
+    "-size",
+    "2m",
+    "-fs",
+    "HFS+",
+    "-volname",
+    "dustin-audit-log",
+    "-layout",
+    "NONE",
+    "-quiet",
+    volume.image,
+  ]);
+  volume.mountpoint = stagePath("log");
+  attachLogVolume();
+}
+
+function attachLogVolume() {
+  mkdirSync(volume.mountpoint, { recursive: true });
+  hdiutil([
+    "attach",
+    volume.image,
+    "-mountpoint",
+    volume.mountpoint,
+    "-nobrowse",
+    "-noautoopen",
+    "-quiet",
+  ]);
+  volume.attached = true;
+}
+
+/** Detaches the disk image by force, open files or not, as a disk that fails or is pulled. */
+function detachLogVolume() {
+  hdiutil(["detach", "-force", "-quiet", volume.mountpoint]);
+  volume.attached = false;
+}
+
+/**
+ * Copies the audit log out of its disk image into the staging directory (when `copy`), then
+ * detaches the image and removes it and its mount point. Never throws: what fails is kept as a
+ * failure of the run.
+ */
+function collectLogVolume(copy) {
+  if (volume.mountpoint === null) return;
+  const attempt = (what, action) => {
+    try {
+      action();
+      return true;
+    } catch (error) {
+      run.failures.push({ step: what, detail: local(errorText(error)) });
+      return false;
+    }
+  };
+  if (volume.attached) {
+    if (copy) {
+      attempt("copy the audit log out of its disk image", () =>
+        copyFileSync(stagePath(LOG_ON_VOLUME), stagePath("audit-log.jsonl")),
+      );
+    }
+    if (!attempt("detach the disk image of the audit log", detachLogVolume)) return;
+  }
+  attempt("remove the mount point log/", () => {
+    if (existsSync(volume.mountpoint)) rmdirSync(volume.mountpoint);
+  });
+  attempt("remove the disk image", () => rmSync(volume.dir, { recursive: true, force: true }));
+  volume.mountpoint = null;
+}
+
+/**
+ * A close-shaped request from the throwaway account `label`: an inner transaction with fee 0, one
+ * operation and an upper time bound `timeout` seconds ahead (0: none), signed by the account unless
+ * `sign` is false, inside the fee bump of the server's sponsor bidding `bid` stroops per operation.
+ */
+function guardEnvelope({ label, sequence, operation, sign = true, timeout = 300, bid = 100 }) {
+  const key = guardKeys.get(label);
+  const inner = new TransactionBuilder(
+    new Account(key.publicKey(), (BigInt(sequence) - 1n).toString()),
+    { fee: "0", networkPassphrase: PASSPHRASE },
+  )
+    .addOperation(operation)
+    .setTimeout(timeout)
+    .build();
+  if (sign) inner.sign(key);
+  const feeBump = TransactionBuilder.buildFeeBumpTransaction(
+    run.sponsor,
+    String(bid),
+    inner,
+    PASSPHRASE,
+  );
+  return {
+    xdr: feeBump.toXDR(),
+    facts: {
+      account: key.publicKey(),
+      accountLabel: label,
+      sequence: inner.sequence,
+      operations: inner.operations.map((op) => op.type),
+      maxTime: Number(inner.timeBounds?.maxTime ?? 0),
+      innerSigned: sign,
+      feeSource: feeBump.feeSource,
+      feeStroops: Number(feeBump.fee),
+      bidPerOperationStroops: bid,
+      innerHash: Buffer.from(inner.hash()).toString("hex"),
+      feeBumpHash: Buffer.from(feeBump.hash()).toString("hex"),
+    },
+  };
+}
+
+const removeDataEntry = () => Operation.manageData({ name: "dustin.evidence", value: null });
+const infoRequest = () => ({
+  method: "GET",
+  path: "/info",
+  headers: { accept: "application/json" },
+});
+const signRequest = (envelope) => ({
+  method: "POST",
+  path: "/sign",
+  headers: { "content-type": "application/json", accept: "application/json" },
+  body: { feeBumpXdr: envelope.xdr },
+});
+/** A browser's preflight before POST /sign, Private Network Access included (Chrome). */
+const preflightRequest = (origin) => ({
+  method: "OPTIONS",
+  path: "/sign",
+  headers: {
+    origin,
+    "access-control-request-method": "POST",
+    "access-control-request-headers": "content-type",
+    "access-control-request-private-network": "true",
+  },
+});
+
+/** What the window holds after the signed requests so far: the largest bid per account and sequence. */
+function spentSoFar() {
+  const most = new Map();
+  for (const r of run.guards.requests) {
+    if (r.request.method !== "POST" || r.response.status !== 200 || !r.envelope) continue;
+    const key = `${r.envelope.account}:${r.envelope.sequence}`;
+    most.set(key, Math.max(most.get(key) ?? 0, r.envelope.feeStroops));
+  }
+  return [...most.values()].reduce((sum, fee) => sum + fee, 0);
+}
+
+/** The audit lines a request left: one for a decision of the policy, none for GET and OPTIONS. */
+function auditProblems(entry, want) {
+  if (entry.audit === null) return ["the audit log was not read"];
+  if (want === null) {
+    return entry.audit.length === 0 ? [] : [`${entry.audit.length} audit lines, not none`];
+  }
+  if (entry.audit.length !== 1) return [`${entry.audit.length} audit lines, not 1`];
+  const r = entry.audit[0].record;
+  const problems = [];
+  if (r.decision !== want.decision) problems.push(`audit decision ${r.decision}`);
+  if (r.guard !== want.guard) problems.push(`audit guard ${r.guard}`);
+  if (r.code !== want.code) problems.push(`audit code ${r.code}`);
+  if (r.sponsor !== run.sponsor) problems.push("the audit line names another sponsor");
+  if (
+    entry.envelope &&
+    (r.feeBumpHash !== entry.envelope.feeBumpHash ||
+      r.innerHash !== entry.envelope.innerHash ||
+      r.account !== entry.envelope.account ||
+      r.sequence !== entry.envelope.sequence)
+  ) {
+    problems.push("the audit line names another envelope");
+  }
+  return problems;
+}
+
+/** HTTP 200: the same fee bump back, with one valid signature of the sponsor, audited as signed. */
+function expectSigned(entry) {
+  const problems = [];
+  const { response, envelope } = entry;
+  const body = response.body ?? {};
+  if (response.status !== 200) problems.push(`HTTP ${response.status}, not 200`);
+  if (typeof body.signedFeeBumpXdr !== "string") {
+    problems.push("no signedFeeBumpXdr");
+  } else {
+    try {
+      const signed = TransactionBuilder.fromXDR(body.signedFeeBumpXdr, PASSPHRASE);
+      const hash = Buffer.from(signed.hash());
+      if (hash.toString("hex") !== envelope.feeBumpHash) problems.push("another fee bump");
+      const sponsor = Keypair.fromPublicKey(run.sponsor);
+      if (
+        signed.signatures.length !== 1 ||
+        !sponsor.verify(hash, signatureBytes(signed.signatures[0]))
+      ) {
+        problems.push("not one valid signature of the sponsor");
+      }
+    } catch (error) {
+      problems.push(`signedFeeBumpXdr does not parse (${errorText(error)})`);
+    }
+  }
+  if (body.hash !== envelope.feeBumpHash || body.innerHash !== envelope.innerHash) {
+    problems.push("hash or innerHash is not the request's");
+  }
+  if (body.feeStroops !== envelope.feeStroops) problems.push(`feeStroops ${body.feeStroops}`);
+  problems.push(...auditProblems(entry, { decision: "signed", guard: null, code: null }));
+  return {
+    expected: "HTTP 200, the fee bump signed by the sponsor; one audit line, signed",
+    problems,
+  };
+}
+
+/** A refusal of the service: its status, code and guard, no signature, one audit line. */
+function expectRefused(status, code, guard, audited = true) {
+  return (entry) => {
+    const problems = [];
+    const { response } = entry;
+    const error = response.body?.error;
+    if (response.status !== status) problems.push(`HTTP ${response.status}, not ${status}`);
+    if (error?.code !== code) problems.push(`code ${error?.code ?? "none"}, not ${code}`);
+    if (error?.guard !== guard) problems.push(`guard ${error?.guard ?? "none"}, not ${guard}`);
+    if (JSON.stringify(response.body ?? null).includes("signedFeeBumpXdr")) {
+      problems.push("the answer carries a signature");
+    }
+    if (audited) problems.push(...auditProblems(entry, { decision: "refused", guard, code }));
+    return {
+      expected: `HTTP ${status}, ${code}, guard ${guard}, no signature${audited ? "; one audit line, refused" : "; no audit line (the log cannot be written)"}`,
+      problems,
+    };
+  };
+}
+
+/** GET /info: the sponsor, and what `want` names of enabled, spent and the limits; no audit line. */
+function expectInfo(want) {
+  return (entry) => {
+    const problems = [];
+    const b = entry.response.body ?? {};
+    if (entry.response.status !== 200) problems.push(`HTTP ${entry.response.status}, not 200`);
+    if (b.sponsor !== run.sponsor) problems.push(`sponsor ${b.sponsor}`);
+    if (b.networkPassphrase !== PASSPHRASE) problems.push("another network");
+    if (want.enabled !== undefined && b.enabled !== want.enabled) {
+      problems.push(`enabled ${b.enabled}, not ${want.enabled}`);
+    }
+    if (want.spent !== undefined && b.spentInWindowStroops !== want.spent) {
+      problems.push(`spentInWindowStroops ${b.spentInWindowStroops}, not ${want.spent}`);
+    }
+    for (const [name, value] of Object.entries(want.limits ?? {})) {
+      if (b.limits?.[name] !== value) problems.push(`limits.${name} ${b.limits?.[name]}`);
+    }
+    if (entry.audit !== null) problems.push(...auditProblems(entry, null));
+    const parts = [
+      ...(want.enabled !== undefined ? [`enabled ${want.enabled}`] : []),
+      ...(want.spent !== undefined ? [`spentInWindowStroops ${want.spent}`] : []),
+      ...(want.limits ? ["the limits of the flags"] : []),
+    ];
+    return { expected: `HTTP 200, ${parts.join(", ")}`, problems };
+  };
+}
+
+function expectPreflightAllowed(entry) {
+  const h = entry.response.headers;
+  const problems = [];
+  if (entry.response.status !== 204) problems.push(`HTTP ${entry.response.status}, not 204`);
+  if (h["access-control-allow-origin"] !== ALLOWED_ORIGIN) {
+    problems.push(`access-control-allow-origin ${h["access-control-allow-origin"] ?? "absent"}`);
+  }
+  if (!/\bPOST\b/.test(h["access-control-allow-methods"] ?? "")) problems.push("no POST allowed");
+  if (!/content-type/i.test(h["access-control-allow-headers"] ?? "")) {
+    problems.push("Content-Type not allowed");
+  }
+  if (h["access-control-allow-private-network"] !== "true") {
+    problems.push("no access-control-allow-private-network");
+  }
+  problems.push(...auditProblems(entry, null));
+  return {
+    expected:
+      "HTTP 204 with access-control-allow-origin set to that origin, POST and Content-Type allowed, and access-control-allow-private-network: true",
+    problems,
+  };
+}
+
+function expectPreflightRefused(entry) {
+  const problems = [];
+  if (entry.response.status !== 403) problems.push(`HTTP ${entry.response.status}, not 403`);
+  if (entry.response.body?.error?.code !== "CONFIG_INVALID") {
+    problems.push(`code ${entry.response.body?.error?.code ?? "none"}`);
+  }
+  if (entry.response.headers["access-control-allow-origin"] !== undefined) {
+    problems.push("an access-control-allow-origin header");
+  }
+  problems.push(...auditProblems(entry, null));
+  return {
+    expected: "HTTP 403, CONFIG_INVALID, no access-control-allow-origin header",
+    problems,
+  };
+}
+
+/** requests.json: every request of the guards case and its answer, in order. */
+function guardsDocument() {
+  const g = run.guards;
+  return {
+    kind: "dustin-evidence-sponsor-requests",
+    description:
+      "Every request this script sent to `dustin sponsor serve` in the guards case, in order, with the server's answer and the audit log lines the request left. The script built each envelope with throwaway keys that were never funded; none was submitted to the network.",
+    networkPassphrase: PASSPHRASE,
+    sponsor: g.sponsor,
+    serverFlags: g.flags,
+    allowedOrigin: ALLOWED_ORIGIN,
+    servers: g.servers,
+    accounts: g.accounts,
+    requests: g.requests,
+    horizon: g.horizon,
+  };
+}
+
+/** Sends one request to the server and keeps it, with its answer and audit lines, in requests.json. */
+async function guardAsk(server, { row, title, envelope = null, request, judge }) {
+  const g = run.guards;
+  const n = g.requests.length + 1;
+  const before = volume.attached ? auditRecords(LOG_ON_VOLUME).length : null;
+  let response;
+  try {
+    const answer = await globalThis.fetch(`${server.url}${request.path}`, {
+      method: request.method,
+      headers: request.headers,
+      ...(request.body !== undefined ? { body: JSON.stringify(request.body) } : {}),
+      signal: globalThis.AbortSignal.timeout(30_000),
+    });
+    const text = await answer.text();
+    let body = null;
+    if (text !== "") {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = text;
+      }
+    }
+    response = { status: answer.status, headers: Object.fromEntries(answer.headers), body };
+  } catch (error) {
+    throw new StepFailure(
+      `request ${n}: ${title}`,
+      `no answer from the sponsor server at ${server.url} (${error?.cause?.code ?? errorText(error)})`,
+    );
+  }
+  const audit =
+    before === null || !volume.attached
+      ? null
+      : auditRecords(LOG_ON_VOLUME)
+          .slice(before)
+          .map((record, i) => ({ line: before + i + 1, record }));
+  const entry = {
+    n,
+    serverRun: server.run,
+    row,
+    title,
+    envelope: envelope?.facts ?? null,
+    request,
+    response,
+    audit,
+  };
+  const verdict = judge(entry);
+  entry.expected = verdict.expected;
+  entry.problems = verdict.problems;
+  entry.asExpected = verdict.problems.length === 0;
+  g.requests.push(entry);
+  stageJson("requests.json", guardsDocument());
+  const error = response.body?.error;
+  log(
+    `${request.method} ${request.path} (${row}): HTTP ${response.status}${error ? ` ${error.code}${error.guard ? `, guard ${error.guard}` : ""}` : ""}${entry.asExpected ? "" : ` - NOT as expected: ${entry.problems.join("; ")}`}`,
+  );
+  return entry;
+}
+
+/** The guards case (see CASES.guards.intro). */
+async function guardsRun() {
+  if (process.platform !== "darwin") {
+    throw new StepFailure(
+      "check the platform",
+      "the guards case needs macOS: G-07 takes away the disk image (hdiutil) that holds the audit log",
+    );
+  }
+  const sponsor = Keypair.random();
+  const roles = {
+    A: "baseline, then G-04 (sequence numbers 1, 2 and 3)",
+    P: "G-02: a plain XLM payment",
+    Q: "the payee of P's payment (not a closing account)",
+    X: "G-02: no upper time bound",
+    U: "G-01: not signed",
+    F: "G-03: a bid above the fee cap",
+    B: "G-05",
+    C: "G-05",
+    D: "G-05: the request past the per-day budget",
+    E: "G-06, G-07, and once more after the restart",
+  };
+  const accounts = {};
+  for (const [label, role] of Object.entries(roles)) {
+    guardKeys.set(label, Keypair.random());
+    accounts[label] = { account: guardKeys.get(label).publicKey(), role };
+  }
+  run.forbidden = [sponsor, ...guardKeys.values()].flatMap((key) => secretForms(key.secret()));
+  run.sponsor = sponsor.publicKey();
+  const flags = [
+    "--port",
+    "0",
+    "--audit-log",
+    LOG_ON_VOLUME,
+    "--kill-switch-file",
+    "sponsor-off",
+    ...GUARD_LIMIT_FLAGS,
+    "--allow-origin",
+    ALLOWED_ORIGIN,
+  ];
+  run.guards = {
+    sponsor: run.sponsor,
+    flags,
+    accounts,
+    servers: [],
+    requests: [],
+    horizon: null,
+    g07: null,
+    restart: null,
+  };
+  const secrets = { DUSTIN_SPONSOR_SECRET: sponsor.secret() };
+  await step("make the disk image of the audit log", createLogVolume);
+  try {
+    const first = await startServer({
+      step: "the sponsor server, first run",
+      args: flags,
+      transcript: "serve.txt",
+      secrets,
+    });
+    first.run = 1;
+    run.guards.servers.push({ run: 1, url: first.url });
+    await guardsFirstRun(first);
+    await stopServer(first);
+    const second = await startServer({
+      step: "the sponsor server, second run (the restart)",
+      args: flags,
+      transcript: "serve.txt",
+      secrets,
+    });
+    second.run = 2;
+    run.guards.servers.push({ run: 2, url: second.url });
+    await guardsSecondRun(second);
+    await stopServer(second);
+  } finally {
+    await killServers();
+    collectLogVolume(true);
+  }
+  await step("ask Horizon for every hash of the requests", guardsOffLedger);
+  stageJson("requests.json", guardsDocument());
+  run.checks.push(...guardsChecks());
+}
+
+async function guardsFirstRun(server) {
+  const g = run.guards;
+  await guardAsk(server, {
+    row: "start",
+    title: "GET /info at the start",
+    request: infoRequest(),
+    judge: expectInfo({ enabled: true, spent: 0, limits: GUARD_LIMITS }),
+  });
+  const signedPost = async (row, title, envelope, judge) =>
+    guardAsk(server, { row, title, envelope, request: signRequest(envelope), judge });
+
+  await signedPost(
+    "baseline",
+    "A, sequence 1: remove a data entry; signed by A; bid 100 per operation (fee 200)",
+    guardEnvelope({ label: "A", sequence: 1, operation: removeDataEntry() }),
+    expectSigned,
+  );
+  await signedPost(
+    "G-02",
+    "P, sequence 1: pay 1 XLM to Q, a plain payment; signed by P; fee 200",
+    guardEnvelope({
+      label: "P",
+      sequence: 1,
+      operation: Operation.payment({
+        destination: guardKeys.get("Q").publicKey(),
+        asset: Asset.native(),
+        amount: "1",
+      }),
+    }),
+    expectRefused(403, "SPONSOR_POLICY_REFUSED", "operation-allow-list"),
+  );
+  await signedPost(
+    "G-02",
+    "X, sequence 1: remove a data entry; signed by X; no upper time bound (maxTime 0); fee 200",
+    guardEnvelope({
+      label: "X",
+      sequence: 1,
+      operation: removeDataEntry(),
+      timeout: TimeoutInfinite,
+    }),
+    expectRefused(403, "SPONSOR_POLICY_REFUSED", "operation-allow-list"),
+  );
+  await signedPost(
+    "G-01",
+    "U, sequence 1: remove a data entry; NOT signed by U; fee 200",
+    guardEnvelope({ label: "U", sequence: 1, operation: removeDataEntry(), sign: false }),
+    expectRefused(403, "SPONSOR_POLICY_REFUSED", "proof-of-control"),
+  );
+  await signedPost(
+    "G-03",
+    "F, sequence 1: remove a data entry; signed by F; bid 1,001 per operation (fee 2,002), over the cap of 1,000",
+    guardEnvelope({ label: "F", sequence: 1, operation: removeDataEntry(), bid: 1001 }),
+    expectRefused(403, "SPONSOR_POLICY_REFUSED", "fee-cap"),
+  );
+  await signedPost(
+    "G-04",
+    "A, sequence 2: remove a data entry; signed by A; fee 200 (A's bids: 400 of 500)",
+    guardEnvelope({ label: "A", sequence: 2, operation: removeDataEntry() }),
+    expectSigned,
+  );
+  await signedPost(
+    "G-04",
+    "A, sequence 3: remove a data entry; signed by A; fee 200 (A's bids would be 600 of 500)",
+    guardEnvelope({ label: "A", sequence: 3, operation: removeDataEntry() }),
+    expectRefused(403, "SPONSOR_POLICY_REFUSED", "per-close-budget"),
+  );
+  await signedPost(
+    "G-05",
+    "B, sequence 1: remove a data entry; signed by B; fee 200 (the window: 600 of 1,000)",
+    guardEnvelope({ label: "B", sequence: 1, operation: removeDataEntry() }),
+    expectSigned,
+  );
+  await signedPost(
+    "G-05",
+    "C, sequence 1: remove a data entry; signed by C; fee 200 (the window: 800 of 1,000)",
+    guardEnvelope({ label: "C", sequence: 1, operation: removeDataEntry() }),
+    expectSigned,
+  );
+  await signedPost(
+    "G-05",
+    "D, sequence 1: remove a data entry; signed by D; bid 200 per operation (fee 400): D's own 400 is within its 500, the window would be 1,200 of 1,000",
+    guardEnvelope({ label: "D", sequence: 1, operation: removeDataEntry(), bid: 200 }),
+    expectRefused(403, "SPONSOR_POLICY_REFUSED", "per-day-budget"),
+  );
+
+  // G-06: the kill switch is a file; E's request fits every budget.
+  const e = guardEnvelope({ label: "E", sequence: 1, operation: removeDataEntry() });
+  g.envelopeE = e;
+  await step("create the kill switch file sponsor-off", () =>
+    writeFileSync(stagePath("sponsor-off"), ""),
+  );
+  await guardAsk(server, {
+    row: "G-06",
+    title: "GET /info while the file sponsor-off exists",
+    request: infoRequest(),
+    judge: expectInfo({ enabled: false }),
+  });
+  await signedPost(
+    "G-06",
+    "E, sequence 1: remove a data entry; signed by E; fee 200 (within every budget), while sponsor-off exists",
+    e,
+    expectRefused(503, "SPONSOR_DISABLED", "kill-switch"),
+  );
+  await step("delete the kill switch file sponsor-off", () => unlinkSync(stagePath("sponsor-off")));
+  await guardAsk(server, {
+    row: "G-06",
+    title: "GET /info once sponsor-off is deleted",
+    request: infoRequest(),
+    judge: expectInfo({ enabled: true, spent: spentSoFar() }),
+  });
+
+  // G-07: the disk that holds the audit log goes away while the server runs.
+  const linesBefore = auditRecords(LOG_ON_VOLUME).length;
+  await step("take the audit log's disk image away (G-07)", detachLogVolume);
+  await signedPost(
+    "G-07",
+    "E, sequence 1, the same fee bump again, while the disk image of the audit log is detached",
+    e,
+    expectAuditLogRefusal,
+  );
+  const after = await guardAsk(server, {
+    row: "G-07",
+    title: "GET /info after that refusal, and before the restart",
+    request: infoRequest(),
+    judge: expectInfo({ enabled: true, spent: spentSoFar() }),
+  });
+  await step("attach the audit log's disk image again", attachLogVolume);
+  let linesAfter = null;
+  let unreadable = null;
+  try {
+    linesAfter = auditRecords(LOG_ON_VOLUME).length;
+  } catch (error) {
+    unreadable = errorText(error);
+  }
+  g.g07 = { linesBefore, linesAfter, unreadable };
+  g.restart = { spentBefore: after.response.body?.spentInWindowStroops ?? null, linesBefore };
+}
+
+/** G-07: refused with the guard audit-log and no signature; the log cannot hold a line for it. */
+function expectAuditLogRefusal(entry) {
+  const verdict = expectRefused(403, "SPONSOR_POLICY_REFUSED", "audit-log", false)(entry);
+  if (!/signature was withheld/.test(entry.response.body?.error?.message ?? "")) {
+    verdict.problems.push("the message does not say the signature was withheld");
+  }
+  return verdict;
+}
+
+async function guardsSecondRun(server) {
+  const g = run.guards;
+  const text = readStaged("serve.txt");
+  const started = text.slice(text.lastIndexOf("$ dustin sponsor serve"));
+  const readBack = /audit log\s+\S+ \(([\d,]+) earlier records? read back\)/.exec(started);
+  const spent = /spent\s+([\d,]+) stroops in the current window/.exec(started);
+  const number = (match) => (match ? Number(match[1].replaceAll(",", "")) : null);
+  g.restart = { ...g.restart, readBack: number(readBack), spentAtStart: number(spent) };
+  const spentBefore = g.restart.spentBefore;
+  await guardAsk(server, {
+    row: "restart",
+    title: "GET /info after the restart on the same audit log",
+    request: infoRequest(),
+    judge: (entry) => {
+      const verdict = expectInfo({ enabled: true, spent: spentSoFar() })(entry);
+      if (entry.response.body?.spentInWindowStroops !== spentBefore) {
+        verdict.problems.push(`not the ${spentBefore} spent before the restart`);
+      }
+      return verdict;
+    },
+  });
+  await guardAsk(server, {
+    row: "G-07, after",
+    title: "E, sequence 1, the same fee bump once more, now that the log can be written",
+    envelope: g.envelopeE,
+    request: signRequest(g.envelopeE),
+    judge: expectSigned,
+  });
+  await guardAsk(server, {
+    row: "CORS",
+    title: "OPTIONS /sign, a preflight from the allowed origin",
+    request: preflightRequest(ALLOWED_ORIGIN),
+    judge: expectPreflightAllowed,
+  });
+  await guardAsk(server, {
+    row: "CORS",
+    title: "OPTIONS /sign, a preflight from another origin",
+    request: preflightRequest(OTHER_ORIGIN),
+    judge: expectPreflightRefused,
+  });
+}
+
+/**
+ * Horizon's answer for every fee-bump and inner hash of the requests (none was submitted), and for
+ * the sponsor and every account of the requests (none was funded).
+ */
+async function guardsOffLedger() {
+  const g = run.guards;
+  const hashes = new Map();
+  for (const r of g.requests) {
+    if (!r.envelope) continue;
+    hashes.set(r.envelope.feeBumpHash, `the fee bump of request ${r.n}`);
+    hashes.set(r.envelope.innerHash, `the inner transaction of request ${r.n}`);
+  }
+  const transactions = [];
+  for (const [hash, what] of hashes) {
+    const answer = await horizonGet(`/transactions/${hash}`);
+    transactions.push({ hash, what, status: answer.status });
+  }
+  const accounts = [];
+  const all = [
+    ["sponsor", g.sponsor],
+    ...Object.entries(g.accounts).map(([k, a]) => [k, a.account]),
+  ];
+  for (const [label, account] of all) {
+    const answer = await horizonGet(`/accounts/${account}`);
+    accounts.push({ label, account, status: answer.status });
+  }
+  g.horizon = { transactions, accounts };
+}
+
+function guardsChecks() {
+  const g = run.guards;
+  const rows = (...names) => g.requests.filter((r) => names.includes(r.row));
+  const said = (entries) =>
+    entries
+      .map((r) => {
+        const error = r.response.body?.error;
+        const answer = error ? ` ${error.code}${error.guard ? ` (${error.guard})` : ""}` : "";
+        const wrong = r.problems.length > 0 ? ` [${r.problems.join("; ")}]` : "";
+        return `#${r.n} HTTP ${r.response.status}${answer}${wrong}`;
+      })
+      .join(", ") || "no request";
+  const rowCheck = (label, ...names) =>
+    check(label, () => {
+      const entries = rows(...names);
+      return {
+        pass: entries.length > 0 && entries.every((r) => r.asExpected),
+        observed: said(entries),
+      };
+    });
+  let lines = [];
+  let unreadable = null;
+  try {
+    lines = auditRecords("audit-log.jsonl");
+  } catch (error) {
+    unreadable = errorText(error);
+  }
+  const g07 = g.g07 ?? {};
+  const restart = g.restart ?? {};
+  return [
+    rowCheck(
+      "GET /info at the start: the limits of the flags, switched on, nothing spent",
+      "start",
+    ),
+    rowCheck(
+      "Baseline: a close-shaped fee bump is signed (HTTP 200) with one valid signature of the sponsor, and audited as signed",
+      "baseline",
+    ),
+    rowCheck(
+      "G-02, the operation allow-list: a plain XLM payment, and a transaction with no upper time bound, are refused (HTTP 403, guard operation-allow-list)",
+      "G-02",
+    ),
+    rowCheck(
+      "G-01, proof of control: an inner transaction its account did not sign is refused (HTTP 403, guard proof-of-control)",
+      "G-01",
+    ),
+    rowCheck(
+      "G-03, the fee cap: a bid of 1,001 stroops per operation, over the cap of 1,000, is refused (HTTP 403, guard fee-cap)",
+      "G-03",
+    ),
+    rowCheck(
+      "G-04, the per-close budget: A's second fee bump is signed (400 of 500), its third refused (HTTP 403, guard per-close-budget)",
+      "G-04",
+    ),
+    rowCheck(
+      "G-05, the per-day budget: B and C are signed (800 of 1,000), D's 400 refused (HTTP 403, guard per-day-budget)",
+      "G-05",
+    ),
+    rowCheck(
+      "G-06, the kill switch: while its file exists GET /info says enabled false and POST /sign is refused (HTTP 503, SPONSOR_DISABLED); once it is deleted, enabled true",
+      "G-06",
+    ),
+    check(
+      "G-07, the audit log fails closed: with its disk image detached, a request no other guard refuses is refused (HTTP 403, guard audit-log) without a signature, its bid taken back; every earlier line is intact once the image is attached again",
+      () => {
+        const entries = rows("G-07");
+        return {
+          pass:
+            entries.length === 2 &&
+            entries.every((r) => r.asExpected) &&
+            g07.unreadable === null &&
+            g07.linesAfter === g07.linesBefore,
+          observed: `${said(entries)}; the log held ${g07.linesBefore} lines before the image was detached and ${g07.unreadable ?? g07.linesAfter} once it was attached again`,
+        };
+      },
+    ),
+    check(
+      "Restart: the second run reads every line of the audit log back, and its window holds what the first run's held",
+      () => {
+        const entries = rows("restart");
+        return {
+          pass:
+            entries.length === 1 &&
+            entries[0].asExpected &&
+            restart.readBack === restart.linesBefore &&
+            restart.spentAtStart === restart.spentBefore,
+          observed: `the start-up text: ${restart.readBack} earlier records read back (the log held ${restart.linesBefore}), ${restart.spentAtStart} stroops spent; before the restart ${restart.spentBefore}; ${said(entries)}`,
+        };
+      },
+    ),
+    rowCheck(
+      "After the restart, the fee bump G-07 refused is signed (HTTP 200): it was refused only because its decision could not be recorded",
+      "G-07, after",
+    ),
+    rowCheck(
+      "CORS: a preflight from the allowed origin is answered with that origin, and Private Network Access; one from another origin is refused (HTTP 403)",
+      "CORS",
+    ),
+    check(
+      "The audit log holds exactly one line per decision, in the order of the requests, each naming the request's envelope; the G-07 refusal has none",
+      () => {
+        const expected = g.requests.flatMap((r) => (r.audit ?? []).map((a) => a.record));
+        const same =
+          unreadable === null &&
+          lines.length === expected.length &&
+          lines.every((record, i) => JSON.stringify(record) === JSON.stringify(expected[i]));
+        const decisions = g.requests.filter(
+          (r) => r.request.method === "POST" && r.row !== "G-07",
+        ).length;
+        return {
+          pass: same && lines.length === decisions,
+          observed:
+            unreadable ??
+            `${lines.length} lines (${lines.filter((r) => r.decision === "signed").length} signed, ${lines.filter((r) => r.decision === "refused").length} refused) for ${decisions} decisions recorded; ${same ? "each line is the one its request left" : "the lines do not match the requests"}`,
+        };
+      },
+    ),
+    check("No refused answer carries a signature", () => {
+      const refused = g.requests.filter((r) => r.response.body?.error);
+      const signed = refused.filter((r) => JSON.stringify(r.response.body).includes("signedXdr"));
+      return {
+        pass: refused.length > 0 && signed.length === 0,
+        observed: `${refused.length} refusals, ${signed.length} with a signature`,
+      };
+    }),
+    check(
+      "Nothing reached the ledger: Horizon answers 404 for every fee-bump and inner hash of the requests",
+      () => {
+        const answers = g.horizon?.transactions ?? [];
+        const found = answers.filter((a) => a.status !== 404);
+        return {
+          pass: answers.length > 0 && found.length === 0,
+          observed: `${answers.length - found.length} of ${answers.length} hashes answer 404${found.length > 0 ? `; ${found.map((a) => `${a.what}: HTTP ${a.status}`).join(", ")}` : ""}`,
+        };
+      },
+    ),
+    check(
+      "The sponsor and every account of the requests have no account on the ledger: Horizon answers 404 for each, so the sponsor signed without one",
+      () => {
+        const answers = g.horizon?.accounts ?? [];
+        const found = answers.filter((a) => a.status !== 404);
+        return {
+          pass: answers.length === Object.keys(g.accounts).length + 1 && found.length === 0,
+          observed: `${answers.length - found.length} of ${answers.length} accounts answer 404${found.length > 0 ? `; ${found.map((a) => `${a.label}: HTTP ${a.status}`).join(", ")}` : ""}`,
+        };
+      },
+    ),
+    serverStoppedCheck(),
+  ];
+}
+
+/** A text with each URL in it as a code span, so that a summary never makes it a link. */
+const urlsAsCode = (text) =>
+  text.replace(/https?:\/\/[^\s`"]+/g, (url) => {
+    const bare = url.replace(/[.,;:)]+$/, "");
+    return `\`${bare}\`${url.slice(bare.length)}`;
+  });
+
+/** A count as the summaries print it: 1,000. */
+const grouped = (value) => (typeof value === "number" ? value.toLocaleString("en-US") : `${value}`);
+
+/** "What the reviewer should see" in the guards case, from the requests and their answers. */
+function guardsSee() {
+  const g = run.guards;
+  const rows = (name) => g.requests.filter((r) => r.row === name);
+  const posts = (name) => rows(name).filter((r) => r.request.method === "POST");
+  const gets = (name) => rows(name).filter((r) => r.request.method === "GET");
+  const no = (r) => (r ? `request ${r.n}` : "a request that was not sent");
+  const No = (r) => (r ? `Request ${r.n}` : "A request that was not sent");
+  const answer = (r) => {
+    if (!r) return "no answer";
+    const e = r.response.body?.error;
+    const what = e
+      ? `HTTP ${r.response.status} \`${e.code}\`${e.guard ? `, guard \`${e.guard}\`` : ""}`
+      : `HTTP ${r.response.status}`;
+    return r.asExpected ? what : `${what}, NOT as expected (${r.problems.join("; ")})`;
+  };
+  const said = (r) => {
+    const message = r?.response.body?.error?.message;
+    return message ? `"${urlsAsCode(message)}"` : "no message";
+  };
+  const line = (r) => {
+    const a = r?.audit?.[0];
+    return a ? `audit line ${a.line}, \`${a.record.decision}\`` : "no audit line";
+  };
+  const windowAt = (r) => grouped(r?.audit?.[0]?.record.spentInWindowStroops ?? "?");
+  const body = (r) => r?.response.body ?? {};
+  const [start] = rows("start");
+  const [baseline] = rows("baseline");
+  const [payment, noBound] = posts("G-02");
+  const [unsigned] = posts("G-01");
+  const [overCap] = posts("G-03");
+  const [second, third] = posts("G-04");
+  const [b, c, d] = posts("G-05");
+  const [off, on] = gets("G-06");
+  const [disabled] = posts("G-06");
+  const [withheld] = posts("G-07");
+  const [afterWithheld] = gets("G-07");
+  const [restart] = rows("restart");
+  const [again] = rows("G-07, after");
+  const [allowed, other] = rows("CORS");
+  const servers = run.servers;
+  const g07 = g.g07 ?? {};
+  const r = g.restart ?? {};
+  const l = body(start).limits ?? {};
+  const signedBy = (entry) =>
+    entry?.asExpected
+      ? "signed: HTTP 200, the same fee bump back with one signature, the sponsor's, valid for its hash"
+      : answer(entry);
+  const hashes = g.horizon?.transactions ?? [];
+  const accounts = g.horizon?.accounts ?? [];
+  const preflightHeaders = (entry) =>
+    [
+      "access-control-allow-origin",
+      "access-control-allow-methods",
+      "access-control-allow-headers",
+      "access-control-allow-private-network",
+    ]
+      .filter((name) => entry?.response.headers[name] !== undefined)
+      .map((name) => `\`${name}: ${entry.response.headers[name]}\``)
+      .join(", ");
+  return [
+    `\`dustin sponsor serve\` ran twice with the same flags, the throwaway sponsor's secret key in its environment alone (\`DUSTIN_SPONSOR_SECRET\`): first at \`${servers[0]?.url ?? "-"}\`, then, for the restart, at \`${servers[1]?.url ?? "-"}\`; SIGINT stopped each, and they exited ${servers.map((s) => s.entry.exit ?? s.entry.why).join(" and ")}. Their start-up text, one line per decision on standard error and their stops are in \`serve.txt\`. ${No(start)}, \`GET /info\`: ${answer(start)}, sponsor \`${body(start).sponsor}\`, enabled ${body(start).enabled}, ${grouped(body(start).spentInWindowStroops)} stroops spent, at most ${grouped(l.maxBaseFeeStroops)} stroops per operation, ${grouped(l.perCloseBudgetStroops)} per closing account and ${grouped(l.perDayBudgetStroops)} in all per ${grouped((l.windowSeconds ?? 0) / 3600)} hours.`,
+    `The baseline, ${no(baseline)}: A's fee bump around the removal of a data entry, signed by A, fee 200 (a bid of 100 per operation), is ${signedBy(baseline)}; ${line(baseline)}, the window at ${windowAt(baseline)} stroops.`,
+    `G-02, the operation allow-list: ${no(payment)}, P's plain payment of 1 XLM to Q, is refused with ${answer(payment)}: ${said(payment)} ${No(noBound)}, X's removal of a data entry with no upper time bound (maxTime 0), is refused with ${answer(noBound)}: ${said(noBound)} Each left one \`refused\` line in the audit log.`,
+    `G-01, proof of control: ${no(unsigned)}, U's removal of a data entry that U did not sign, is refused with ${answer(unsigned)}: ${said(unsigned)}`,
+    `G-03, the fee cap: ${no(overCap)} bids 1,001 stroops per operation (fee 2,002), over the cap of ${grouped(l.maxBaseFeeStroops)} that \`--max-base-fee\` set, and is refused with ${answer(overCap)}: ${said(overCap)}`,
+    `G-04, the per-close budget of ${grouped(l.perCloseBudgetStroops)} stroops: ${no(second)}, A's second fee bump (sequence 2), is ${second?.asExpected ? "signed" : answer(second)} (A's bids at ${grouped(second?.audit?.[0]?.record.spentForAccountStroops ?? "?")}); ${no(third)}, its third (sequence 3), is refused with ${answer(third)}: ${said(third)}`,
+    `G-05, the per-day budget of ${grouped(l.perDayBudgetStroops)} stroops: ${b && c ? `requests ${b.n} and ${c.n}` : `${no(b)} and ${no(c)}`}, B's and C's, are ${b?.asExpected && c?.asExpected ? "signed" : `${answer(b)} and ${answer(c)}`} (the window at ${windowAt(b)}, then ${windowAt(c)}); ${no(d)}, D's bid of 200 per operation (fee 400), within D's own ${grouped(l.perCloseBudgetStroops)}, is refused with ${answer(d)}: ${said(d)}`,
+    `G-06, the kill switch: with the file \`sponsor-off\` created, ${no(off)}, \`GET /info\`, says enabled ${body(off).enabled} (${answer(off)}); ${no(disabled)}, E's fee bump, which no other guard refuses, is refused with ${answer(disabled)}: ${said(disabled)} It left one \`refused\` line. With the file deleted, ${no(on)} says enabled ${body(on).enabled} again, the window still at ${grouped(body(on).spentInWindowStroops)} stroops.`,
+    `G-07, the audit log fails closed: the server writes its audit log to \`log/audit-log.jsonl\`, on a disk image the script attached at \`log/\`; with the server running, the script detached that image by force (\`hdiutil detach -force\`), as a disk that fails or is pulled, so the server's next write to its open log fails. ${No(withheld)}, E's same fee bump again, which every other guard lets through, is refused with ${answer(withheld)}: ${said(withheld)} The answer carries no signature, and the bid was taken back: ${no(afterWithheld)}, \`GET /info\`, still says ${grouped(body(afterWithheld).spentInWindowStroops)} stroops spent. No line could be written for it, and the server printed none on standard error either. Attached again, the log held its ${grouped(g07.linesBefore ?? "?")} earlier lines, ${g07.linesAfter === g07.linesBefore && g07.unreadable === null ? "intact" : `but now ${g07.unreadable ?? g07.linesAfter}`}. Making the file read-only (\`chmod 0444\`) would not cause this refusal: the server opens its log once, when it starts, and a file's mode is checked only when it is opened, so its writes to the open file go on.`,
+    `The restart: the second run's start-up text says it read ${grouped(r.readBack ?? "?")} earlier records back from the audit log (the log held ${grouped(r.linesBefore ?? "?")}) and that ${grouped(r.spentAtStart ?? "?")} stroops were spent in the current window; ${no(restart)}, \`GET /info\`, says ${grouped(body(restart).spentInWindowStroops)}, the ${grouped(r.spentBefore ?? "?")} of ${no(afterWithheld)} before the restart (${answer(restart)}). The budgets outlive a restart through the audit log.`,
+    `${No(again)}, E's same fee bump once more, now that the log can be written, is ${signedBy(again)}; ${line(again)}, the window at ${windowAt(again)} of ${grouped(l.perDayBudgetStroops)} stroops: G-07 refused it only because its decision could not be recorded.`,
+    `CORS: ${no(allowed)}, the preflight a browser sends before \`POST /sign\` from the allowed origin \`${ALLOWED_ORIGIN}\`, is answered with ${answer(allowed)} and ${preflightHeaders(allowed) || "no CORS header"}; ${no(other)}, the same from \`${OTHER_ORIGIN}\`, is refused with ${answer(other)}: ${said(other)} Its answer carries no \`access-control-allow-origin\` header, so a browser keeps it from that page. Neither left an audit line: no request reached the policy.`,
+    `Nothing reached the network: the script sent every envelope to the sponsor server alone, and Horizon answers 404 for ${hashes.filter((h) => h.status === 404).length} of the ${hashes.length} fee-bump and inner hashes of the requests, and for ${accounts.filter((a) => a.status === 404).length} of the ${accounts.length} accounts, the sponsor's included (\`requests.json\`, under \`horizon\`). Every request, its envelope as XDR, the answer and its audit lines are in \`requests.json\`; the server's audit log is \`audit-log.jsonl\`.`,
+  ];
+}
+
 // 10. The summary and FAILED.md: public data only, no local path.
 
 const cell = (text) => String(text).replaceAll("|", "\\|").replaceAll("\n", " ");
@@ -1516,12 +3302,53 @@ const FILES = [
   ["plan.txt", "the dry-run `dustin plan`"],
   ["plan-json.txt", "the same command with `--json`: its standard error and exit code"],
   ["plan.json", "its standard output: the plan as JSON"],
+  [
+    "serve.txt",
+    "`dustin sponsor serve`: the command, its start-up text, one line per decision on standard error, and its exit code once SIGINT stopped it",
+  ],
+  [
+    "sponsor-info.txt",
+    "`dustin sponsor info <url> --json`: the command, its standard error and its exit code",
+  ],
+  ["sponsor-info.json", "its standard output: what the server says about itself (`GET /info`)"],
   ["account-before.json", "Horizon's view of the account before the close"],
+  [
+    "transcript-export.txt",
+    "`dustin close --export-unsigned bundle-unsigned.json`, with no secret in its environment: the plan, the bundle's transactions and how to sign them",
+  ],
+  [
+    "bundle-unsigned.json",
+    "the signing bundle it wrote: each transaction unsigned, with fee 0 and the bundle's upper time bound",
+  ],
+  [
+    "transcript-sign.txt",
+    "the Stellar CLI's version, then `stellar tx sign --network testnet` for each transaction of the bundle, the account's secret key in its environment only",
+  ],
+  [
+    "bundle-signed.json",
+    "`bundle-unsigned.json` with each transaction's signed envelope added as `signedXdr`; nothing else changed",
+  ],
   ["transcript-refused.txt", "`dustin close --execute --yes` without `--partial`: the refusal"],
   ["transcript.txt", "the close that ran (`--report report.json`), with its receipt"],
   [
     "report.json",
     "the close report written by `--report`, with both envelopes of every transaction as XDR",
+  ],
+  [
+    "transcript-resubmit.txt",
+    "the same `dustin submit` again: it finds every transaction on the ledger by its inner hash and posts nothing",
+  ],
+  [
+    "report-resubmit.json",
+    "its bundle report: no fee bump posted, every transaction applied earlier",
+  ],
+  [
+    "audit-log.jsonl",
+    "the sponsor server's audit log: one JSON line per decision, on disk before each answer",
+  ],
+  [
+    "requests.json",
+    "every request this script sent to the server, in order: the envelope and its hashes, the request, the answer (status, headers, body) and the audit lines it left",
   ],
   ["account-after.json", "Horizon's answer for the account after the close: status and body"],
   [
@@ -1582,9 +3409,7 @@ function summary() {
       `| ${cell(s.purpose)} | \`${s.hash}\` | ${s.result} | ${s.ledger ?? "-"} | \`${s.feeAccount}\` | \`${s.source}\` | [explorer](${EXPLORER}/tx/${s.hash}), [Horizon](${HORIZON}/transactions/${s.hash}) |`,
   );
   const files = [
-    ...FILES.filter(
-      ([name]) => name === "summary.md" || staged(name) || (name === "FAILED.md" && failed),
-    ),
+    ...filesOf(null, failed),
     ...onLedger
       .map((t, i) => [`tx-${i + 1}.json`, `Horizon's record of transaction ${i + 1}, ${t.hash}`])
       .filter(([name]) => staged(name)),
@@ -1594,14 +3419,9 @@ function summary() {
     "",
     intro,
     "",
-    `Written by \`node scripts/evidence-cli.mjs ${caseName}\`. Public data only: public keys, hashes, envelopes and Horizon JSON. The secret keys reached \`dustin close\` through its environment only; every file here was scanned for secret seeds and for the fixture's secret keys before it was written.`,
+    `Written by \`node scripts/evidence-cli.mjs ${caseName}\`. Public data only: public keys, hashes, envelopes and Horizon JSON. ${c.secretsNote?.() ?? "The secret keys reached `dustin close` through its environment only"}; every file here was scanned for secret seeds and for the fixture's secret keys before it was written.`,
     "",
-    ...(failed
-      ? [
-          "**This run did not meet its expectations: see `FAILED.md`. It is not evidence of the case.**",
-          "",
-        ]
-      : []),
+    ...failedBanner(failed),
     "## What the reviewer should see",
     "",
     ...see,
@@ -1624,18 +3444,9 @@ function summary() {
     `| Merged XLM (from the merge result) | ${r?.recovery?.mergedXlm ?? "none: no merge applied"} |`,
     `| Fees paid by the account / by the sponsor | ${r ? `${r.recovery.feesPaidByAccount} / ${r.recovery.feesPaidBySponsorStroops} stroops` : "-"} |`,
     `| Horizon for the account afterwards | ${run.accountAfter ? `HTTP ${run.accountAfter.status}` : "not read"} |`,
+    ...(c.runRows?.() ?? []),
     "",
-    "## Commands",
-    "",
-    "Each ran as `node dist/cli/main.js` from this repository's build, shown here as `dustin`.",
-    "",
-    "| # | Command | Expected exit | Exit | Output |",
-    "|---|---|---|---|---|",
-    ...run.commands.map(
-      (x, i) =>
-        `| ${i + 1} | \`${cell(x.command)}\` | ${x.expected} | ${x.exit ?? cell(x.why)} | \`${x.transcript}\`${x.stdoutFile ? `, \`${x.stdoutFile}\`` : ""} |`,
-    ),
-    "",
+    ...commandsSection(),
     ...(setupRows.length > 0
       ? [
           "## Setup transactions",
@@ -1658,29 +3469,188 @@ function summary() {
         ]
       : [r ? "None: the close submitted nothing." : "No report: see the transcripts."]),
     "",
-    "## Checks",
-    "",
-    ...(run.checks.length > 0
-      ? [
-          "| Result | Check | Observed |",
-          "|---|---|---|",
-          ...run.checks.map(
-            (x) => `| ${x.pass ? "PASS" : "FAIL"} | ${cell(x.label)} | ${cell(x.observed)} |`,
-          ),
-        ]
-      : ["None evaluated."]),
-    "",
+    ...checksSection(),
     "## Balances",
     "",
     `Latest ledger before the close ${run.ledgerBefore ?? "-"}, after it ${run.ledgerAfter ?? "-"}.`,
     "",
     ...run.roles.map(([role, id], i) => balanceLine(role, id, run.before?.[i], run.after?.[i])),
     "",
-    "## Files",
-    "",
-    ...files.map(([name, what]) => `- \`${name}\`: ${what}.`),
-    "",
+    ...filesSection(files),
     "Explorer and Horizon links resolve only until the next testnet reset (scheduled for 2026-12-16), which deletes every account and transaction; the JSON, the XDR and the transcripts in this directory are the durable record.",
+    "",
+  ].join("\n");
+}
+
+const failedBanner = (failed) =>
+  failed
+    ? [
+        "**This run did not meet its expectations: see `FAILED.md`. It is not evidence of the case.**",
+        "",
+      ]
+    : [];
+
+/** The files of the run that are staged, with this case's own words where it has them. */
+function filesOf(names, failed) {
+  const c = CASES[caseName];
+  return FILES.filter(
+    ([name]) =>
+      (names === null || names.includes(name)) &&
+      (name === "summary.md" || staged(name) || (name === "FAILED.md" && failed)),
+  ).map(([name, what]) => [name, c.files?.[name] ?? what]);
+}
+
+function commandsSection() {
+  const stellar = run.commands.some((x) => x.command.startsWith("stellar "));
+  return [
+    "## Commands",
+    "",
+    `Each \`dustin\` command ran as \`node dist/cli/main.js\` from this repository's build, shown here as \`dustin\`${stellar ? "; `stellar` is the Stellar CLI" : ""}. The third column names the secret keys a command had in its environment, never their values; no secret was ever on a command line.`,
+    "",
+    "| # | Command | Secrets in its environment | Expected exit | Exit | Output |",
+    "|---|---|---|---|---|---|",
+    ...run.commands.map(
+      (x, i) =>
+        `| ${i + 1} | \`${cell(x.command)}\` | ${cell(x.secrets ?? "none")} | ${x.expected} | ${x.exit ?? cell(x.why)} | \`${x.transcript}\`${x.stdoutFile ? `, \`${x.stdoutFile}\`` : ""} |`,
+    ),
+    "",
+  ];
+}
+
+const checksSection = () => [
+  "## Checks",
+  "",
+  ...(run.checks.length > 0
+    ? [
+        "| Result | Check | Observed |",
+        "|---|---|---|",
+        ...run.checks.map(
+          (x) => `| ${x.pass ? "PASS" : "FAIL"} | ${cell(x.label)} | ${cell(x.observed)} |`,
+        ),
+      ]
+    : ["None evaluated."]),
+  "",
+];
+
+const filesSection = (files) => [
+  "## Files",
+  "",
+  ...files.map(([name, what]) => `- \`${name}\`: ${what}.`),
+  "",
+];
+
+/** One row of the guards case's request table. */
+function requestRow(r) {
+  const e = r.response.body?.error;
+  const b = r.response.body ?? {};
+  let answer;
+  if (e) answer = `\`${e.code}\`${e.guard ? `, guard \`${e.guard}\`` : ""}`;
+  else if (r.request.method === "POST") answer = "signed: one signature, the sponsor's";
+  else if (r.request.method === "GET") {
+    answer = `enabled ${b.enabled}, ${grouped(b.spentInWindowStroops)} stroops spent`;
+  } else {
+    const origin = r.response.headers["access-control-allow-origin"];
+    answer = origin
+      ? `allow-origin \`${origin}\`, private network ${r.response.headers["access-control-allow-private-network"] ?? "not allowed"}`
+      : "no CORS header";
+  }
+  let audit = "-";
+  if (r.request.method === "POST") {
+    audit =
+      r.audit === null
+        ? "none: the log could not be written"
+        : r.audit
+            .map(
+              (a) =>
+                `${a.line}: ${a.record.decision}${a.record.guard ? `, \`${a.record.guard}\`` : ""}`,
+            )
+            .join("; ") || "none";
+  }
+  let what = cell(r.title);
+  if (r.request.method === "OPTIONS") {
+    what = `\`OPTIONS ${r.request.path}\`, a preflight from \`${r.request.headers.origin}\``;
+  } else if (r.envelope) {
+    what = `\`POST ${r.request.path}\`: ${cell(r.title)}`;
+  }
+  const feeBump = r.envelope ? `\`${r.envelope.feeBumpHash.slice(0, 12)}…\`` : "-";
+  return `| ${r.n} | ${r.serverRun} | ${cell(r.row)} | ${what} | ${feeBump} | ${r.response.status} | ${answer} | ${audit} | ${r.asExpected ? "yes" : `NO: ${cell(r.problems.join("; "))}`} |`;
+}
+
+/** summary.md of the guards case: no fixture and no transaction, so its own layout. */
+function guardsSummary() {
+  const c = CASES.guards;
+  const g = run.guards;
+  const failed = runFailed();
+  let see;
+  try {
+    see = c.see().map((line, i) => `${i + 1}. ${line}`);
+  } catch (error) {
+    see = [`Not available, since the run stopped early: ${errorText(error)}.`];
+  }
+  let lines = "not readable";
+  try {
+    const records = auditRecords("audit-log.jsonl");
+    lines = `${records.length} lines (${records.filter((x) => x.decision === "signed").length} signed, ${records.filter((x) => x.decision !== "signed").length} refused)`;
+  } catch {
+    // Said as it is.
+  }
+  const hashes = g?.horizon?.transactions ?? [];
+  const accounts = g?.horizon?.accounts ?? [];
+  const statusOf = (account) => {
+    const a = accounts.find((x) => x.account === account);
+    return a ? `HTTP ${a.status}` : "not asked";
+  };
+  const requests = g?.requests ?? [];
+  return [
+    `# ${c.title} ${NAME}`,
+    "",
+    c.intro(),
+    "",
+    `Written by \`node scripts/evidence-cli.mjs ${caseName}\`. Public data only: public keys, hashes, envelopes and the server's answers. The throwaway sponsor's secret key reached only \`dustin sponsor serve\`, through its environment; the accounts' keys never left this script, which signed with them in memory. Every file here was scanned for secret seeds and for each of the run's secret keys before it was written.`,
+    "",
+    ...failedBanner(failed),
+    "## What the reviewer should see",
+    "",
+    ...see,
+    "",
+    "## Run",
+    "",
+    "| Field | Value |",
+    "|---|---|",
+    `| Captured (UTC) | ${new Date().toISOString()} |`,
+    `| Case | \`${caseName}\` (${c.purpose}) |`,
+    `| Network passphrase | \`${PASSPHRASE}\` |`,
+    `| Sponsor | \`${g?.sponsor ?? "-"}\`, a fresh key, never funded (Horizon: ${statusOf(g?.sponsor)}) |`,
+    `| Server flags, both runs | \`${(g?.flags ?? []).join(" ")}\` |`,
+    `| Server runs | ${(g?.servers ?? []).map((x) => `${x.run}${x.run === 2 ? " (the restart)" : ""}: \`${x.url}\``).join("; ") || "-"} |`,
+    `| Audit log | \`log/audit-log.jsonl\`, on a 2 MiB HFS+ disk image the script made (\`hdiutil create\`) and attached at \`log/\` (\`hdiutil attach\`); copied here as \`audit-log.jsonl\`: ${lines} |`,
+    `| Requests | ${requests.length}, ${requests.filter((r) => r.asExpected).length} as expected |`,
+    `| Submitted to the network | nothing: Horizon answers 404 for ${hashes.filter((h) => h.status === 404).length} of the ${hashes.length} fee-bump and inner hashes of the requests |`,
+    "",
+    "## Accounts",
+    "",
+    "The closing accounts of the requests: fresh keys, never funded, with which the script signed in memory. Not linked: none of them has an account on the ledger.",
+    "",
+    "| Label | Account | Role | Horizon |",
+    "|---|---|---|---|",
+    ...Object.entries(g?.accounts ?? {}).map(
+      ([label, a]) => `| ${label} | \`${a.account}\` | ${cell(a.role)} | ${statusOf(a.account)} |`,
+    ),
+    "",
+    ...commandsSection(),
+    "## Requests",
+    "",
+    "In the order sent, over HTTP to the server's loopback URL; `requests.json` holds each with its envelope as XDR, its hashes, the request's and the answer's headers, the answer's body and the audit lines it left. Fee bumps are named by the first 12 hex digits of their hash: none of these envelopes was ever on the ledger.",
+    "",
+    "| # | Server run | Guard | Request | Fee bump | HTTP | Answer | Audit line | As expected |",
+    "|---|---|---|---|---|---|---|---|---|",
+    ...requests.map(requestRow),
+    "",
+    ...checksSection(),
+    ...filesSection(
+      filesOf(["summary.md", "FAILED.md", "serve.txt", "requests.json", "audit-log.jsonl"], failed),
+    ),
+    "Nothing here was ever on the ledger, so the testnet reset scheduled for 2026-12-16 changes nothing of this record.",
     "",
   ].join("\n");
 }
@@ -1710,7 +3680,9 @@ function failedNote() {
           "",
         ]
       : []),
-    `Something in this run may have reached the ledger (${run.changed.join("; ")}), so the fixture ${run.manifest?.id} is not used again. Everything gathered is in this directory, the transcripts included. It is not evidence of the case: run \`node scripts/evidence-cli.mjs ${caseName}\` again, which builds a fresh fixture.`,
+    CASES[caseName].offLedger
+      ? `Nothing in this run was submitted to the network. Everything gathered is in this directory, the transcripts included. It is not evidence of the case: run \`node scripts/evidence-cli.mjs ${caseName}\` again.`
+      : `Something in this run may have reached the ledger (${run.changed.join("; ")}), so the fixture ${run.manifest?.id} is not used again. Everything gathered is in this directory, the transcripts included. It is not evidence of the case: run \`node scripts/evidence-cli.mjs ${caseName}\` again, which builds a fresh fixture.`,
     "",
   ].join("\n");
 }
@@ -1750,14 +3722,17 @@ function publish() {
 }
 
 async function finish() {
+  const c = CASES[caseName];
   if (run.stop) log(scrub(`stopped at "${run.stop.step}": ${run.stop.detail}`));
-  if (run.changed.length === 0) {
+  // A case that submits nothing is written once it ran to its end, its checks met or not.
+  const complete = c.offLedger === true && run.stop === null;
+  if (run.changed.length === 0 && !complete) {
     log("nothing was submitted, so nothing is written");
     return 1;
   }
   await gatherAfter();
   try {
-    stageText("summary.md", summary());
+    stageText("summary.md", c.summary ? c.summary() : summary());
   } catch (error) {
     run.failures.push({ step: "write summary.md", detail: errorText(error) });
     stageText(
@@ -1794,6 +3769,19 @@ async function finish() {
           t.ledger,
         ]),
         accountAfter: run.accountAfter?.status ?? null,
+        ...(run.guards
+          ? {
+              requests: run.guards.requests.map((r) => [
+                r.n,
+                r.row,
+                `${r.request.method} ${r.request.path}`,
+                r.response.status,
+                r.response.body?.error?.code ?? null,
+                r.response.body?.error?.guard ?? null,
+                r.asExpected,
+              ]),
+            }
+          : {}),
       },
       null,
       2,
@@ -1819,6 +3807,8 @@ try {
 } catch (error) {
   log(`unexpected error: ${scrub(error?.stack ?? String(error))}`);
 } finally {
+  await killServers();
+  collectLogVolume(false);
   if (run.staging) rmSync(run.staging, { recursive: true, force: true });
 }
 process.exitCode = exitCode;
