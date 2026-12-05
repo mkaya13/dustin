@@ -29,12 +29,18 @@ The release candidate itself is story E6-S7: the version in `package.json` and t
 - the version is already on npm;
 - any gate fails.
 
-**The gates.** On the tagged commit, in order: `npm ci`, `npm audit signatures`, `lint`, `format:check`, `typecheck`, `build`, `typecheck:examples`, `test`, `check:package`, and `npm audit --omit=dev --audit-level=high`. These are the offline CI's gates.
+**Two jobs.** The publish credential never meets the code that the gates run (closing review of 2026-12-05):
 
-**The publish.** `npm publish --provenance --access public`:
+- `verify` has a read-only token and no identity token. It runs the gates and packs the tarball.
+- `publish` is the only job that may request the identity token. It runs no code of the package or of its dependencies: no `npm ci`, no lifecycle script. A dependency's install script, a test or a build step therefore never runs where the credential can be obtained.
 
-- with the dist-tag `next` for a prerelease version such as `0.2.0-rc.1`, and `latest` otherwise;
-- npm's own lifecycle scripts run the build, lint, typecheck, tests and `check:package` once more on the tarball it uploads.
+**The gates,** in `verify`, on the tagged commit, in order: `npm ci`, `npm audit signatures`, `lint`, `format:check`, `typecheck`, `build`, `typecheck:examples`, `test`, `check:package`, and `npm audit --omit=dev --audit-level=high`. These are the offline CI's gates. Then `npm pack --ignore-scripts` packs that build as it is, and the tarball is uploaded as the run's artifact `package` with its SHA-256.
+
+**The publish,** in `publish`, once the environment's reviewer approves:
+
+- it downloads the tarball, and refuses it unless its SHA-256 is the one `verify` packed;
+- then `npm publish ./package/<tarball> --provenance --access public --ignore-scripts`, with the dist-tag `next` for a prerelease version such as `0.2.0-rc.1`, and `latest` otherwise;
+- npm runs no lifecycle script when it publishes a tarball, so the bytes published are the bytes the gates checked.
 
 **Why not staged publishing.** `npm stage publish` would hold the version for an approval on npmjs.com ([staged publishing](https://docs.npmjs.com/staged-publishing)). It needs a newer npm, and its documentation does not say whether a staged version keeps its provenance. The approval is therefore the GitHub environment's required reviewer instead.
 
@@ -91,7 +97,7 @@ Use this only if trusted publishing cannot be used.
      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
    ```
 
-   `setup-node` already writes the `.npmrc` that reads `NODE_AUTH_TOKEN` (its `registry-url`). The npm CLI tries trusted publishing first and falls back to the token, and `--provenance` still produces the provenance statement because the job has `id-token: write`.
+   `setup-node` already writes the `.npmrc` that reads `NODE_AUTH_TOKEN` (its `registry-url`). The npm CLI tries trusted publishing first and falls back to the token, and `--provenance` still produces the provenance statement because the `publish` job has `id-token: write`.
 4. **Revoke the token** after the release.
 
 ## The builder: each release
@@ -119,11 +125,11 @@ Use this only if trusted publishing cannot be used.
    npx --no-install dustin --version   # 0.2.0
    ```
 
-6. **Tell the agent** "0.2.0 is published", with the run's address and the output of `npm view @mkaya13/stellar-dustin@0.2.0 version gitHead dist.attestations`.
+6. **Tell the agent** "0.2.0 is published", with the run's address and the output of `npm view @mkaya13/stellar-dustin@0.2.0 version dist.integrity dist.attestations`.
 
 ### If the run fails
 
-- **It stopped before the publish step.** Nothing was published.
+- **The job `verify` failed, or `publish` stopped before its last step.** Nothing was published.
   1. Fix the cause on `main` through a pull request.
   2. Move the tag: `git tag -d v0.2.0 && git push origin :refs/tags/v0.2.0`, then tag the new commit and push it.
 
@@ -141,9 +147,12 @@ Use this only if trusted publishing cannot be used.
 1. **Check what the registry serves.**
 
    ```bash
-   npm view @mkaya13/stellar-dustin@0.2.0 version gitHead dist.tarball dist.integrity dist.attestations
-   git rev-list -n 1 v0.2.0   # must equal gitHead
+   npm view @mkaya13/stellar-dustin@0.2.0 version dist.tarball dist.integrity dist.attestations
+   git rev-list -n 1 v0.2.0   # must equal the commit the provenance names, printed by the next line
+   curl -s "$(npm view @mkaya13/stellar-dustin@0.2.0 dist.attestations.url)" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const a = JSON.parse(s).attestations.find((x) => x.predicateType.startsWith("https://slsa.dev/provenance/")); const statement = JSON.parse(Buffer.from(a.bundle.dsseEnvelope.payload, "base64").toString("utf8")); console.log(statement.predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit); })'
    ```
+
+   The workflow publishes a tarball, for which npm may record no `gitHead` (0.1.0, published from a directory, has one). The commit is named by the provenance statement instead, whose signature `npm audit signatures` checks. The npm page shows the same commit under Provenance.
 
    Then repeat the checks of [`release.md`](release.md), step 1, for 0.2.0:
    - the published tarball's file list against `check:package`;
