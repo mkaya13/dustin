@@ -1,6 +1,6 @@
 # Story 6.3: The CLI's sponsor server, remote sponsor and signing bundle
 
-Status: review
+Status: done
 
 ## Story
 
@@ -90,3 +90,5 @@ dev-story workflow (AI developer agent)
 
 - 2026-12-05: the signing bundle in the library; `close --export-unsigned`, `dustin submit`, `close --execute --sponsor-url`, `dustin sponsor serve` and `dustin sponsor info`; W-04, W-05, S-HTTP and close --sponsor-url; live closes through the server, by both paths. Status: review.
 - 2026-12-05, E6 review of the bundle: `dustin submit` waits out a Horizon behind its own transactions (5 reads, as the executor; the loop now shared from `src/execute/preflight.ts`) and stops with `HORIZON_UNAVAILABLE` when it never catches up, when a lookup by inner hash fails or when the latest ledger cannot be read before a post; it judges the time bound again right before each fee bump is posted and before a 429 re-post (`BUNDLE_STALE`); a transaction found failed by its inner hash stops with `TRANSACTION_FAILED` and its result codes, and one found in the run's own fee bump settles the run's record; a bundle the ledger has in full needs no sponsor (`AppliedEarlier.feeAccount`); the `tx_bad_auth` remedies say to plan again (inner) or fix the sponsor's key (outer); a declined confirmation's remedy fits `submit`; `close --sponsor` help names `--sponsor-url`; a `maxTime` past what a date holds is `BUNDLE_INVALID`; an empty memo exports as none; AC1's review note and `docs/errors.md` narrowed. Tests W-05b to W-05f (`test/unit/bundle/e6-review.test.ts` new, `bundle-cli.test.ts`) and additions to W-04 and W-05.
+- 2026-12-05, closing review of Epic 6 ([`../reviews/2026-12-05-instaward-2-review.md`](../reviews/2026-12-05-instaward-2-review.md), B1 to B12, and the command line's parts of S2 to S6): `dustin sponsor serve` writes each audit record whole, cuts the log back and says so on standard error when it cannot, counts a kill switch path it cannot check as switched off, refuses at start a log line that is not a whole record, naming it, and refuses limits that do not fit together; `close --sponsor-url` and `submit --sponsor-url` name the server's limits when its caps cannot pay the minimum bid; `dustin sponsor info` and both `--sponsor-url` paths show a server's words without control characters.
+- 2026-12-05: Status: done, after the closing review ([`../reviews/2026-12-05-instaward-2-review.md`](../reviews/2026-12-05-instaward-2-review.md)).
