@@ -1,0 +1,106 @@
+# Publishes the package to npm with provenance when a version tag is pushed (story E6-S5; the
+# builder's steps are docs/runbooks/release-0.2.0.md). It runs only for a pushed tag v*.*.* in the
+# repository itself: never for a pull request, never in a fork. It publishes nothing unless the tag
+# is "v" + the version in package.json, the tagged commit is on main, and every gate of the offline
+# CI passes on that commit.
+#
+# Publishing uses npm trusted publishing (OIDC), which npm recommends: no npm token is stored
+# anywhere; the npm CLI exchanges the job's short-lived identity token for a publish credential,
+# and npm records the package's provenance (https://docs.npmjs.com/trusted-publishers). The trusted
+# publisher is configured on npmjs.com first: this repository, the workflow file name release.yml,
+# the environment npm-publish, and direct "npm publish" allowed. The token alternative (a granular
+# token in the secret NPM_TOKEN, passed as NODE_AUTH_TOKEN) is documented in the runbook and not
+# configured here.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+  # The OIDC identity token of trusted publishing and of the provenance statement.
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to npm with provenance
+    # A fork that pushes a tag runs nothing here.
+    if: ${{ github.ref_type == 'tag' && !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The environment named in the npm trusted publisher; its protection rules (a required
+    # reviewer, tags only) are set on GitHub, as the runbook says.
+    environment: npm-publish
+    steps:
+      # actions/checkout v7.0.1, the SHA of ci.yml; the whole history, to check that the tag is on
+      # main; the job token is not kept on disk.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # actions/setup-node v7.0.0, the SHA of ci.yml; no dependency cache in a release build.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+      - name: npm is 11.5.1 or later (trusted publishing)
+        run: |
+          npm_version="$(npm --version)"
+          if ! printf '%s\n' 11.5.1 "$npm_version" | sort -V -C; then
+            echo "::error::npm $npm_version is older than 11.5.1, which trusted publishing needs; nothing is published."
+            exit 1
+          fi
+          echo "npm $npm_version"
+      - name: The tag is "v" + the version in package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag $TAG is not v$version, the version in package.json; nothing is published."
+            exit 1
+          fi
+          echo "The tag $TAG matches package.json $version."
+      - name: The tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tagged commit $GITHUB_SHA is not on main; nothing is published."
+            exit 1
+          fi
+      - name: The version is not on npm yet
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          if [ -n "$(npm view "$name@$version" version 2>/dev/null)" ]; then
+            echo "::error::$name@$version is already on npm; a published version cannot be replaced."
+            exit 1
+          fi
+      - run: npm ci
+      # The registry signatures and provenance attestations of every installed package.
+      - run: npm audit signatures
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run build
+      # The examples import the built package, so they are checked after the build.
+      - run: npm run typecheck:examples
+      - run: npm test
+      - run: npm run check:package
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Publish with provenance
+        # npm publish runs prepack (the build), prepublishOnly (lint, typecheck, test) and postpack
+        # (check:package) once more on the tarball it uploads. A prerelease version (0.2.0-rc.1)
+        # goes to the dist-tag next, never to latest.
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          case "$version" in
+            *-*) dist_tag=next ;;
+            *) dist_tag=latest ;;
+          esac
+          npm publish --provenance --access public --tag "$dist_tag"

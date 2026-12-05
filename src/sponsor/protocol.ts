@@ -36,7 +36,9 @@ export const SEP43_USER_REJECTED = -4;
 
 /**
  * The guards of the sponsor policy, one row each in the test matrix (docs/test-matrix.md, rows
- * G-01 to G-07; the seventh, the audit log, records every decision and refuses nothing).
+ * G-01 to G-07). The seventh, the audit log, records every decision; it refuses only when it
+ * cannot record one: the sponsor then fails closed, withholds a signature it made and answers
+ * SPONSOR_POLICY_REFUSED with the guard "audit-log" (story E6-S2).
  */
 export type SponsorGuard =
   | "proof-of-control"
@@ -44,7 +46,8 @@ export type SponsorGuard =
   | "fee-cap"
   | "per-close-budget"
   | "per-day-budget"
-  | "kill-switch";
+  | "kill-switch"
+  | "audit-log";
 
 /** The numbers of the policy, in stroops and seconds (docs/sponsor-policy.md). */
 export interface SponsorLimits {
