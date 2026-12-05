@@ -431,15 +431,29 @@ test("Close the account waits for the sponsor, the wallet and the typed confirma
 async function readyToClose(
   page: Page,
   world: ReturnType<typeof fakeTestnet>,
+  options: {
+    declineSign?: boolean;
+    sponsorProcess?: Parameters<typeof serveNetworks>[1]["sponsorProcess"];
+  } = {},
 ): Promise<{ traffic: Traffic; wallet: EmulatedWallet }> {
-  const traffic = await serveNetworks(page, { horizon: { ledger: world.ledger } });
+  const traffic = await serveNetworks(page, {
+    horizon: { ledger: world.ledger },
+    ...(options.sponsorProcess ? { sponsorProcess: options.sponsorProcess } : {}),
+  });
   const wallet = await installVarial(page, {
     address: world.holder.publicKey(),
     keypair: world.holder,
+    ...(options.declineSign ? { declineSign: true } : {}),
   });
   await planAccount(page, world.holder.publicKey(), world.destination);
   await openPanel(page);
-  await startDemoSponsor(page);
+  if (options.sponsorProcess) {
+    await page.getByLabel("Your sponsor process.").check();
+    await page.getByRole("button", { name: "Connect to the sponsor process" }).click();
+    await expect(sponsorStatus(page)).toContainText("Connected: your sponsor process");
+  } else {
+    await startDemoSponsor(page);
+  }
   await connectVarial(page);
   await page
     .getByLabel("Type the last 4 characters of the destination to confirm")
@@ -513,4 +527,69 @@ test("closes the account: the wallet signs each transaction, the demo sponsor it
   expect(csp).toEqual([]);
   // The panel is done: the close button stays off until the reader plans again.
   await expect(closeButton(page)).toBeDisabled();
+});
+
+test("a wallet that declines to sign stops the close in plain words, with nothing submitted", async ({
+  page,
+}) => {
+  const world = fakeTestnet();
+  const { wallet } = await readyToClose(page, world, { declineSign: true });
+  await closeButton(page).click();
+  const receipt = page.locator("#receipt");
+  await expect(receipt.getByRole("alert")).toContainText("You declined in the wallet", {
+    timeout: 20_000,
+  });
+  await expect(receipt.getByRole("alert")).toContainText("SEP-43 code -4");
+  await expect(page.locator("#run-status")).toContainText(
+    "ABORTED: Stopped before anything was submitted.",
+  );
+  await expect(receipt).toContainText("No transaction was submitted.");
+  expect(wallet.signed).toEqual([]);
+  expect(world.ledger.submissions).toEqual([]);
+  expect(world.ledger.accounts.has(world.holder.publicKey())).toBe(true);
+  await expect(page.getByRole("button", { name: "Plan again" })).toBeVisible();
+});
+
+test("a refusal of the sponsor process's policy stops the close and names the guard", async ({
+  page,
+}) => {
+  const world = fakeTestnet();
+  const sponsor = Keypair.random().publicKey();
+  world.ledger.accounts.set(
+    sponsor,
+    FakeLedger.plainAccount(sponsor, "100.0000000", world.ledger.ledgerSeq),
+  );
+  const signRequests: string[] = [];
+  const { wallet } = await readyToClose(page, world, {
+    sponsorProcess: (request) => {
+      if (new URL(request.url()).pathname === "/info") {
+        return Promise.resolve({ status: 200, body: sponsorInfo({ sponsor }) });
+      }
+      signRequests.push(request.postData() ?? "");
+      return Promise.resolve({
+        status: 403,
+        body: {
+          error: {
+            code: "SPONSOR_POLICY_REFUSED",
+            message: "The bid passes the sponsor's cap per transaction.",
+            guard: "fee-cap",
+            remedy: "Plan again within the sponsor's caps.",
+          },
+        },
+      });
+    },
+  });
+  await closeButton(page).click();
+  const alert = page.locator("#receipt").getByRole("alert");
+  await expect(alert).toContainText("The sponsor's policy refused the fee bump: the fee cap", {
+    timeout: 20_000,
+  });
+  await expect(alert).toContainText("The bid passes the sponsor's cap per transaction.");
+  await expect(alert).toContainText("Plan again within the sponsor's caps.");
+  await expect(page.locator("#run-status")).toContainText("ABORTED:");
+  // The wallet signed the first transaction; the sponsor saw its fee bump and refused it.
+  expect(wallet.signed).toHaveLength(1);
+  expect(signRequests).toHaveLength(1);
+  expect(JSON.parse(signRequests[0] ?? "{}")).toHaveProperty("feeBumpXdr");
+  expect(world.ledger.submissions).toEqual([]);
 });
