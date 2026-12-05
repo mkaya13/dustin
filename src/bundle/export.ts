@@ -183,6 +183,9 @@ export async function exportSigningBundle(
   }
   const maxTime = closeTime + validFor;
   const now = options.now ?? (() => Date.now());
+  // The builder adds no memo for an empty one, so the bundle records none either: a bundle that
+  // said "" would not match its own transactions (E6 review). The plan is left as it is.
+  const memo = plan.memo || null;
   const transactions: SigningBundleTransaction[] = plan.transactions.map((tx, i) => {
     const steps: CloseStep[] = stepsOf[i]!;
     const inner = buildInnerTransaction({
@@ -192,7 +195,7 @@ export async function exportSigningBundle(
       operations: steps.map((s) => s.operation),
       networkPassphrase: plan.network.passphrase,
       maxTime,
-      memo: plan.memo,
+      memo,
     });
     return {
       index: i,
@@ -210,7 +213,7 @@ export async function exportSigningBundle(
     networkPassphrase: TESTNET_PASSPHRASE,
     account: plan.account,
     destination: plan.destination,
-    memo: plan.memo,
+    memo,
     feeSponsor: plan.feeSponsor,
     planHash: plan.planHash,
     planStatus: plan.status,

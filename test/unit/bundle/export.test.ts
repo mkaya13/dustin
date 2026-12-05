@@ -1,7 +1,7 @@
 import { Networks, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { parseSigningBundle } from "../../../src/bundle/check.js";
-import { exportSigningBundle } from "../../../src/bundle/export.js";
+import { exportSigningBundle, signSigningBundle } from "../../../src/bundle/export.js";
 import {
   MAX_BUNDLE_VALID_FOR_SECONDS,
   SIGNING_BUNDLE_FORMAT,
@@ -9,6 +9,7 @@ import {
 } from "../../../src/bundle/model.js";
 import { DustinError } from "../../../src/errors/dustin-error.js";
 import { hashHex } from "../../../src/sponsor/fee-bump.js";
+import { keypairSigner } from "../../../src/sponsor/signer.js";
 import { asFile, bundleWorld } from "./bundle-world.js";
 
 const code = async (promise: Promise<unknown>) => {
@@ -131,6 +132,32 @@ describe("W-04 unsigned export", () => {
     );
     const bundle = await exportSigningBundle(plan, { reader: w.reader });
     expect(bundle.transactions.at(-1)!.operations).toContain("accountMerge");
+  });
+
+  it("W-04: the plan's memo goes into every transaction and the bundle; an empty memo is none, and its bundle reads back, signs and submits (E6 review)", async () => {
+    for (const [memo, recorded] of [
+      ["dustin close", "dustin close"],
+      ["", null],
+    ] as const) {
+      const w = bundleWorld();
+      const plan = await w.plan({ memo });
+      expect(plan.memo).toBe(memo);
+      const bundle = await exportSigningBundle(plan, { reader: w.reader, now: w.clock.now });
+      expect(bundle.memo, JSON.stringify(memo)).toBe(recorded);
+      for (const entry of bundle.transactions) {
+        const tx = TransactionBuilder.fromXDR(entry.xdr, Networks.TESTNET) as Transaction;
+        expect(tx.memo.type).toBe(recorded === null ? "none" : "text");
+        if (recorded !== null) {
+          // Read back from XDR, a text memo's value is its bytes.
+          expect(new TextDecoder().decode(tx.memo.value as Uint8Array)).toBe(recorded);
+        }
+      }
+      // The bundle's own parser takes it back, and it signs and submits as any other.
+      expect(parseSigningBundle(JSON.stringify(bundle))).toEqual(asFile(bundle));
+      const signed = await signSigningBundle(asFile(bundle), keypairSigner(w.account));
+      const report = await w.submit(asFile(signed));
+      expect(report.status, JSON.stringify(memo)).toBe("closed");
+    }
   });
 
   it("W-04: only the testnet is exported", async () => {

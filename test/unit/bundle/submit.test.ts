@@ -254,6 +254,8 @@ describe("W-05 signed bundle submitted", () => {
     expect(check.next).toBe(1);
     expect(check.appliedEarlier.map((a) => a.index)).toEqual([0]);
     expect(check.appliedEarlier[0]!.hash).toBe(first.transactions[0]!.hash);
+    // Who paid for it, from Horizon's record (fee_account): a finished bundle names it (E6 review).
+    expect(check.appliedEarlier[0]!.feeAccount).toBe(w.sponsor.publicKey());
 
     const second = await w.submit(bundle);
     expect(second.status).toBe("closed");
@@ -340,6 +342,35 @@ describe("W-05 signed bundle submitted", () => {
     expect(landed!.hash).not.toBe(refused!.hash);
   });
 
+  it("W-05: a refusal for the account's own signature says its signers changed since the export and to plan again; one for the sponsor's names the sponsor's key (E6 review)", async () => {
+    const refusal = (codes: Record<string, string>) => ({
+      status: 400,
+      body: { extras: { result_codes: codes } },
+    });
+    const w = bundleWorld();
+    const bundle = await signedBundle(w);
+    w.ledger.faults.push(
+      refusal({ transaction: "tx_fee_bump_inner_failed", inner_transaction: "tx_bad_auth" }),
+    );
+    const account = await w.submit(bundle);
+    expect(account.stop).toMatchObject({ code: "TRANSACTION_REJECTED", txIndex: 0 });
+    // Signing again cannot help: the bundle carries the account's own signature only.
+    expect(account.stop?.remedy).toContain(
+      "The account's signers or thresholds changed since the bundle was exported",
+    );
+    expect(account.stop?.remedy).toContain("Plan again");
+    expect(account.stop?.remedy).toContain("MASTER_KEY_DISABLED or THRESHOLD_UNMET");
+    expect(account.stop?.remedy).not.toMatch(/sign with the key/i);
+
+    w.ledger.faults.push(refusal({ transaction: "tx_bad_auth" }));
+    const sponsor = await w.submit(bundle);
+    expect(sponsor.stop).toMatchObject({ code: "TRANSACTION_REJECTED", txIndex: 0 });
+    expect(sponsor.stop?.remedy).toContain("The fee sponsor's signature does not meet");
+    expect(sponsor.stop?.remedy).toContain("submit the same bundle again");
+    // Neither refusal used the bundle: it still closes the account.
+    expect((await w.submit(bundle)).status).toBe("closed");
+  });
+
   it("W-05: a remote sponsor's refusal before the first post ends the run aborted with its code", async () => {
     const w = bundleWorld();
     const bundle = await signedBundle(w);
@@ -364,5 +395,24 @@ describe("W-05 signed bundle submitted", () => {
     const bundle = await w.exported();
     expect(parseSigningBundle(JSON.stringify(bundle))).toEqual(asFile(bundle));
     expect(() => parseSigningBundle("not json")).toThrow(DustinError);
+  });
+
+  it("W-05: a maxTime later than a date can hold is refused (BUNDLE_INVALID), not thrown as a RangeError (E6 review)", async () => {
+    const w = bundleWorld();
+    const bundle = asFile(signByHand(await w.exported(), w.account));
+    for (const maxTime of [8_640_000_000_001, Number.MAX_SAFE_INTEGER]) {
+      const huge = { ...bundle, maxTime };
+      let parsed: unknown = null;
+      try {
+        parseSigningBundle(huge);
+      } catch (error) {
+        parsed = error;
+      }
+      expect(parsed, String(maxTime)).toBeInstanceOf(DustinError);
+      expect((parsed as DustinError).code).toBe("BUNDLE_INVALID");
+      expect((parsed as DustinError).message).toContain('"maxTime"');
+      expect((await errorOf(w.submit(huge))).code).toBe("BUNDLE_INVALID");
+    }
+    expect(w.ledger.submissions).toHaveLength(0);
   });
 });

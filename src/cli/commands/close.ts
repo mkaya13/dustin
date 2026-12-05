@@ -511,7 +511,7 @@ async function executeShownPlan(shown: ShownPlan): Promise<ExitCode> {
     }
   } else {
     // The handlers are off while the question waits: Ctrl-C there is "not confirmed" (exit 3).
-    await guard.suspended(() => confirm(destination, ctx.prompt));
+    await guard.suspended(() => confirm(destination, ctx.prompt, "close"));
   }
   guard.check();
   return runExecutor(
@@ -991,12 +991,34 @@ function summary(
 }
 
 /**
+ * The command a typed confirmation guards: `close --execute`, or `submit` of a signing bundle. A
+ * declined confirmation names what it held back and how that command skips the question (E6
+ * review: `--yes` works with `close` only together with `--execute`, with `submit` as it is).
+ */
+export type ConfirmedCommand = "close" | "submit";
+
+const SKIP_QUESTION: Readonly<Record<ConfirmedCommand, string>> = {
+  close: "add --yes for a non-interactive run (it works only with --execute)",
+  submit: "add --yes to submit without the question",
+};
+
+const HELD_BACK: Readonly<Record<ConfirmedCommand, string>> = {
+  close: "Nothing was executed.",
+  submit: "Nothing was submitted.",
+};
+
+/**
  * The typed confirmation. It is asked only where the user saw the facts it confirms: the prompt
  * learns which stream carried them (`facts`) and declines to ask when that stream, its own input
  * or its output is not a terminal, naming which (review round 3, R3-28, R3-31).
  */
-export async function confirm(destination: string, prompt: Prompt | undefined): Promise<void> {
+export async function confirm(
+  destination: string,
+  prompt: Prompt | undefined,
+  command: ConfirmedCommand,
+): Promise<void> {
   const tail = destination.slice(-4);
+  const declined = (why: string, remedy?: string) => declinedError(command, why, remedy);
   if (!prompt) {
     throw declined("no terminal is available to ask on (the input is not interactive)");
   }
@@ -1013,7 +1035,7 @@ export async function confirm(destination: string, prompt: Prompt | undefined): 
   if (answer !== null && typeof answer === "object") {
     throw declined(
       `the question was not asked: ${answer.unasked}`,
-      "Run the command in a terminal without redirecting its input, standard output or standard error, or add --yes for a non-interactive run (it works only with --execute).",
+      `Run the command in a terminal without redirecting its input, standard output or standard error, or ${SKIP_QUESTION[command]}.`,
     );
   }
   if (answer === null) {
@@ -1025,12 +1047,12 @@ export async function confirm(destination: string, prompt: Prompt | undefined): 
   }
 }
 
-function declined(why: string, remedy?: string): DustinError {
-  return new DustinError("CONFIRMATION_DECLINED", `Not confirmed: ${why}. Nothing was executed.`, {
+function declinedError(command: ConfirmedCommand, why: string, remedy?: string): DustinError {
+  return new DustinError("CONFIRMATION_DECLINED", `Not confirmed: ${why}. ${HELD_BACK[command]}`, {
     stage: "config",
     remedy:
       remedy ??
-      "Run the command in a terminal and type the last 4 characters of the destination, or add --yes for a non-interactive run (it works only with --execute).",
+      `Run the command in a terminal and type the last 4 characters of the destination, or ${SKIP_QUESTION[command]}.`,
   });
 }
 

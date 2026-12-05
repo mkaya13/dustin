@@ -31,7 +31,13 @@ import {
 import { operationFailure } from "./classify.js";
 import type { CloseEvent } from "./events.js";
 import { validateExecuteOptions } from "./options.js";
-import { ledgerWaitLimitMs, mergePreflight, waitForLedger } from "./preflight.js";
+import {
+  ledgerWaitLimitMs,
+  mergePreflight,
+  readAccountCaughtUp,
+  usedSequence,
+  waitForLedger,
+} from "./preflight.js";
 import {
   describeSubject,
   replanDrift,
@@ -931,37 +937,13 @@ class CloseRun {
    * last read is used as it is: nothing is posted after the interruption anyway, and reading again
    * without a pause would poll Horizon back to back (Epic 4 review BH-2, EX-7).
    */
-  private async freshAccount(): Promise<HorizonAccount | null> {
-    const used = this.usedSequence();
-    for (let read = 1; ; read++) {
-      const account = await this.input.reader.account(this.input.plan.account);
-      if (!account || BigInt(account.sequence) >= used || read >= 5) return account;
-      await this.settings.sleep(this.settings.pollIntervalMs);
-      if (this.settings.aborted?.()) return account;
-    }
-  }
-
-  /**
-   * The highest sequence number this run saw used: by its envelopes that applied or failed on the
-   * ledger, by an envelope Horizon did not find while the account showed its number used (edge
-   * case E5), and by a number a `tx_bad_seq` refusal proved used. The last two count too since
-   * review round 3 (R3-11): a read below them is as stale as one below an applied transaction.
-   */
-  private usedSequence(): bigint {
-    let most = 0n;
-    for (const t of this.report.transactions) {
-      const badSeq =
-        t.result === "rejected" &&
-        (t.resultCodes?.innerTransaction === "tx_bad_seq" ||
-          t.resultCodes?.transaction === "tx_bad_seq");
-      const used =
-        t.result === "applied" ||
-        t.result === "failed" ||
-        (t.result === "unknown" && t.sequenceUsed === true) ||
-        badSeq;
-      if (used && BigInt(t.sequence) > most) most = BigInt(t.sequence);
-    }
-    return most;
+  private freshAccount(): Promise<HorizonAccount | null> {
+    // The loop and the numbers this run saw used are shared with submitSigningBundle (E6 review).
+    return readAccountCaughtUp(
+      () => this.input.reader.account(this.input.plan.account),
+      usedSequence(this.report.transactions),
+      this.settings,
+    );
   }
 
   private outcomeFor(step: CloseStep): StepOutcome {

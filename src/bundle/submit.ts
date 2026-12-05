@@ -1,4 +1,4 @@
-import type { Transaction } from "@stellar/stellar-sdk";
+import { StrKey, type Transaction } from "@stellar/stellar-sdk";
 import { formatStroops } from "../amounts.js";
 import { DEFAULT_MAX_BASE_FEE, MIN_BASE_FEE, baseFeeFromFeeStats } from "../config/fees.js";
 import {
@@ -15,7 +15,14 @@ import { abortReason, interruptibleSleep } from "../execute/abort.js";
 import { recordOutcome } from "../execute/attempt.js";
 import { explainCodes, rejectionAction } from "../execute/classify.js";
 import { validateExecuteOptions } from "../execute/options.js";
-import { ledgerWaitLimitMs, mergePreflight, waitForLedger } from "../execute/preflight.js";
+import {
+  FRESH_ACCOUNT_READS,
+  ledgerWaitLimitMs,
+  mergePreflight,
+  readAccountCaughtUp,
+  usedSequence,
+  waitForLedger,
+} from "../execute/preflight.js";
 import { mergeAmountFromResultXdr, type SubmittedTransaction } from "../execute/report.js";
 import {
   horizonSubmitter,
@@ -28,6 +35,7 @@ import {
 } from "../execute/submit.js";
 import { reportLinks } from "../execute/summary.js";
 import { verifyClosed } from "../execute/verify.js";
+import type { HorizonAccount } from "../inspect/horizon-types.js";
 import { reserveFromHorizon } from "../inspect/reserve.js";
 import { DEFAULT_BUDGET_STROOPS } from "../plan/fees.js";
 import { SECONDS_PER_LEDGER } from "../plan/guard.js";
@@ -105,10 +113,31 @@ function stale(message: string, details: { index?: number } = {}, remedy?: strin
 const EXPORT_AGAIN =
   "Plan again, export a new bundle (dustin close --export-unsigned), sign it and submit that one.";
 
+/**
+ * An inner `tx_bad_auth`: the account's own signature no longer meets its thresholds. The bundle
+ * carries that signature alone and its transactions cannot change, so signing again cannot help:
+ * the account's signers or thresholds changed after the export, which the plan reports (E6 review).
+ */
+const ACCOUNT_AUTH_CHANGED =
+  "The account's signers or thresholds changed since the bundle was exported: its own key no longer authorizes the bundle's transactions, and a bundle carries no other signature. Plan again: the plan names what blocks the close (MASTER_KEY_DISABLED or THRESHOLD_UNMET) and what can be done about it.";
+
+/**
+ * An outer `tx_bad_auth`: the fee bump's signature does not meet the fee sponsor account's
+ * thresholds. The bundle's transactions were not used, so another fee bump can still carry them.
+ */
+const SPONSOR_AUTH_UNMET =
+  "The fee sponsor's signature does not meet its account's thresholds, and nothing of the bundle was used: sponsor with a key that can sign for the fee sponsor account (with --sponsor-url, the server's operator has to fix its key), then submit the same bundle again.";
+
 /** The fee bump that carried a transaction, when Horizon's record names one. */
 function feeBumpHashOf(record: TransactionRecord): string | null {
   const named = (record as { fee_bump_transaction?: { hash?: unknown } }).fee_bump_transaction;
   return typeof named?.hash === "string" && /^[0-9a-f]{64}$/.test(named.hash) ? named.hash : null;
+}
+
+/** The account that paid a transaction's fee, when Horizon's record names one (`fee_account`). */
+function feeAccountOf(record: TransactionRecord): string | null {
+  const named = (record as { fee_account?: unknown }).fee_account;
+  return typeof named === "string" && StrKey.isValidEd25519PublicKey(named) ? named : null;
 }
 
 function appliedEarlier(
@@ -124,6 +153,7 @@ function appliedEarlier(
     innerHash: entry.hash,
     ledger: record.ledger,
     hash,
+    feeAccount: feeAccountOf(record),
     explorerUrl: `${explorerBaseUrl}/tx/${hash ?? entry.hash}`,
   };
 }
@@ -434,6 +464,16 @@ interface RunInput {
 /** A stop's detail and remedy, before the run adds the transactions left out. */
 type Stopping = Omit<BundleStop, "notSubmitted">;
 
+/**
+ * The account as a run read it. `behind` is set when Horizon still had it below a sequence number
+ * the run knows used after `FRESH_ACCOUNT_READS` reads: it answered from an instance behind the
+ * ledger (edge cases E3, E4).
+ */
+interface AccountRead {
+  account: HorizonAccount | null;
+  behind: { sequence: string; used: bigint } | null;
+}
+
 /** One submission of a bundle: its report and what it has done so far. */
 class BundleRun {
   private readonly report: BundleReport;
@@ -444,6 +484,8 @@ class BundleRun {
   /** True once this run posted a fee bump. */
   private posted = false;
   private mergeApplied = false;
+  /** The highest sequence number of the account Horizon reported to this run (E6 review). */
+  private seenSequence = 0n;
 
   constructor(private readonly input: RunInput) {
     const { bundle, sponsorKey, config, options } = input;
@@ -480,6 +522,7 @@ class BundleRun {
 
   async execute(check: SigningBundleCheck): Promise<BundleReport> {
     const { bundle } = this.input;
+    if (check.accountSequence !== null) this.seenSequence = BigInt(check.accountSequence);
     for (const applied of check.appliedEarlier) this.appliedElsewhere(applied);
     if (this.mergeOf(check.appliedEarlier)) this.mergeApplied = true;
     this.publish();
@@ -646,32 +689,223 @@ class BundleRun {
     });
   }
 
+  /**
+   * The highest sequence number this run knows used: the account's own as Horizon reported it to
+   * the run, the transactions found applied, and the run's fee bumps (`usedSequence`, as the
+   * executor counts them).
+   */
+  private knownUsed(): bigint {
+    let most = this.seenSequence;
+    for (const applied of this.report.appliedEarlier) {
+      if (BigInt(applied.sequence) > most) most = BigInt(applied.sequence);
+    }
+    const own = usedSequence(this.report.transactions);
+    return own > most ? own : most;
+  }
+
+  /**
+   * The account, read again while Horizon has it behind what this run knows used, as the executor
+   * reads it (`readAccountCaughtUp`; edge cases E3, E4). Before, a Horizon behind the run's own
+   * transactions made the next one look stale (E6 review).
+   */
+  private async freshAccount(): Promise<AccountRead> {
+    const { reader, bundle, options } = this.input;
+    const used = this.knownUsed();
+    const account = await readAccountCaughtUp(() => reader.account(bundle.account), used, {
+      pollIntervalMs: options.pollIntervalMs ?? 2000,
+      sleep: this.sleep,
+      ...(options.signal ? { aborted: () => options.signal!.aborted } : {}),
+    });
+    if (account && BigInt(account.sequence) < used) {
+      return { account, behind: { sequence: account.sequence, used } };
+    }
+    if (account && BigInt(account.sequence) > this.seenSequence) {
+      this.seenSequence = BigInt(account.sequence);
+    }
+    return { account, behind: null };
+  }
+
+  /**
+   * The stop for a Horizon that stayed behind the run: nothing is decided on its answer. An
+   * interrupted run ended the reads early, so it stops as interrupted instead.
+   */
+  private behindStop(
+    entry: SigningBundleTransaction,
+    behind: NonNullable<AccountRead["behind"]>,
+  ): Stopping {
+    const label = `transaction ${entry.index + 1} (${entry.phase})`;
+    return (
+      this.interruption(
+        `while Horizon caught up with the account, before ${label}`,
+        entry.index,
+      ) ?? {
+        code: "HORIZON_UNAVAILABLE",
+        stage: this.stage,
+        detail: `Horizon still reported the account's sequence number as ${behind.sequence} after ${FRESH_ACCOUNT_READS} reads, behind ${behind.used}, a number this run saw used: it answers from an instance behind the ledger, so ${label} was not submitted.`,
+        remedy:
+          "Submit the same bundle again in a moment: transactions already applied are found by their hash and skipped.",
+        txIndex: entry.index,
+      }
+    );
+  }
+
+  /** A bundle transaction applied in a fee bump of this run: a merge makes the run a close. */
+  private landed(entry: SigningBundleTransaction, resultXdr: string): void {
+    if (!carriesMerge(entry)) return;
+    this.mergeApplied = true;
+    const merged = mergeAmountFromResultXdr(resultXdr);
+    if (merged !== null) this.report.recovery.mergedXlm = formatStroops(merged);
+    this.publish();
+  }
+
+  /**
+   * A bundle transaction whose sequence number the account has used, looked up by its inner hash
+   * (the hash any fee bump around it is found by). Applied in a fee bump of this run, its record is
+   * settled from Horizon's, the fee and the merged amount included; applied in another fee bump, it
+   * applied elsewhere (E6 review). Included and failed, it stops the run (TRANSACTION_FAILED, with
+   * its result codes, and this run's record settled when the fee bump was its own). A lookup that
+   * failed, or found nothing, is left to the caller.
+   */
+  private async lookUpUsed(
+    entry: SigningBundleTransaction,
+    label: string,
+  ): Promise<
+    | { kind: "applied" }
+    | { kind: "failed"; stop: Stopping }
+    | { kind: "missing" }
+    | { kind: "error"; detail: string }
+  > {
+    const lookup = await lookupTransaction(this.input.submitter, entry.hash);
+    if (lookup.kind === "missing") return { kind: "missing" };
+    if (lookup.kind === "error") return { kind: "error", detail: lookup.detail };
+    const found = lookup.record;
+    const feeBump = feeBumpHashOf(found);
+    const own =
+      feeBump === null ? undefined : this.report.transactions.find((t) => t.hash === feeBump);
+    if (own) {
+      const settled = outcomeFromRecord(own.hash, found);
+      recordOutcome(own, settled);
+      this.publish();
+      if (settled.kind === "applied") {
+        this.emit({
+          type: "tx:confirmed",
+          index: entry.index,
+          hash: own.hash,
+          ledger: settled.ledger,
+          feeChargedStroops: settled.feeChargedStroops,
+        });
+        this.landed(entry, settled.resultXdr);
+        return { kind: "applied" };
+      }
+      this.emit({
+        type: "tx:failed",
+        index: entry.index,
+        hash: own.hash,
+        result: settled.kind,
+        detail: own.explanation ?? "",
+      });
+    } else if (found.successful) {
+      this.appliedElsewhere(appliedEarlier(entry, found, this.input.config.explorerBaseUrl));
+      if (carriesMerge(entry)) this.mergeApplied = true;
+      this.publish();
+      return { kind: "applied" };
+    }
+    const failed = outcomeFromRecord(feeBump ?? entry.hash, found);
+    const codes = failed.kind === "failed" ? failed.codes : {};
+    return {
+      kind: "failed",
+      stop: {
+        code: "TRANSACTION_FAILED",
+        stage: this.stage,
+        detail: `${capital(label)} was included in ledger ${found.ledger}${own ? ` in this run's fee bump ${own.hash}` : feeBump !== null ? ` in the fee bump ${feeBump}` : ""} and failed (${failedWords(found, entry.hash)}); none of it applied, so the rest of the bundle, planned on top of it, was not submitted.`,
+        remedy: EXPORT_AGAIN,
+        txIndex: entry.index,
+        ...(feeBump !== null ? { hash: feeBump } : {}),
+        ...(Object.keys(codes).length > 0 ? { resultCodes: codes } : {}),
+      },
+    };
+  }
+
+  /** The stop for a lookup by inner hash that failed: nothing is decided without it (E6 review). */
+  private lookupStop(entry: SigningBundleTransaction, label: string, detail: string): Stopping {
+    return {
+      code: "HORIZON_UNAVAILABLE",
+      stage: this.stage,
+      detail: `The account has used the sequence number of ${label}, but looking the transaction up by its hash (${entry.hash}) failed (${detail}), so whether it applied is not known and nothing more was submitted.`,
+      remedy:
+        "Submit the same bundle again in a moment: it looks the transaction up again, skips it if it applied and stops if it did not.",
+      txIndex: entry.index,
+    };
+  }
+
+  /**
+   * The BUNDLE_STALE stop once the bundle's time bound has passed, or is closer than
+   * BUNDLE_EXPIRY_MARGIN_SECONDS, by the ledger's clock (`closeTime`, else the latest ledger's): a
+   * fee bump included after it would still be charged, and its transaction would fail. `what` says
+   * what was held back. A latest ledger that cannot be read leaves the bound unjudged, so nothing
+   * is posted then either (HORIZON_UNAVAILABLE). Null while there is time.
+   */
+  private async expiryStop(
+    entry: SigningBundleTransaction,
+    what: string,
+    closeTime?: number,
+  ): Promise<Stopping | null> {
+    const { bundle, reader } = this.input;
+    let close = closeTime;
+    if (close === undefined) {
+      try {
+        close = Math.floor(Date.parse((await reader.latestLedger()).closed_at) / 1000);
+      } catch (error) {
+        const why =
+          error instanceof DustinError
+            ? `${error.code}: ${error.message}`
+            : error instanceof Error
+              ? error.message
+              : String(error);
+        return {
+          code: "HORIZON_UNAVAILABLE",
+          stage: "submit",
+          detail: `The latest ledger could not be read (${why}), so the bundle's time bound could not be judged and ${what}.`,
+          remedy:
+            "Submit the same bundle again in a moment: transactions already applied are found by their hash and skipped.",
+          txIndex: entry.index,
+        };
+      }
+    }
+    if (Number.isFinite(close) && bundle.maxTime - close >= BUNDLE_EXPIRY_MARGIN_SECONDS) {
+      return null;
+    }
+    return {
+      code: "BUNDLE_STALE",
+      stage: "submit",
+      detail: `The bundle's time bound (${bundle.validUntil}) has passed, or is too close, by the ledger's clock, so ${what}.`,
+      remedy: `Export a new bundle for what is left, sign it and submit that one. ${EXPORT_AGAIN}`,
+      txIndex: entry.index,
+    };
+  }
+
   /** Submits one bundle transaction; null once it applied, else the stop. */
   private async submitOne(
     entry: SigningBundleTransaction,
     inner: Transaction,
   ): Promise<Stopping | null> {
-    const { bundle, reader, submitter, config } = this.input;
+    const { bundle, reader } = this.input;
     const n = entry.index + 1;
     const label = `transaction ${n} (${entry.phase})`;
     const halted = this.interruption(`before ${label} was submitted`, entry.index);
     if (halted) return halted;
     this.stage = "submit";
-    const [account, ledger] = await Promise.all([
-      reader.account(bundle.account),
-      reader.latestLedger(),
-    ]);
+    const [read, ledger] = await Promise.all([this.freshAccount(), reader.latestLedger()]);
+    if (read.behind) return this.behindStop(entry, read.behind);
+    const { account } = read;
     if (!account || BigInt(account.sequence) + 1n !== BigInt(entry.sequence)) {
       // The account moved on without this run: someone may have submitted the same signed
-      // transaction in a fee bump of their own, which applies it all the same.
+      // transaction in a fee bump of their own, which applies it all the same, or fails it.
       if (account === null || BigInt(account.sequence) >= BigInt(entry.sequence)) {
-        const lookup = await lookupTransaction(submitter, entry.hash);
-        if (lookup.kind === "found" && lookup.record.successful) {
-          this.appliedElsewhere(appliedEarlier(entry, lookup.record, config.explorerBaseUrl));
-          if (carriesMerge(entry)) this.mergeApplied = true;
-          this.publish();
-          return null;
-        }
+        const used = await this.lookUpUsed(entry, label);
+        if (used.kind === "applied") return null;
+        if (used.kind === "failed") return used.stop;
+        if (used.kind === "error") return this.lookupStop(entry, label, used.detail);
       }
       return {
         code: account ? "BUNDLE_STALE" : "ACCOUNT_MISSING",
@@ -686,15 +920,8 @@ class BundleRun {
       };
     }
     const closeTime = Math.floor(Date.parse(ledger.closed_at) / 1000);
-    if (!Number.isFinite(closeTime) || bundle.maxTime - closeTime < BUNDLE_EXPIRY_MARGIN_SECONDS) {
-      return {
-        code: "BUNDLE_STALE",
-        stage: "submit",
-        detail: `The bundle's time bound (${bundle.validUntil}) has passed, or is too close, by the ledger's clock, so ${label} was not submitted.`,
-        remedy: `Export a new bundle for what is left, sign it and submit that one. ${EXPORT_AGAIN}`,
-        txIndex: entry.index,
-      };
-    }
+    const expired = await this.expiryStop(entry, `${label} was not submitted`, closeTime);
+    if (expired) return expired;
     if (carriesMerge(entry)) {
       const blocked = await this.mergeReady(entry, ledger.sequence, closeTime);
       if (blocked) return blocked;
@@ -716,12 +943,26 @@ class BundleRun {
     const { bundle, reader, options } = this.input;
     this.stage = "merge";
     const mergeOnly = entry.operations.every((t) => t === "accountMerge");
+    // The preflight reads the account as submitOne does, waiting out a Horizon behind the run: a
+    // read from before the cleanup would show what it removed (E6 review).
+    const reads: AccountRead[] = [];
     const check = (knownLedger?: number) =>
       mergePreflight(reader, bundle, {
         mergeOnly,
+        readAccount: async () => {
+          const read = await this.freshAccount();
+          reads.push(read);
+          return read.account;
+        },
         ...(knownLedger !== undefined ? { knownLedger } : {}),
       });
+    const lagged = (): Stopping | null => {
+      const behind = reads.at(-1)?.behind;
+      return behind ? this.behindStop(entry, behind) : null;
+    };
     let preflight = await check(ledgerNow);
+    const behindFirst = lagged();
+    if (behindFirst) return behindFirst;
     const until = preflight.unblocksAtLedger;
     if (!preflight.ok && until !== undefined) {
       const current = preflight.currentLedger ?? ledgerNow;
@@ -782,6 +1023,8 @@ class BundleRun {
         currentLedger: waited.ledger,
       });
       preflight = await check(waited.ledger);
+      const behindAfter = lagged();
+      if (behindAfter) return behindAfter;
       if (!preflight.ok && preflight.unblocksAtLedger !== undefined) {
         return guardStop(
           `the account's sequence number moved on while the run waited, so the merge now has to wait until ledger ${preflight.unblocksAtLedger}.`,
@@ -855,6 +1098,13 @@ class BundleRun {
         attempt,
       });
       const bump = await sponsor.wrap(inner, bid);
+      // The sponsor may take its time to sign (a remote sponsor, a wallet), and the merge may have
+      // waited for its ledger: the time bound is judged again right before the post (E6 review).
+      const expired = await this.expiryStop(entry, `the fee bump of ${label} was not posted`);
+      if (expired) {
+        sponsor.release([bump]);
+        return expired;
+      }
       const unposted = this.interruption(`before the fee bump of ${label} was posted`, entry.index);
       if (unposted) {
         sponsor.release([bump]);
@@ -893,7 +1143,7 @@ class BundleRun {
         attempt,
       });
       this.stage = "submit";
-      const outcome = await this.post(record, entry);
+      const { outcome, expired: repostExpired } = await this.post(record, entry, label);
       recordOutcome(record, outcome);
       this.publish();
       if (outcome.kind === "applied") {
@@ -904,12 +1154,7 @@ class BundleRun {
           ledger: outcome.ledger,
           feeChargedStroops: outcome.feeChargedStroops,
         });
-        if (carriesMerge(entry)) {
-          this.mergeApplied = true;
-          const merged = mergeAmountFromResultXdr(outcome.resultXdr);
-          if (merged !== null) this.report.recovery.mergedXlm = formatStroops(merged);
-          this.publish();
-        }
+        this.landed(entry, outcome.resultXdr);
         return null;
       }
       this.emit({
@@ -919,6 +1164,7 @@ class BundleRun {
         result: outcome.kind,
         detail: record.explanation ?? "",
       });
+      if (repostExpired) return { ...repostExpired, hash };
       if (outcome.kind === "failed") {
         return stop(
           "TRANSACTION_FAILED",
@@ -971,14 +1217,11 @@ class BundleRun {
         case "resequence":
         case "source-missing": {
           // Someone else may have submitted the same signed transaction, which applies it all the
-          // same: look it up by its inner hash before calling the bundle stale.
-          const lookup = await lookupTransaction(this.input.submitter, entry.hash);
-          if (lookup.kind === "found" && lookup.record.successful) {
-            this.appliedElsewhere(appliedEarlier(entry, lookup.record, config.explorerBaseUrl));
-            if (carriesMerge(entry)) this.mergeApplied = true;
-            this.publish();
-            return null;
-          }
+          // same, or fails it: look it up by its inner hash before calling the bundle stale.
+          const used = await this.lookUpUsed(entry, label);
+          if (used.kind === "applied") return null;
+          if (used.kind === "failed") return used.stop;
+          if (used.kind === "error") return this.lookupStop(entry, label, used.detail);
           return rejection.action === "resequence"
             ? stop(
                 "BUNDLE_STALE",
@@ -997,10 +1240,11 @@ class BundleRun {
           return stop(
             "TRANSACTION_REJECTED",
             `${capital(label)} was refused: ${rejection.reason}`,
-            outcome.codes.innerTransaction === "tx_bad_auth" ||
-              outcome.codes.transaction === "tx_bad_auth"
-              ? "The account's signature does not meet its thresholds: sign with the key the account requires, then submit again."
-              : EXPORT_AGAIN,
+            outcome.codes.innerTransaction === "tx_bad_auth"
+              ? ACCOUNT_AUTH_CHANGED
+              : outcome.codes.transaction === "tx_bad_auth"
+                ? SPONSOR_AUTH_UNMET
+                : EXPORT_AGAIN,
             { hash, resultCodes: outcome.codes },
           );
       }
@@ -1014,26 +1258,14 @@ class BundleRun {
     outcome: Extract<SubmitOutcome, { kind: "unknown" }>,
     label: string,
   ): Promise<Stopping | null> {
-    const { submitter, config, bundle } = this.input;
+    const { bundle } = this.input;
     if (outcome.sequenceUsed) {
       // Horizon did not find the fee bump, but the account used its number: the inner transaction
-      // may have applied in this or another fee bump, which a lookup by inner hash settles.
-      const lookup = await lookupTransaction(submitter, entry.hash);
-      if (lookup.kind === "found") {
-        if (lookup.record.successful) {
-          this.appliedElsewhere(appliedEarlier(entry, lookup.record, config.explorerBaseUrl));
-          if (carriesMerge(entry)) this.mergeApplied = true;
-          this.publish();
-          return null;
-        }
-        return {
-          code: "TRANSACTION_FAILED",
-          stage: "submit",
-          detail: `${capital(label)} was included in ledger ${lookup.record.ledger} and failed (${failedWords(lookup.record, entry.hash)}); none of it applied, so the rest of the bundle was not submitted.`,
-          remedy: EXPORT_AGAIN,
-          txIndex: entry.index,
-        };
-      }
+      // may have applied in this or another fee bump, which a lookup by inner hash settles. A
+      // lookup that fails leaves the outcome unknown, as below.
+      const used = await this.lookUpUsed(entry, label);
+      if (used.kind === "applied") return null;
+      if (used.kind === "failed") return used.stop;
     }
     if (outcome.mayStillApply || outcome.lookupError || outcome.readError || outcome.sequenceUsed) {
       return {
@@ -1058,12 +1290,14 @@ class BundleRun {
 
   /**
    * Posts a fee bump and learns its fate through the submit engine (`submitAndConfirm`), posting
-   * the same fee bump again after a 429, with the pause doubled each time.
+   * the same fee bump again after a 429, with the pause doubled each time, but only while the
+   * bundle's time bound allows it (E6 review): otherwise `expired` is the stop, with the 429.
    */
   private async post(
     record: SubmittedTransaction,
     entry: SigningBundleTransaction,
-  ): Promise<SubmitOutcome> {
+    label: string,
+  ): Promise<{ outcome: SubmitOutcome; expired?: Stopping }> {
     const { options, reader, submitter, bundle } = this.input;
     const grace = options.graceSeconds ?? 10;
     const ledgerWait = options.ledgerWaitSeconds ?? 60;
@@ -1093,9 +1327,14 @@ class BundleRun {
         },
       );
       const limited = outcome.kind === "rejected" && outcome.status === 429;
-      if (!limited || retry >= retries || aborted?.()) return outcome;
+      if (!limited || retry >= retries || aborted?.()) return { outcome };
       await this.sleep(Math.min(backoff * 2 ** retry, MAX_PAUSE_MS));
-      if (aborted?.()) return outcome;
+      if (aborted?.()) return { outcome };
+      const expired = await this.expiryStop(
+        entry,
+        `the fee bump ${record.hash} of ${label}, refused with HTTP 429, was not posted again`,
+      );
+      if (expired) return { outcome, expired };
     }
   }
 }
