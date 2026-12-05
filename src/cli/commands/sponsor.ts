@@ -330,6 +330,11 @@ export async function sponsorServe(
   }
 }
 
+/** The budgets' rolling window in words: "per 24 hours" for the default, else in seconds. */
+function windowText(seconds: number): string {
+  return seconds === 86_400 ? "per 24 hours" : `per ${grouped(seconds)} seconds`;
+}
+
 /**
  * SIGINT and SIGTERM while the server runs (https://nodejs.org/api/process.html#signal-events):
  * `first` resolves with the first one; a second one exits at once with code 0 (each decision is on
@@ -375,8 +380,7 @@ function startupText(
   },
 ): string {
   const l = info.limits;
-  const window =
-    l.windowSeconds === 86_400 ? "per 24 hours" : `per ${grouped(l.windowSeconds)} seconds`;
+  const window = windowText(l.windowSeconds);
   const lines = [
     "Dustin sponsor server  (testnet only; Ctrl-C stops it)",
     `  listening    ${url}   GET /info, POST /sign`,
@@ -430,7 +434,7 @@ export async function sponsorInfo(
     `  enabled      ${info.enabled ? "yes" : "NO: its kill switch is on, so it refuses every request"}`,
     `  protocol     ${info.protocol}`,
     `  limits       at most ${grouped(l.maxBaseFeeStroops)} stroops per operation and ${stroops(l.maxFeePerTransactionStroops)} per fee bump`,
-    `               ${stroops(l.perCloseBudgetStroops)} per closing account, ${stroops(l.perDayBudgetStroops)} in all, per ${grouped(l.windowSeconds)} seconds`,
+    `               ${stroops(l.perCloseBudgetStroops)} per closing account, ${stroops(l.perDayBudgetStroops)} in all, ${windowText(l.windowSeconds)}`,
     `  spent        ${stroops(info.spentInWindowStroops)} in the current window; ${stroops(left)} left in all`,
     `  signs        ${info.allowedOperations.join(", ")}`,
     "",
