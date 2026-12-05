@@ -270,7 +270,7 @@ interface Story {
 
 /** Where every run of this file happens: the built page served here, not the hosted site. */
 const WHERE =
-  "the production build of `web/` (the build the host serves), served here by `vite preview` at http://127.0.0.1:4173 and driven by Playwright in Chromium; not the hosted site, which serves this build once the builder deploys it";
+  "the production build of `web/`, the build the host serves, served here by `vite preview` at `http://127.0.0.1:4173` and driven by Playwright in Chromium; not the hosted site, which serves this build once the builder deploys it";
 
 /** The origins of the page's requests, in the order first seen. */
 function originsOf(requests: readonly string[]): string[] {
@@ -426,6 +426,16 @@ function describeShot(name: string): string {
     default:
       return name;
   }
+}
+
+/** The sum of two amounts with at most seven decimals, as Horizon and the plan write them. */
+function addAmounts(a: string, b: string): string {
+  const stroops = (amount: string): bigint => {
+    const [whole = "0", fraction = ""] = amount.split(".");
+    return BigInt(whole) * 10_000_000n + BigInt(fraction.padEnd(7, "0").slice(0, 7));
+  };
+  const sum = stroops(a) + stroops(b);
+  return `${sum / 10_000_000n}.${(sum % 10_000_000n).toString().padStart(7, "0")}`;
 }
 
 /** A screenshot of the execute section only (the panel and its receipt), not the whole page. */
@@ -639,7 +649,7 @@ test.describe("the reader's sponsor process", () => {
         rows: [
           [
             "Sponsor process",
-            `\`dustin sponsor serve\` of this commit's build (\`dist/cli/main.js\`) at ${sponsor.url}, a free loopback port`,
+            `\`dustin sponsor serve\` of this commit's build (\`dist/cli/main.js\`) at \`${sponsor.url}\`, a free loopback port`,
           ],
         ],
         extra: [
@@ -724,6 +734,8 @@ test.describe("a change after the plan", () => {
     await expect(page.locator("#result")).toBeVisible({ timeout: 60_000 });
     await expect(page.locator("#result .status-word")).toHaveText("CLOSABLE");
     const planAgainText = await page.locator("#result").innerText();
+    const dustBefore = dustb?.dust ?? "";
+    const dustAfter = addAmounts(dustBefore, "0.0000002");
     await connectDemoSponsor(page);
     await connectWalletAndConfirm(page, a.destination);
     await runClose(page);
@@ -734,9 +746,9 @@ test.describe("a change after the plan", () => {
       label: "e6-page-drift",
       title:
         "The page's execute path: the account changed after the plan, the close stopped before signing, then closed",
-      what: `The SOW's week-2 plan says the page refuses to run if the account changed since the plan. A fresh messy fixture was planned on the page (${WHERE}) and the demo sponsor connected; then the test changed the account on the ledger (its issuer sent 0.0000002 more DUSTB, \`setup.json\`). The close read the account again and planned again before signing, found a plan other than the one approved, and stopped with \`PLAN_CHANGED\` before the wallet was asked for anything. After "Plan again" the page planned from the ledger as it was, and the second close ran to the end. The wallet is an emulated Varial extension, signing in the test's process; the page carries no test hook.`,
+      what: `The SOW's week-2 plan says the page refuses to run if the account changed since the plan. The page: ${WHERE}. A fresh messy fixture was planned there and the demo sponsor connected; then the test changed the account on the ledger (its issuer sent 0.0000002 more DUSTB, \`setup.json\`). The close read the account again and planned again before signing, found a plan other than the one approved, and stopped with \`PLAN_CHANGED\` before the wallet was asked for anything. After "Plan again" the page planned from the ledger as it was, and the second close ran to the end. The wallet is an emulated Varial extension, signing in the test's process; the page carries no test hook.`,
       checks: [
-        `The payment of \`setup.json\` (\`${paymentHash}\`) changed the account after the plan of \`plan.txt\`.`,
+        `The payment of \`setup.json\` (\`${paymentHash}\`) changed the account after the plan of \`plan.txt\`: the plan's return of DUSTB to its issuer grew from ${dustBefore} (\`plan.txt\`) to ${dustAfter} (\`plan-again.txt\`).`,
         `The first close stopped before anything was signed or submitted: \`report-stopped.json\` has status \`${stopped.report.status}\`, stop \`${stopped.report.stop?.code ?? "none"}\` and no submitted transaction; the wallet had signed ${signedBeforeReplan} transactions at that point, and the first demo sponsor's audit log held ${stopped.audit.length} decisions (\`page-stopped.png\`, \`receipt-stopped.txt\`, \`audit-log-stopped.json\`).`,
         'After "Plan again", the second close ran with a new demo sponsor and the receipt says CLOSED (`page-receipt.png`, `receipt.txt`).',
       ],
@@ -766,6 +778,8 @@ test.describe("a change after the plan", () => {
       ],
     });
 
+    expect(planText).toContain(`return ${dustBefore} DUSTB to issuer`);
+    expect(planAgainText).toContain(`return ${dustAfter} DUSTB to issuer`);
     expect(stoppedLine).toContain(
       "ABORTED: Stopped before anything was signed: the account changed since the plan you approved.",
     );
