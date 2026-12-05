@@ -1,0 +1,28 @@
+Dustin close receipt   ABORTED: nothing was submitted
+Why          The account changed since the plan was made (plan hash
+             10e59f8759b78231d06a30164fc5020ddd86a30d2adcd25cfd9778e50947036b is now
+             45b8664eb0c46e7598347ef4e147411928b289a72e41011fe97532fa3470a150); nothing was submitted. Review the new
+             plan and run again.
+Stop code    PLAN_CHANGED (stage plan, next: replan)
+Network      testnet, Horizon https://horizon-testnet.stellar.org
+Account      GAYTPWAAFWOWWMQU4FQMEVRIY3N6HSHA25GKUPZX7T4JBS57XUOVVJJE
+Destination  GB3XV7WEOUHHV62WLKUXWKJ2CF5SI73SN5BVAPNW3UJLCQB2GFKGLCYQ
+Sponsor      GCIMK7SIU7K345CO7AX66BN2I4RSU2MUI6A3CPCP4TMCC2UXW7YOGGFD
+Run          started 2026-12-05T11:21:15.256Z, finished 2026-12-05T11:21:15.256Z
+Plan hash    45b8664eb0c46e7598347ef4e147411928b289a72e41011fe97532fa3470a150
+
+Transactions (none submitted)
+
+Result
+  No merge: the account was not merged, so no XLM moved through a merge.
+  Reserves released to sponsors: none
+  No fees: nothing was submitted.
+
+Verify it yourself
+  account      https://stellar.expert/explorer/testnet/account/GAYTPWAAFWOWWMQU4FQMEVRIY3N6HSHA25GKUPZX7T4JBS57XUOVVJJE
+               https://horizon-testnet.stellar.org/accounts/GAYTPWAAFWOWWMQU4FQMEVRIY3N6HSHA25GKUPZX7T4JBS57XUOVVJJE
+  destination  https://stellar.expert/explorer/testnet/account/GB3XV7WEOUHHV62WLKUXWKJ2CF5SI73SN5BVAPNW3UJLCQB2GFKGLCYQ
+               https://horizon-testnet.stellar.org/accounts/GB3XV7WEOUHHV62WLKUXWKJ2CF5SI73SN5BVAPNW3UJLCQB2GFKGLCYQ
+  verified     not checked: the run stopped before the final Horizon check
+
+Next         Nothing was submitted. Review the plan and run the command again.
