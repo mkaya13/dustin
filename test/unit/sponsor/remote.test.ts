@@ -259,7 +259,7 @@ describe("sponsorSigner", () => {
     const error = await failure(Promise.resolve(sponsorSigner(transport, INFO).sign(feeBump())));
     expect(error).toMatchObject({ code: "SPONSOR_UNREACHABLE", stage: "sponsor" });
     expect(error.message).toBe(
-      "The sponsor's transport failed (socket hang up); nothing was signed.",
+      "The sponsor's transport failed (socket hang up); nothing was added to the fee bump.",
     );
     expect((error.cause as Error).message).toBe("socket hang up");
   });
@@ -287,11 +287,11 @@ describe("sponsorSigner", () => {
       [{ signedFeeBumpXdr: "not xdr" }, "The sponsor's answer is not a transaction envelope"],
       [
         { signedFeeBumpXdr: asked.innerTransaction.toXDR() },
-        `The sponsor answered another transaction (hash ${hashHex(asked.innerTransaction)}, not ${hashHex(asked)})`,
+        `The sponsor answered another transaction (hash ${hashHex(asked.innerTransaction)}, not ${hashHex(asked)}); none of its signatures was added.`,
       ],
       [
         { signedFeeBumpXdr: higherBid.toXDR() },
-        `The sponsor answered another transaction (hash ${hashHex(higherBid)}, not ${hashHex(asked)})`,
+        `The sponsor answered another transaction (hash ${hashHex(higherBid)}, not ${hashHex(asked)}); none of its signatures was added.`,
       ],
       [{ signedFeeBumpXdr: signedBy() }, "carries no valid signature of"],
       [{ signedFeeBumpXdr: signedBy(other) }, "carries no valid signature of"],
@@ -308,7 +308,6 @@ describe("sponsorSigner", () => {
         verdict: "stop",
       });
       expect(error.message, why).toContain(why);
-      expect(error.message, why).toMatch(/; nothing was signed\.$/);
       expect(asked.signatures).toHaveLength(0);
     }
   });
@@ -430,7 +429,7 @@ describe("connectSponsor", () => {
       connectSponsor({ info: () => Promise.reject(new TypeError("boom")), sign: vi.fn() }),
     );
     expect(error).toMatchObject({ code: "SPONSOR_UNREACHABLE", stage: "sponsor" });
-    expect(error.message).toBe("The sponsor's transport failed (boom); nothing was signed.");
+    expect(error.message).toBe("The sponsor's transport failed (boom).");
   });
 });
 
@@ -751,7 +750,7 @@ describe("httpSponsorTransport", () => {
         details: { url: `${BASE}/sign` },
       });
       expect(error.message).toBe(
-        `The sponsor at ${BASE}/sign did not answer within ${wait} ms; nothing was signed.`,
+        `The sponsor at ${BASE}/sign did not answer within ${wait} ms: a signature it may have made never arrived.`,
       );
     }
   });

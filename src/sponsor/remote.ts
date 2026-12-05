@@ -80,7 +80,10 @@ export function sponsorSigner(transport: SponsorTransport, info: SponsorInfo): S
         answer = await transport.sign({ feeBumpXdr: tx.toXDR() });
       } catch (error) {
         if (error instanceof DustinError) throw error;
-        throw unreachable(`The sponsor's transport failed (${messageOf(error)})`, error);
+        throw unreachable(
+          `The sponsor's transport failed (${messageOf(error)}); nothing was added to the fee bump`,
+          error,
+        );
       }
       const signedXdr = isRecord(answer) ? answer.signedFeeBumpXdr : undefined;
       if (typeof signedXdr !== "string" || signedXdr.trim() === "") {
@@ -94,7 +97,7 @@ export function sponsorSigner(transport: SponsorTransport, info: SponsorInfo): S
       }
       if (!(signed instanceof FeeBumpTransaction) || !sameBytes(signed.hash(), tx.hash())) {
         throw unreachable(
-          `The sponsor answered another transaction (hash ${hashHex(signed)}, not ${hashHex(tx)})`,
+          `The sponsor answered another transaction (hash ${hashHex(signed)}, not ${hashHex(tx)}); none of its signatures was added`,
         );
       }
       const valid = signaturesBy(sponsor, tx.hash(), signed.signatures);
@@ -208,7 +211,7 @@ export function httpSponsorTransport(
     } catch (error) {
       throw unreachable(
         timedOut
-          ? `The sponsor at ${url} did not answer within ${timeoutMs} ms`
+          ? `The sponsor at ${url} did not answer within ${timeoutMs} ms${path === "/sign" ? ": a signature it may have made never arrived" : ""}`
           : `The sponsor at ${url} cannot be reached (${messageOf(error)})`,
         error,
         { url },
@@ -426,7 +429,7 @@ function unreachable(
   details?: Record<string, JsonScalar>,
   retryable = false,
 ): DustinError {
-  return new DustinError("SPONSOR_UNREACHABLE", `${why}; nothing was signed.`, {
+  return new DustinError("SPONSOR_UNREACHABLE", `${why}.`, {
     stage: "sponsor",
     ...(retryable ? { retryable: true, verdict: "retry-same" as const } : {}),
     ...(details ? { details } : {}),
