@@ -8,7 +8,13 @@ import {
   type SponsorService,
   type SponsorServiceOptions,
 } from "@mkaya13/stellar-dustin";
-import type { SetupStep, WorkerError, WorkerMessage, WorkerRequest } from "./worker-protocol";
+import {
+  SETUP_TIMINGS,
+  type SetupStep,
+  type WorkerError,
+  type WorkerMessage,
+  type WorkerRequest,
+} from "./worker-protocol";
 
 /**
  * The demo sponsor of the page (decision I2-06, story E6-S4): the inside of the worker
@@ -35,7 +41,7 @@ export interface DemoSponsorOptions {
   createService?: (options: SponsorServiceOptions) => SponsorService;
   friendbotUrl?: string;
   horizonUrl?: string;
-  /** How long to wait until Horizon shows the funded account; default 60 s. */
+  /** How long to wait until Horizon shows the funded account; default 60 s (`SETUP_TIMINGS`). */
   fundedTimeoutMs?: number;
   /** Clock in milliseconds; default Date.now. */
   now?: () => number;
@@ -46,9 +52,14 @@ export interface DemoSponsor {
   handle(message: unknown): Promise<void>;
 }
 
-const FRIENDBOT_TRIES = 3;
-const FRIENDBOT_TIMEOUT_MS = 30_000;
-const DEFAULT_FUNDED_TIMEOUT_MS = 60_000;
+// Shared with the page, whose wait for the setup outlasts these (worker-protocol.ts).
+const {
+  friendbotTries: FRIENDBOT_TRIES,
+  requestTimeoutMs: REQUEST_TIMEOUT_MS,
+  friendbotPauseMs: FRIENDBOT_PAUSE_MS,
+  fundedTimeoutMs: DEFAULT_FUNDED_TIMEOUT_MS,
+  shownPollMs: SHOWN_POLL_MS,
+} = SETUP_TIMINGS;
 const FRIENDBOT_REMEDY =
   "Friendbot may be rate-limited or down: wait a minute and choose the demo sponsor again, or use your own sponsor process.";
 
@@ -68,7 +79,7 @@ export function demoSponsor(options: DemoSponsorOptions): DemoSponsor {
   async function accountShown(id: string): Promise<boolean> {
     try {
       const response = await doFetch(`${horizonUrl}/accounts/${encodeURIComponent(id)}`, {
-        signal: AbortSignal.timeout(FRIENDBOT_TIMEOUT_MS),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       return response.status === 200;
     } catch {
@@ -84,10 +95,10 @@ export function demoSponsor(options: DemoSponsorOptions): DemoSponsor {
   async function fund(id: string): Promise<void> {
     let problem = "";
     for (let attempt = 0; attempt < FRIENDBOT_TRIES; attempt++) {
-      if (attempt > 0) await pause(2000 * attempt);
+      if (attempt > 0) await pause(FRIENDBOT_PAUSE_MS * attempt);
       try {
         const response = await doFetch(`${friendbotUrl}/?addr=${encodeURIComponent(id)}`, {
-          signal: AbortSignal.timeout(FRIENDBOT_TIMEOUT_MS),
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
         if (response.ok) return;
         problem = `HTTP ${response.status}`;
@@ -110,7 +121,7 @@ export function demoSponsor(options: DemoSponsorOptions): DemoSponsor {
     for (;;) {
       if (await accountShown(id)) return;
       if (now() >= deadline) break;
-      await pause(1000);
+      await pause(SHOWN_POLL_MS);
     }
     throw new DustinError(
       "FRIENDBOT_FAILED",

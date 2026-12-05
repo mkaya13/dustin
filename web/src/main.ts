@@ -101,12 +101,27 @@ function offerExecute(closePlan: ClosePlan): void {
   execute.hidden = false;
 }
 
+/**
+ * Locks the form while a close runs: its inputs must keep naming the account the panel closes,
+ * since "Plan again" plans from them (E6 review). Every control of the form, the buttons included,
+ * is off until the close ends.
+ */
+function lockForm(locked: boolean): void {
+  for (const control of form.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
+    "input, button",
+  )) {
+    control.disabled = locked;
+  }
+}
+
 function onRunningChange(isRunning: boolean): void {
   running = isRunning;
-  planButton.disabled = isRunning;
-  loadExample.disabled = isRunning;
+  lockForm(isRunning);
   if (isRunning) {
-    announce("A close is running in the panel below; planning waits until it ends.");
+    announce("A close is running in the panel below; the form is locked until it ends.");
+  } else {
+    // The panel says how the close ended; the sentence above would outlive it.
+    status.replaceChildren();
   }
 }
 

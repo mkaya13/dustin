@@ -1,13 +1,13 @@
 import "./panel.css";
 import {
   DEFAULT_EXPLORER_BASE,
-  DustinError,
   renderReport,
   TESTNET_PASSPHRASE,
   walletSigner,
   type ClosePlan,
   type CloseReport,
   type SponsorAuditRecord,
+  type SponsorInfo,
   type SponsorTransport,
 } from "@mkaya13/stellar-dustin";
 import { h, text } from "../dom";
@@ -17,6 +17,7 @@ import { shortAddress, xlm } from "../view";
 import { closeGate } from "./flow";
 import {
   applyProgress,
+  endProgress,
   initialProgress,
   outcomeOf,
   rowSentence,
@@ -24,7 +25,7 @@ import {
   type ProgressEvent,
   type ProgressState,
 } from "./progress";
-import { planWithSponsor, runClose, type Sponsorship } from "./run";
+import { duration, planWithSponsor, runClose, stoppedError, type Sponsorship } from "./run";
 import {
   connect,
   DEFAULT_SPONSOR_URL,
@@ -226,11 +227,11 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
 
   // --- Step 3: the confirmation --------------------------------------------------------------------
   const summary = h("ul", { class: "close-summary", id: "close-summary" });
+  // No maxlength: a pasted " DH2C " keeps its four characters, and the comparison trims it.
   const typed = h("input", {
     id: "confirm-tail",
     name: "confirm-tail",
     type: "text",
-    maxlength: "4",
     autocomplete: "off",
     autocapitalize: "characters",
     spellcheck: "false",
@@ -240,6 +241,11 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
     "Close the account",
   ]);
   const closeWhy = h("p", { id: "close-why", class: "help", "aria-live": "polite" });
+  // Offered when only a new plan can help: the account changed since the plan on the page.
+  const gatePlanAgain = h("button", { type: "button", id: "gate-plan-again", hidden: true }, [
+    "Plan again",
+  ]);
+  gatePlanAgain.addEventListener("click", () => host.planAgain());
   const confirmStep = h("section", { class: "step", "aria-labelledby": "confirm-step-heading" }, [
     h("h3", { id: "confirm-step-heading" }, ["3. Confirm and close"]),
     summary,
@@ -251,6 +257,7 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
     ]),
     h("div", { class: "actions" }, [closeButton]),
     closeWhy,
+    gatePlanAgain,
   ]);
 
   // --- The run and the receipt ---------------------------------------------------------------------
@@ -262,7 +269,7 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
   const signBox = h("div", { class: "sign-box", hidden: true }, [
     text(
       "p",
-      "This wallet opens its own site in a new window for each signature, and a browser opens a window only right after a click:",
+      "This wallet opens its own site in a new window for each signature, and a browser opens a window only right after a click. Sign within two minutes: the transaction is valid for two minutes from when it was built, and a later signature makes the close build it again and ask once more.",
     ),
     signButton,
   ]);
@@ -323,6 +330,14 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
     audit.length = 0;
     sponsorDetails.replaceChildren();
     sponsorStatus.replaceChildren();
+    if (!running && !finished) {
+      // A close that did not start (no report) left its error here; a new sponsor starts afresh.
+      runStep.hidden = true;
+      runStatus.replaceChildren();
+      runRows.replaceChildren();
+      runNotes.replaceChildren();
+      receipt.replaceChildren();
+    }
     refresh();
   }
 
@@ -367,9 +382,11 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
       say(sponsorStatus, "Planning again with this sponsor as the fee payer...");
       const plan = await planWithSponsor(shown, connected.info);
       if (generation !== sponsorGeneration) return;
-      sponsor = { ...connected, kind, url };
+      const state: ConnectedSponsorState = { ...connected, kind, url };
+      // Rendered before it is kept: a sponsor the panel could not show is not a connected one.
+      sponsorDetails.replaceChildren(renderSponsor(state, plan, shown));
+      sponsor = state;
       approved = plan;
-      sponsorDetails.replaceChildren(renderSponsor(sponsor, plan, shown));
       say(
         sponsorStatus,
         `Connected: ${kind === "demo" ? "the demo sponsor" : "your sponsor process"} ${shortAddress(connected.info.sponsor)} pays the fees.`,
@@ -445,11 +462,21 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
         `${n} transaction${n === 1 ? "" : "s"}: your wallet signs each one, then the sponsor signs the fee bump around it.`,
       ]),
       approved && sponsor
-        ? h("li", {}, [
-            `The sponsor pays the fees: a bid of ${xlm(approved.fees.totalStroops)} in all (${approved.fees.baseFeeStroops.toLocaleString("en-US")} stroops per operation), within its per-close budget of ${xlm(sponsor.info.limits.perCloseBudgetStroops)}.`,
-          ])
+        ? h("li", {}, [feeSentence(approved, sponsor.info)])
         : h("li", {}, ["The fees are set once a sponsor is connected (step 1)."]),
     );
+  }
+
+  function gateNow() {
+    return closeGate({
+      sponsorReady: sponsor !== null,
+      approved,
+      shownPlanHash: shown.planHash,
+      walletReady: wallet !== null,
+      typed: typed.value,
+      running,
+      finished,
+    });
   }
 
   function refresh(): void {
@@ -471,16 +498,10 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
     walletReset.textContent = walletBusy ? "Stop waiting" : "Use another wallet";
     typed.disabled = locked;
     renderSummary();
-    const gate = closeGate({
-      sponsorReady: sponsor !== null,
-      approved,
-      walletReady: wallet !== null,
-      typed: typed.value,
-      running,
-      finished,
-    });
+    const gate = gateNow();
     closeButton.disabled = !gate.enabled;
     say(closeWhy, gate.why);
+    gatePlanAgain.hidden = gate.planAgain !== true;
   }
 
   function onBeforeUnload(event: BeforeUnloadEvent): void {
@@ -488,7 +509,13 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
     event.preventDefault();
   }
 
-  function waitForClick(progress: ProgressState, offer: WalletOffer): Promise<void> {
+  function waitForClick(
+    progress: ProgressState,
+    offer: WalletOffer,
+    signal: AbortSignal,
+  ): Promise<void> {
+    // Stopped while the executor read or built: no Sign button, so no window opens after the stop.
+    if (signal.aborted) return Promise.reject(stoppedError());
     const row = progress.rows.at(-1);
     signButton.textContent = `Sign transaction ${row ? row.index + 1 : ""} in ${offer.label}`;
     signBox.hidden = false;
@@ -512,24 +539,11 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
     const pending = pendingClick;
     pendingClick = null;
     signBox.hidden = true;
-    pending?.reject(
-      new DustinError(
-        "EXECUTION_INTERRUPTED",
-        "You stopped the close before the next transaction was signed; nothing more was submitted.",
-        { stage: "build" },
-      ),
-    );
+    pending?.reject(stoppedError());
   });
 
   async function closeTheAccount(): Promise<void> {
-    const gate = closeGate({
-      sponsorReady: sponsor !== null,
-      approved,
-      walletReady: wallet !== null,
-      typed: typed.value,
-      running,
-      finished,
-    });
+    const gate = gateNow();
     if (!gate.enabled || !sponsor || !approved || !wallet) return;
     const plan = approved;
     const theSponsor = sponsor;
@@ -538,12 +552,14 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
     host.onRunningChange(true);
     refresh();
     window.addEventListener("beforeunload", onBeforeUnload);
-    controller = new AbortController();
+    const stop = new AbortController();
+    controller = stop;
     runStep.hidden = false;
     stopButton.disabled = false;
     stopButton.hidden = false;
     receipt.replaceChildren();
     runRows.replaceChildren();
+    runNotes.replaceChildren();
     say(runStatus, "Reading the account again and planning before anything is signed...");
     runHeading.focus();
     const progress = initialProgress();
@@ -571,22 +587,26 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
           latest = copy;
         },
         ...(theWallet.offer.opensWindow
-          ? { beforeWalletSignature: () => waitForClick(progress, theWallet.offer) }
+          ? { beforeWalletSignature: () => waitForClick(progress, theWallet.offer, stop.signal) }
           : {}),
-        signal: controller.signal,
+        signal: stop.signal,
       });
     } catch (error) {
       failure = error;
       report = isDustinError(error) && error.report ? error.report : latest;
     } finally {
       running = false;
-      finished = true;
+      // The executor publishes its report before anything else, so a close without one never
+      // started: nothing was signed or submitted, and the reader may press the button again.
+      finished = report !== null;
       controller = null;
       pendingClick = null;
       signBox.hidden = true;
       stopButton.hidden = true;
       window.removeEventListener("beforeunload", onBeforeUnload);
       if (!disposed) {
+        endProgress(progress);
+        renderRows(progress, theWallet.offer.label);
         renderReceiptInto(report, failure, plans);
         refresh();
       }
@@ -595,11 +615,17 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
   }
   closeButton.addEventListener("click", () => void closeTheAccount());
 
+  function planAgainButton(): HTMLButtonElement {
+    const again = h("button", { type: "button", id: "plan-again" }, ["Plan again"]);
+    again.addEventListener("click", () => host.planAgain());
+    return again;
+  }
+
   function renderRows(progress: ProgressState, walletLabel: string): void {
     runRows.replaceChildren(
       ...progress.rows.map((row) =>
         h("li", { "data-state": row.state, "data-key": row.key }, [
-          h("strong", {}, [rowTitle(row, progress.total)]),
+          h("strong", {}, [rowTitle(row)]),
           `: ${rowSentence(row, walletLabel)}`,
           row.hash && row.explorerUrl
             ? h("span", { class: "hash" }, [
@@ -627,19 +653,23 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
       say(runStatus, `${outcome.word}: ${outcome.sentence}`);
       parts.push(renderReceipt(report, plans, audit, sponsor));
       if (report.status !== "closed") {
-        const again = h("button", { type: "button", id: "plan-again" }, ["Plan again"]);
-        again.addEventListener("click", () => host.planAgain());
         parts.push(
           h("p", { class: "help" }, [
             outcome.drift
               ? "Plan again to see what the close would do now, then open this panel again."
               : "Plan again: the plan starts from the ledger as it is now, so a new close continues where this one stopped.",
           ]),
-          again,
+          planAgainButton(),
         );
       }
     } else {
-      say(runStatus, "The close did not start.");
+      say(runStatus, "The close did not start: nothing was signed or submitted.");
+      parts.push(
+        h("p", { class: "help" }, [
+          "Press “Close the account” to try again, or plan again: the plan starts from the ledger as it is now.",
+        ]),
+        planAgainButton(),
+      );
     }
     receipt.replaceChildren(...parts);
   }
@@ -660,6 +690,23 @@ export function mountPanel(container: HTMLElement, shown: ClosePlan, host: Panel
       return true;
     },
   };
+}
+
+/**
+ * The summary's sentence on the fees: the bid of the plan made with the sponsor, against the budget
+ * that plan was made with, the sponsor's per-close budget or, when that is less, what is left of its
+ * budget for the day (run.ts `sponsorFeeLimits()`); within it or not, as the plan says.
+ */
+function feeSentence(approved: ClosePlan, info: SponsorInfo): string {
+  const { totalStroops, baseFeeStroops, budgetStroops, withinBudget } = approved.fees;
+  const budget =
+    budgetStroops < info.limits.perCloseBudgetStroops
+      ? `what is left of its budget for the day, ${xlm(budgetStroops)}`
+      : `its per-close budget of ${xlm(budgetStroops)}`;
+  const bid = `${xlm(totalStroops)} in all (${baseFeeStroops.toLocaleString("en-US")} stroops per operation)`;
+  return withinBudget
+    ? `The sponsor pays the fees: a bid of ${bid}, within ${budget}.`
+    : `The fee bids, ${bid}, are over ${budget}: this sponsor cannot pay for the close.`;
 }
 
 /** The connected sponsor: who it is, whether it signs, its limits, and the plan made with it. */
@@ -700,7 +747,7 @@ function renderSponsor(
         h("li", {}, [`at most ${xlm(limits.maxFeePerTransactionStroops)} per transaction`]),
         h("li", {}, [`at most ${xlm(limits.perCloseBudgetStroops)} per closing account`]),
         h("li", {}, [
-          `at most ${xlm(limits.perDayBudgetStroops)} for all accounts in ${Math.round(limits.windowSeconds / 3600)} hours; ${xlm(info.spentInWindowStroops)} bid so far`,
+          `at most ${xlm(limits.perDayBudgetStroops)} for all accounts in ${duration(limits.windowSeconds)}; ${xlm(info.spentInWindowStroops)} bid so far`,
         ]),
       ]),
     ]),
@@ -711,7 +758,7 @@ function renderSponsor(
       ]),
       `, ${approved.steps.length} step${approved.steps.length === 1 ? "" : "s"} in ${approved.transactions.length} transaction${approved.transactions.length === 1 ? "" : "s"}, a bid of ${xlm(approved.fees.totalStroops)} in all.`,
       approved.planHash !== shown.planHash
-        ? " The account changed since the plan above was made: this is the plan the close runs."
+        ? " The account changed since the plan above was made, so the close will not run: plan again to see what it would do now."
         : "",
       approved.status !== "closable" && approved.blockers[0]
         ? ` ${approved.blockers[0].code}: ${approved.blockers[0].reason}`

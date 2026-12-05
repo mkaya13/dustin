@@ -10,6 +10,7 @@ import {
 import {
   isWorkerNotice,
   isWorkerReply,
+  SETUP_WORST_CASE_MS,
   type SetupResult,
   type WorkerError,
   type WorkerNotice,
@@ -37,7 +38,10 @@ type WorkerEventType = "message" | "error" | "messageerror";
 export interface WorkerTransportOptions {
   /** How long `info` and `sign` wait for an answer; default 30 s, as the HTTP transport. */
   timeoutMs?: number;
-  /** How long the setup waits: Friendbot, then Horizon showing the account; default 120 s. */
+  /**
+   * How long the setup waits: Friendbot, then Horizon showing the account; default
+   * `DEFAULT_SETUP_TIMEOUT_MS`, longer than the worker's own worst case.
+   */
   setupTimeoutMs?: number;
   /** Receives the worker's progress and audit notices. */
   onNotice?: (notice: WorkerNotice) => void;
@@ -53,7 +57,12 @@ export interface DemoSponsorTransport extends SponsorTransport {
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
-const DEFAULT_SETUP_TIMEOUT_MS = 120_000;
+/**
+ * The page's wait for the setup: the worker's worst case (worker-protocol.ts, 277 s with its
+ * timings) and 20 s for the timers and the messages, so that the worker's own answer, its
+ * FRIENDBOT_FAILED with the remedy included, always comes first (E6 review).
+ */
+export const DEFAULT_SETUP_TIMEOUT_MS = SETUP_WORST_CASE_MS + 20_000;
 const REMEDY =
   "Choose the demo sponsor again (a new worker, a new key), or use your own sponsor process.";
 
