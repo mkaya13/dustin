@@ -15,7 +15,14 @@ import { abortReason, interruptibleSleep } from "../execute/abort.js";
 import { recordOutcome } from "../execute/attempt.js";
 import { explainCodes, rejectionAction } from "../execute/classify.js";
 import { validateExecuteOptions } from "../execute/options.js";
-import { ledgerWaitLimitMs, mergePreflight, waitForLedger } from "../execute/preflight.js";
+import {
+  FRESH_ACCOUNT_READS,
+  ledgerWaitLimitMs,
+  mergePreflight,
+  readAccountCaughtUp,
+  usedSequence,
+  waitForLedger,
+} from "../execute/preflight.js";
 import { mergeAmountFromResultXdr, type SubmittedTransaction } from "../execute/report.js";
 import {
   horizonSubmitter,
@@ -28,6 +35,7 @@ import {
 } from "../execute/submit.js";
 import { reportLinks } from "../execute/summary.js";
 import { verifyClosed } from "../execute/verify.js";
+import type { HorizonAccount } from "../inspect/horizon-types.js";
 import { reserveFromHorizon } from "../inspect/reserve.js";
 import { DEFAULT_BUDGET_STROOPS } from "../plan/fees.js";
 import { SECONDS_PER_LEDGER } from "../plan/guard.js";
@@ -449,6 +457,16 @@ interface RunInput {
 /** A stop's detail and remedy, before the run adds the transactions left out. */
 type Stopping = Omit<BundleStop, "notSubmitted">;
 
+/**
+ * The account as a run read it. `behind` is set when Horizon still had it below a sequence number
+ * the run knows used after `FRESH_ACCOUNT_READS` reads: it answered from an instance behind the
+ * ledger (edge cases E3, E4).
+ */
+interface AccountRead {
+  account: HorizonAccount | null;
+  behind: { sequence: string; used: bigint } | null;
+}
+
 /** One submission of a bundle: its report and what it has done so far. */
 class BundleRun {
   private readonly report: BundleReport;
@@ -459,6 +477,8 @@ class BundleRun {
   /** True once this run posted a fee bump. */
   private posted = false;
   private mergeApplied = false;
+  /** The highest sequence number of the account Horizon reported to this run (E6 review). */
+  private seenSequence = 0n;
 
   constructor(private readonly input: RunInput) {
     const { bundle, sponsorKey, config, options } = input;
@@ -495,6 +515,7 @@ class BundleRun {
 
   async execute(check: SigningBundleCheck): Promise<BundleReport> {
     const { bundle } = this.input;
+    if (check.accountSequence !== null) this.seenSequence = BigInt(check.accountSequence);
     for (const applied of check.appliedEarlier) this.appliedElsewhere(applied);
     if (this.mergeOf(check.appliedEarlier)) this.mergeApplied = true;
     this.publish();
@@ -661,6 +682,66 @@ class BundleRun {
     });
   }
 
+  /**
+   * The highest sequence number this run knows used: the account's own as Horizon reported it to
+   * the run, the transactions found applied, and the run's fee bumps (`usedSequence`, as the
+   * executor counts them).
+   */
+  private knownUsed(): bigint {
+    let most = this.seenSequence;
+    for (const applied of this.report.appliedEarlier) {
+      if (BigInt(applied.sequence) > most) most = BigInt(applied.sequence);
+    }
+    const own = usedSequence(this.report.transactions);
+    return own > most ? own : most;
+  }
+
+  /**
+   * The account, read again while Horizon has it behind what this run knows used, as the executor
+   * reads it (`readAccountCaughtUp`; edge cases E3, E4). Before, a Horizon behind the run's own
+   * transactions made the next one look stale (E6 review).
+   */
+  private async freshAccount(): Promise<AccountRead> {
+    const { reader, bundle, options } = this.input;
+    const used = this.knownUsed();
+    const account = await readAccountCaughtUp(() => reader.account(bundle.account), used, {
+      pollIntervalMs: options.pollIntervalMs ?? 2000,
+      sleep: this.sleep,
+      ...(options.signal ? { aborted: () => options.signal!.aborted } : {}),
+    });
+    if (account && BigInt(account.sequence) < used) {
+      return { account, behind: { sequence: account.sequence, used } };
+    }
+    if (account && BigInt(account.sequence) > this.seenSequence) {
+      this.seenSequence = BigInt(account.sequence);
+    }
+    return { account, behind: null };
+  }
+
+  /**
+   * The stop for a Horizon that stayed behind the run: nothing is decided on its answer. An
+   * interrupted run ended the reads early, so it stops as interrupted instead.
+   */
+  private behindStop(
+    entry: SigningBundleTransaction,
+    behind: NonNullable<AccountRead["behind"]>,
+  ): Stopping {
+    const label = `transaction ${entry.index + 1} (${entry.phase})`;
+    return (
+      this.interruption(
+        `while Horizon caught up with the account, before ${label}`,
+        entry.index,
+      ) ?? {
+        code: "HORIZON_UNAVAILABLE",
+        stage: this.stage,
+        detail: `Horizon still reported the account's sequence number as ${behind.sequence} after ${FRESH_ACCOUNT_READS} reads, behind ${behind.used}, a number this run saw used: it answers from an instance behind the ledger, so ${label} was not submitted.`,
+        remedy:
+          "Submit the same bundle again in a moment: transactions already applied are found by their hash and skipped.",
+        txIndex: entry.index,
+      }
+    );
+  }
+
   /** Submits one bundle transaction; null once it applied, else the stop. */
   private async submitOne(
     entry: SigningBundleTransaction,
@@ -672,10 +753,9 @@ class BundleRun {
     const halted = this.interruption(`before ${label} was submitted`, entry.index);
     if (halted) return halted;
     this.stage = "submit";
-    const [account, ledger] = await Promise.all([
-      reader.account(bundle.account),
-      reader.latestLedger(),
-    ]);
+    const [read, ledger] = await Promise.all([this.freshAccount(), reader.latestLedger()]);
+    if (read.behind) return this.behindStop(entry, read.behind);
+    const { account } = read;
     if (!account || BigInt(account.sequence) + 1n !== BigInt(entry.sequence)) {
       // The account moved on without this run: someone may have submitted the same signed
       // transaction in a fee bump of their own, which applies it all the same.
@@ -731,12 +811,26 @@ class BundleRun {
     const { bundle, reader, options } = this.input;
     this.stage = "merge";
     const mergeOnly = entry.operations.every((t) => t === "accountMerge");
+    // The preflight reads the account as submitOne does, waiting out a Horizon behind the run: a
+    // read from before the cleanup would show what it removed (E6 review).
+    const reads: AccountRead[] = [];
     const check = (knownLedger?: number) =>
       mergePreflight(reader, bundle, {
         mergeOnly,
+        readAccount: async () => {
+          const read = await this.freshAccount();
+          reads.push(read);
+          return read.account;
+        },
         ...(knownLedger !== undefined ? { knownLedger } : {}),
       });
+    const lagged = (): Stopping | null => {
+      const behind = reads.at(-1)?.behind;
+      return behind ? this.behindStop(entry, behind) : null;
+    };
     let preflight = await check(ledgerNow);
+    const behindFirst = lagged();
+    if (behindFirst) return behindFirst;
     const until = preflight.unblocksAtLedger;
     if (!preflight.ok && until !== undefined) {
       const current = preflight.currentLedger ?? ledgerNow;
@@ -797,6 +891,8 @@ class BundleRun {
         currentLedger: waited.ledger,
       });
       preflight = await check(waited.ledger);
+      const behindAfter = lagged();
+      if (behindAfter) return behindAfter;
       if (!preflight.ok && preflight.unblocksAtLedger !== undefined) {
         return guardStop(
           `the account's sequence number moved on while the run waited, so the merge now has to wait until ledger ${preflight.unblocksAtLedger}.`,
