@@ -102,7 +102,7 @@ dustin sponsor serve --allow-origin https://dustin-pebk.onrender.com --audit-log
   After that, it prints one line per decision, signed or refused, on standard error.
 - **Where it listens:** on your machine only (127.0.0.1), port 8787. If another program holds that port, add `--port 8788` (or `--port 0` for any free one) and use the address it prints in place of `http://127.0.0.1:8787` below.
 - **The page:** it answers browser pages only from the exact origins you allow with `--allow-origin`, as above for the hosted page (step 4b). Repeat the flag for another origin. The CLI path needs none.
-- **The kill switch:** while the file named by `--kill-switch-file` exists, every request is refused with `SPONSOR_DISABLED`. `touch sponsor-off` switches the sponsor off, `rm sponsor-off` switches it back on, with no restart.
+- **The kill switch:** while the file named by `--kill-switch-file` exists, every request is refused with `SPONSOR_DISABLED`. `touch sponsor-off` switches the sponsor off, `rm sponsor-off` switches it back on, with no restart. A path the server cannot check counts as switched off too.
 - **The audit log:** `--audit-log` appends one JSON line per decision, written to disk before the answer goes out, and reads the file back when the server starts, so the budgets survive a restart. Keep the file: it lists every hash your sponsor signed. Without the flag, the decisions go to standard error only and the budgets start from zero at each start.
 - **Its rules:** the policy's defaults. At most 0.1 XLM per transaction, 0.2 XLM per closing account and 10 XLM in all per 24 hours ([sponsor policy](../sponsor-policy.md)).
 - **Keep it running** for the whole session; Ctrl-C stops it.
