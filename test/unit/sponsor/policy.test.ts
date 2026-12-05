@@ -26,6 +26,7 @@ import {
   ALLOWED_OPERATION_SHAPES,
   checkOperationAllowList,
   evaluateSponsorPolicy,
+  EXPIRY_CLOCK_ALLOWANCE_SECONDS,
   type CountedBids,
   type PolicyContext,
   type PolicyDecision,
@@ -365,23 +366,28 @@ describe("G-02 operation allow-list", () => {
     expect(!forever.ok && forever.reason).toContain("no upper time bound");
   });
 
-  it("G-02: refuses an inner transaction whose upper time bound has been reached by the sponsor's clock: it can never apply, and its bid would fill the budgets for a whole window", () => {
+  it("G-02: refuses an inner transaction whose upper time bound passed five minutes or more before the sponsor's clock: it can never apply, and its bid would fill the budgets for a whole window", () => {
     const at = (maxTime: number, nowMs = NOW_MS) =>
       evaluateSponsorPolicy(bump(innerTx([removeData()], { maxTime })), {
         ...context(),
         nowMs,
       });
+    expect(EXPIRY_CLOCK_ALLOWANCE_SECONDS).toBe(300);
     expect(verdict(at(NOW_S + 1))).toBe("signed");
-    const reached = at(NOW_S);
-    expect(reached).toMatchObject({ ok: false, guard: "operation-allow-list" });
-    expect(!reached.ok && reached.reason).toBe(
-      `the inner transaction's upper time bound (${NOW_S}, 2026-12-05T12:00:00.000Z) has been reached by the sponsor's clock (${NOW_S}, 2026-12-05T12:00:00.000Z), so it can never apply; the sponsor signs only transactions that can still apply, since every bid counts against its budgets for the whole window (24 hours)`,
+    // A clock that runs ahead of the network's must not refuse a fresh transaction: Dustin sets
+    // its bound from the last ledger's close time plus two minutes.
+    expect(verdict(at(NOW_S))).toBe("signed");
+    expect(verdict(at(NOW_S - 299))).toBe("signed");
+    const dead = at(NOW_S - 300);
+    expect(dead).toMatchObject({ ok: false, guard: "operation-allow-list" });
+    expect(!dead.ok && dead.reason).toBe(
+      `the inner transaction's upper time bound (${NOW_S - 300}, 2026-12-05T11:55:00.000Z) passed at least 5 minutes before the sponsor's clock (${NOW_S}, 2026-12-05T12:00:00.000Z), the allowance for a clock that runs ahead of the network's, so it can never apply; the sponsor signs only transactions that can still apply, since every bid counts against its budgets for the whole window (24 hours)`,
     );
-    expect(verdict(at(NOW_S - 60))).toBe("operation-allow-list");
+    expect(verdict(at(NOW_S - 3600))).toBe("operation-allow-list");
     expect(verdict(at(1))).toBe("operation-allow-list");
     // The clock counts whole seconds: 999 ms into the second it is still that second.
-    expect(verdict(at(NOW_S + 1, NOW_MS + 999))).toBe("signed");
-    expect(verdict(at(NOW_S + 1, NOW_MS + 1000))).toBe("operation-allow-list");
+    expect(verdict(at(NOW_S - 299, NOW_MS + 999))).toBe("signed");
+    expect(verdict(at(NOW_S - 299, NOW_MS + 1000))).toBe("operation-allow-list");
   });
 
   it("G-02: refuses an inner transaction whose lower time bound is after its upper one, since it can never apply", () => {

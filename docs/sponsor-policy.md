@@ -43,7 +43,7 @@ Only the steps of an account closing itself. The sponsor signs only when all thr
 
 **The expiry rule.** The account's transaction must say when it expires, and that time must be at most 24 hours (the budget window) after the moment the sponsor signs. A fee bump can be charged until its inner transaction expires, so this keeps every fee the sponsor may pay inside the window that counts it. Dustin's own transactions expire 120 seconds after the network's last ledger, and a signing bundle at most 24 hours after it is exported.
 
-The transaction must also still be able to apply, by the sponsor's clock: its expiry time must not have been reached yet, and its earliest time (a lower time bound, when it has one) must not be after its expiry. A transaction that can never apply can never be charged, but its bid would still count against both budgets for 24 hours, so the sponsor refuses it.
+The transaction must also still be able to apply: its expiry time must not lie five minutes or more behind the sponsor's clock, and its earliest time (a lower time bound, when it has one) must not be after its expiry. A transaction that can never apply can never be charged, but its bid would still count against both budgets for 24 hours, so the sponsor refuses it. The five minutes are an allowance for a sponsor's clock that runs ahead of the network's: the page's demo sponsor runs on the visitor's computer, and a fresh transaction of Dustin's expires only two minutes after the network's last ledger.
 
 **What it refuses.** Everything else. For example:
 
@@ -168,7 +168,7 @@ These remain with the defaults above. Each has a defence, but none is closed by 
   - A possible follow-up is to read the account's sequence number from the ledger before a bid is counted, so that a transaction that cannot apply is refused first.
 - **One sponsor process per key and per audit log.** Two processes do not see each other's bids, so together they can sign up to twice the budgets, and nothing locks the log against a second writer.
 - **The sponsor's own clock decides.** The window and the expiry rule follow the clock of the machine the sponsor runs on, while Dustin sets each transaction's expiry from the network's last ledger. Keep that clock synchronised (NTP):
-  - a clock ahead of the network by more than about two minutes refuses Dustin's fresh transactions as already expired;
+  - a clock ahead of the network by more than about seven minutes (the two minutes of a fresh transaction of Dustin's, plus the five-minute allowance) refuses Dustin's fresh transactions as already expired; the page's demo sponsor runs on the visitor's clock, so the same holds for the visitor's computer;
   - a clock ahead by S seconds lets a bid leave the window up to S seconds before its envelope expires, so the budgets no longer count it while it may still be charged.
 - **The audit log only grows.** It gains one line per request, refusals included, so a sponsor that is reachable by many should watch its size. Lines older than the window may be moved to an archive while the server is stopped: a start-up counts only the signatures inside the window. Keep the archive, since it is the record of what the key paid for.
 

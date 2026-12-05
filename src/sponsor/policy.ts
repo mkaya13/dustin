@@ -313,6 +313,13 @@ function checkBudgets(
   };
 }
 
+/**
+ * How far an inner transaction's upper time bound may lie behind the sponsor's clock before G-02
+ * refuses it as one that can never apply: five minutes, for a clock that runs ahead of the
+ * network's.
+ */
+export const EXPIRY_CLOCK_ALLOWANCE_SECONDS = 300;
+
 function expiryProblem(inner: Transaction, nowMs: number, windowSeconds: number): string | null {
   const maxTime = BigInt(inner.timeBounds?.maxTime ?? "0");
   const minTime = BigInt(inner.timeBounds?.minTime ?? "0");
@@ -324,10 +331,15 @@ function expiryProblem(inner: Transaction, nowMs: number, windowSeconds: number)
   if (minTime > maxTime) {
     return `the inner transaction's lower time bound (${minTime}, ${isoSeconds(minTime)}) is after its upper time bound (${maxTime}, ${isoSeconds(maxTime)}), ${never}`;
   }
-  // A bound at or before the sponsor's current second leaves no later ledger to apply it in.
+  // A bound at or before the sponsor's current second leaves no later ledger to apply it in, but
+  // the sponsor's clock may run ahead of the network's: the page's demo sponsor runs on the
+  // visitor's clock, and Dustin sets each upper bound from the last ledger's close time plus two
+  // minutes. So a bound is dead only once it is EXPIRY_CLOCK_ALLOWANCE_SECONDS behind the clock;
+  // the allowance costs little, since an envelope from an account that does not exist can never
+  // apply either and no clock can see that (docs/sponsor-policy.md, "Residual risks").
   const now = BigInt(Math.floor(nowMs / 1000));
-  if (maxTime <= now) {
-    return `the inner transaction's upper time bound (${maxTime}, ${isoSeconds(maxTime)}) has been reached by the sponsor's clock (${now}, ${isoSeconds(now)}), ${never}`;
+  if (maxTime + BigInt(EXPIRY_CLOCK_ALLOWANCE_SECONDS) <= now) {
+    return `the inner transaction's upper time bound (${maxTime}, ${isoSeconds(maxTime)}) passed at least ${EXPIRY_CLOCK_ALLOWANCE_SECONDS / 60} minutes before the sponsor's clock (${now}, ${isoSeconds(now)}), the allowance for a clock that runs ahead of the network's, ${never}`;
   }
   const latest = now + BigInt(windowSeconds);
   if (maxTime > latest) {

@@ -10,7 +10,10 @@ import {
 import { describe, expect, it } from "vitest";
 import { DustinError } from "../../../src/errors/dustin-error.js";
 import { hashHex } from "../../../src/sponsor/fee-bump.js";
-import { ALLOWED_OPERATION_SHAPES } from "../../../src/sponsor/policy.js";
+import {
+  ALLOWED_OPERATION_SHAPES,
+  EXPIRY_CLOCK_ALLOWANCE_SECONDS,
+} from "../../../src/sponsor/policy.js";
 import type {
   SponsorAuditRecord,
   SponsorLimits,
@@ -144,11 +147,11 @@ describe("signing through the service", () => {
     expect((await service.info()).spentInWindowStroops).toBe(0);
   });
 
-  it("G-02: envelopes that can never apply (their time bound reached) are refused and count nothing, so they cannot fill the budgets", async () => {
+  it("G-02: envelopes that can never apply (their time bound long passed) are refused and count nothing, so they cannot fill the budgets", async () => {
     const { service, records, request } = setup({
       limits: { perCloseBudgetStroops: 3000, perDayBudgetStroops: 3000 },
     });
-    const expired = Math.floor(START / 1000);
+    const expired = Math.floor(START / 1000) - EXPIRY_CLOCK_ALLOWANCE_SECONDS;
     for (const sequence of ["100", "101", "102"]) {
       const error = await failure(
         service.sign(request({ sequence, baseFee: 1000, maxTime: expired })),
