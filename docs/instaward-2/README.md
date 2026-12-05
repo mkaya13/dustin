@@ -71,4 +71,10 @@ Kept current at the end of each session; the tracker is [`../stories/sprint-stat
 
 | Story | Status |
 |---|---|
-| E6-S1 to E6-S7 | in progress (2026-12-05) |
+| E6-S1, the wallet signer | done (2026-12-05) |
+| E6-S2, the sponsor policy service | done (2026-12-05) |
+| E6-S3, the CLI's sponsor server and signing bundle | done (2026-12-05) |
+| E6-S4, the page's execute path | done (2026-12-05); on the hosted page once the builder deploys it (I2-01) |
+| E6-S5, the policy page, the kits and the release workflow | done (2026-12-05); the pilot's and the discovery's people's actions are the builder's |
+| E6-S6, the live runs and the evidence package | in progress: the runs of 2026-12-05 are in; the close with a real wallet on the hosted page is the builder's recording |
+| E6-S7, 0.2.0 and the closing review | in progress: the review is settled ([`../reviews/2026-12-05-instaward-2-review.md`](../reviews/2026-12-05-instaward-2-review.md)) and every gate passes; the publish is the builder's (I2-10) |

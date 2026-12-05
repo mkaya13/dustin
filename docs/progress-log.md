@@ -389,3 +389,44 @@ Blocked (the builder's actions, in order):
 3. The completion report's hours, date and next step.
 
 Next: record the acknowledgement date when it comes and fill the report's date; a 0.1.1 release would ship the source-map fix and the favicon.
+
+## 2026-12-05 (second Instaward), the build, the live runs and the closing review
+
+### Session summary (2026-12-05)
+
+The second Instaward (SOW submitted 2026-11-05, sprint 2026-11-10 to 2026-12-09) in one session, on the branch `instaward-2`, built from the public `main` at `c031e4f`. The branch has no remote: nothing was pushed, published or deployed, and no action of the builder's was taken in the builder's place. The hub is `docs/instaward-2/README.md` (decisions I2-01 to I2-10). Status: E6-S1 to E6-S5 done; E6-S6 and E6-S7 in progress, each waiting on an action of the builder's.
+
+Done:
+
+- The decisions and the shared contract first (`94613b8`), then the work in five worktrees, merged in order with the gates after each merge:
+  - the wallet signer and the policy-guarded sponsor, E6-S1 and E6-S2 (`c884ba7`);
+  - the page's execute path, E6-S4 (`818db38`);
+  - `dustin sponsor serve` and `info`, `close --sponsor-url`, the signing bundle and `dustin submit`, E6-S3 (`1654de2`);
+  - the policy page, the pilot and discovery kits, the customer development plan, the runbooks and the release workflow with npm provenance, E6-S5 (`df84b37` to `a656782`), and the architecture and CLI documents (`cd59a1c`);
+  - the command line's live evidence, E6-S6 (`81b6036`).
+- Version 0.2.0 and its CHANGELOG section, E6-S7 (`9e855f1`), not published.
+- The live runs of E6-S6 on the testnet: the page's three closes from the built page (`web/e2e/live.spec.ts`: the demo sponsor, the reader's own `dustin sponsor serve`, the account changed after the plan) and the command line's three cases (`scripts/evidence-cli.mjs`: `sponsor-url`, `bundle`, `guards`, the last refusing on each guard, G-07 included). Each run directory is scanned before it is written; the evidence package is `evidence/instaward-2/README.md`.
+- The closing review (`docs/reviews/2026-12-05-instaward-2-review.md`): five layers on the diff from `c031e4f`, 71 findings and 2 from the live runs. Merged, they make 54 entries: 46 fixed, 6 deferred into the documents a user reads (F1 to F6), 2 dismissed. The fixes were made in four worktrees (the page, the live evidence writer, the sponsor, the signing bundle) and merged one at a time (`805eea8`, `97699f8`, `683e363`, `1aebac5`). Merging and the gates found two more, both fixed: X1, a five-minute clock allowance in G-02 (`51dcd23`), and X2, `follow-redirects` 1.16.3 in the lockfile (`80e222e`). The release workflow now runs in two jobs, so that the publish credential never meets the code the gates run (`70e83a8`), and publishes only a tag on `main`'s first-parent line (`1ff32db`).
+- The six live runs made again on the final code (`80e222e`), replacing those made before the review's fixes, so that the evidence shows the code that ships (`3de66af`). The page's runs were made five times: the first three passed every check and were discarded because their summaries needed corrections; the fourth was replaced by the fifth. The command line's runs were made twice. Every replaced run's accounts were closed on the testnet; story E6-S6's debug log names them. `npm run evidence:check` on the package and the six summaries: 223 links and hashes, 208 ok, 15 gone (the five closed accounts), 0 failed, 0 unchecked.
+- Gates on `80e222e`, the last commit that changes code: at the root, lint, format, typecheck, 140 files and 1,444 tests, the build, the examples' typecheck, `check:package` and `npm pack --dry-run` (26 files, 1.3 MB packed, 4.9 MB unpacked), `npm audit --omit=dev --audit-level=high`, and `npm audit signatures` (218 signatures, 74 attestations); in `web/`, lint, typecheck, 12 files and 112 unit tests, the build, `check:bundle` (three files), and Playwright, 58 passed and 6 skipped (the live runs). CI and the release workflow were not run: the branch has no remote.
+- Not a gate: the `web/` dependencies carry 27 npm audit advisories (9 high) that reach none of the built page's code (ADR-0009); `web/` is installed without install scripts.
+
+Traps recorded this session:
+
+- **A page made before a long setup can be gone when the setup ends.** The first live attempt built its fixture inside the test, after Playwright had created the page; when the build ended (48 s), the page was already closed. Fixtures are built in `beforeAll` now, before any page exists. That attempt's fixture, `GDFIBGAID3NYSZ6YWVIMKVQ5NHUPQN2OGOOVYCT7OWEI33WWSZH3YPYJ`, was left unclosed on the testnet; the reset of 2026-12-16 removes it.
+- **A file's mode is checked only when the file is opened.** `chmod 0444` on the audit log cannot trigger G-07, because the server opens the log once, at start. The `guards` case keeps the log on a small disk image and detaches it by force (macOS only, no sudo).
+- **The budgets count bids, not charges.** Under surge pricing the command line bids the sponsor's cap, so the window counted 148,500 stroops for a close charged 1,500.
+- **A sponsor in the visitor's browser runs on the visitor's clock.** Dustin's inner transactions expire two minutes after the last ledger. Without X1's allowance, a clock two minutes ahead would have had every fee bump refused.
+- **An audit gate can fail on a lockfile that has not changed.** Advisories published after the lockfile was written (X2) failed `npm audit` on the merged code; a tag would have stopped in the release's `verify` job. Run the audit before tagging.
+- **A relative link counts only once its file is committed.** `npm run evidence:check` resolves relative links against `git ls-files`, so a run's summary is checked after the run is committed.
+- **A key the test never holds is found only by its shape.** The demo sponsor's key lives in the page's worker, so the evidence scan needs both of `redact()`'s seed rules, the one for a seed glued to other text included.
+
+Blocked (the builder's actions, in order, all before the testnet reset of 2026-12-16):
+
+1. Move the branch `instaward-2` to the public `main` and redeploy the hosted page, with `web/` installed by `npm ci --ignore-scripts` (I2-01).
+2. The npm trusted publisher for `release.yml` (environment `npm-publish`), then the tag `v0.2.0` (`docs/runbooks/release-0.2.0.md`).
+3. The close with a real Varial wallet on the hosted page, and the 60-second video (`docs/runbooks/wallet-close-recording.md`).
+4. Five or more discovery calls, the external developer's pilot, the feedback log and the customer development plan's week-4 update (`docs/discovery/`, `docs/pilot/`, `docs/customer-development-plan.md`).
+5. The closing message to the chapter lead (`docs/runbooks/chapter-lead-message-instaward-2.md`).
+
+Next: once the builder has pushed and deployed, CI on `main`, the recording's run directory and the video's links in the evidence package, and the npm page of 0.2.0 with its provenance in E6-S7's AC5; then E6-S6 and E6-S7 done and Epic 6 closed. The testnet links of the evidence break on 2026-12-16 by design; the JSON records stay.

@@ -69,11 +69,11 @@ development_status:
   5-1-web-demo-plan-only: done
   # The second Instaward (submitted 2026-11-05; docs/instaward-2/README.md is the hub), its own 200 h budget.
   epic-6: in-progress
-  6-1-wallet-signer: review
-  6-2-sponsor-policy-service: review
-  6-3-cli-sponsor-and-bundle: review
-  6-4-web-execute-path: review
-  6-5-docs-pilot-discovery-release: review
+  6-1-wallet-signer: done
+  6-2-sponsor-policy-service: done
+  6-3-cli-sponsor-and-bundle: done
+  6-4-web-execute-path: done
+  6-5-docs-pilot-discovery-release: done
   6-6-live-evidence: in-progress
   6-7-release-candidate-and-review: in-progress
 
@@ -377,35 +377,35 @@ stories:
     title: "walletSigner(): a SEP-43 wallet signs the inner transactions"
     epic: E6
     week: second-instaward
-    status: review
+    status: done
     deliverable: D1
   - key: 6-2-sponsor-policy-service
     id: E6-S2
     title: The policy-guarded sponsor service, its protocol and the closing side's client
     epic: E6
     week: second-instaward
-    status: review
+    status: done
     deliverable: D2
   - key: 6-3-cli-sponsor-and-bundle
     id: E6-S3
     title: dustin sponsor serve and info, close --sponsor-url, the signing bundle and dustin submit
     epic: E6
     week: second-instaward
-    status: review
+    status: done
     deliverable: D1, D2
   - key: 6-4-web-execute-path
     id: E6-S4
     title: The page's execute path with a wallet and a fee sponsor
     epic: E6
     week: second-instaward
-    status: review
+    status: done
     deliverable: D1
   - key: 6-5-docs-pilot-discovery-release
     id: E6-S5
     title: The sponsor policy page, the pilot and discovery kits, the release workflow with npm provenance
     epic: E6
     week: second-instaward
-    status: review
+    status: done
     deliverable: D2, D3
   - key: 6-6-live-evidence
     id: E6-S6
@@ -614,3 +614,31 @@ sessions:
     next: >-
       Record the acknowledgement date when it comes; fill the report's date; a 0.1.1 release would ship
       the source-map fix and the favicon.
+  - date: "2026-12-05"
+    sprint_day: second-instaward
+    summary: >-
+      The second Instaward in one session, on the branch instaward-2 built from the public main at
+      c031e4f; nothing pushed, published or deployed. The hub
+      docs/instaward-2/README.md with decisions I2-01 to I2-10. E6-S1 walletSigner (SEP-43); E6-S2 the
+      policy-guarded sponsor service (G-01 to G-07); E6-S3 dustin sponsor serve and info, close
+      --sponsor-url, the signing bundle and dustin submit; E6-S4 the page's execute path (Stellar
+      Wallets Kit 2.8.0, a demo sponsor in a worker or the reader's own sponsor process); E6-S5 the
+      policy page, the pilot and discovery kits, the release workflow with npm provenance; E6-S7
+      version 0.2.0 and its CHANGELOG. E6-S6 live runs on the testnet. The closing review
+      (docs/reviews/2026-12-05-instaward-2-review.md): five layers, 71 findings and 2 from the live
+      runs, 46 fixed, 6 deferred into the user documentation, 2 dismissed; merging and the gates found
+      2 more, fixed (X1 the clock allowance of G-02, X2 follow-redirects 1.16.3). The six live runs
+      made again on the final code (80e222e). Gates: root 140 files and 1,444 tests, the package check
+      (26 files), the audit; web 112 unit tests, Playwright 58 passed. E6-S1 to E6-S5 done; E6-S6 and
+      E6-S7 in progress on the builder's actions.
+    blocked_on_builder:
+      - moving the branch instaward-2 to the public main and redeploying the hosted page (web/ installed with npm ci --ignore-scripts)
+      - the npm trusted publisher for release.yml (environment npm-publish), then the tag v0.2.0 (docs/runbooks/release-0.2.0.md)
+      - the close with a real Varial wallet on the hosted page and the 60-second video (docs/runbooks/wallet-close-recording.md)
+      - five or more discovery calls, the external developer's pilot, the feedback log and the customer development plan's week-4 update (docs/discovery/, docs/pilot/, docs/customer-development-plan.md)
+      - the closing message to the chapter lead (docs/runbooks/chapter-lead-message-instaward-2.md), all before the testnet reset of 2026-12-16
+    next: >-
+      Once the builder has pushed and deployed: CI on main, the recording's run directory and the
+      video's links in the evidence package, the npm page of 0.2.0 with its provenance in E6-S7 AC5;
+      then E6-S6 and E6-S7 done and Epic 6 closed. The testnet links of the evidence break on
+      2026-12-16 by design; the JSON records stay.

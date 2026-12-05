@@ -1,6 +1,6 @@
 # Story 6.5: Docs, pilot, discovery and release (the second Instaward)
 
-Status: review
+Status: done
 
 ## Story
 
@@ -162,3 +162,4 @@ This story covers SOW Deliverable 2 (the policy page, the release with provenanc
 
 - 2026-12-05: every document of the story, the release workflow, the gates and the link check. Status: review.
 - 2026-12-05, closing review: the notes of AC-E6-S5-4 and AC-E6-S5-9 describe the filled guide and runbook; the release workflow split into a job that runs the gates and packs the tarball and a job that alone may request the identity token and publishes that tarball with no code of the package running (`docs/runbooks/release-0.2.0.md` follows).
+- 2026-12-05: Status: done, after the closing review ([`../reviews/2026-12-05-instaward-2-review.md`](../reviews/2026-12-05-instaward-2-review.md), findings R1, R2 and D1 to D6). The people's actions of the pilot and the discovery stay the builder's, with their slots in the evidence templates.

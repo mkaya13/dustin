@@ -1,6 +1,6 @@
 # Story 6.1: SEP-43 wallet signer
 
-Status: review
+Status: done
 
 ## Story
 
@@ -81,3 +81,4 @@ dev-story workflow (AI developer agent)
 ## Change Log
 
 - 2026-12-05: `walletSigner()` and the shared signature checks; W-01, W-02 and W-03; the executor with a wallet and the sponsor service, offline and on the live testnet. Status: review.
+- 2026-12-05: the closing review of Epic 6 ([`../reviews/2026-12-05-instaward-2-review.md`](../reviews/2026-12-05-instaward-2-review.md)) found nothing in `walletSigner()`; the wallet's path through the page is covered by its findings W1 to W12. Status: done.
