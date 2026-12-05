@@ -136,7 +136,7 @@ describe("outcomeOf", () => {
     const outcome = outcomeOf(
       report({
         status: "closed",
-        transactions: [{}] as CloseReport["transactions"],
+        transactions: [{ attempts: 1 }] as CloseReport["transactions"],
         verification: { accountExists: false } as CloseReport["verification"],
       }),
     );
@@ -165,6 +165,17 @@ describe("outcomeOf", () => {
     );
     expect(worse.drift).toBe(true);
     expect(worse.sentence).toMatch(/less XLM to the destination/);
+  });
+
+  it("counts an envelope signed but stopped before its POST as nothing submitted", () => {
+    const stopped = outcomeOf(
+      report({
+        status: "aborted",
+        transactions: [{ attempts: 0 }] as CloseReport["transactions"],
+        stop: { code: "EXECUTION_INTERRUPTED", stage: "submit", verdict: "stop", detail: "" },
+      }),
+    );
+    expect(stopped).toMatchObject({ drift: false, nothingSubmitted: true });
   });
 
   it("says what a failed or partial run means, with the report's message", () => {

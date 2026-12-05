@@ -7,6 +7,7 @@ import {
   type PlanCloseOptions,
   type Signer,
   type SponsorInfo,
+  type SponsorLimits,
 } from "@mkaya13/stellar-dustin";
 import type { ProgressEvent, SignerEvent } from "./progress";
 
@@ -26,9 +27,19 @@ export interface Sponsorship {
 }
 
 /**
+ * The bid per operation the close may make with this sponsor: its own cap per operation, or less
+ * when its cap per transaction is the tighter one. A transaction of 100 operations (the network's
+ * most) in a fee bump pays for 101, so a bid above `maxFeePerTransactionStroops / 101` could be
+ * refused by the sponsor's fee cap (G-03); this is the figure `connectSponsor()` documents.
+ */
+export function sponsorFeeCap(limits: SponsorLimits): number {
+  return Math.min(limits.maxBaseFeeStroops, Math.floor(limits.maxFeePerTransactionStroops / 101));
+}
+
+/**
  * The plan the reader approves: the plan on the page made again with the connected sponsor as the
- * fee payer and within its limits (`budgetStroops` and `maxBaseFeeStroops` from `info.limits`), the
- * same inputs `executeClose()` gives its own fresh plan, so the two compare as they should.
+ * fee payer and within its limits (the per-close budget and `sponsorFeeCap()`), the same inputs
+ * `executeClose()` gives its own fresh plan, so the two compare as they should.
  */
 export function planWithSponsor(
   shown: ClosePlan,
@@ -42,7 +53,7 @@ export function planWithSponsor(
       feeSponsor: info.sponsor,
       ...(shown.memo ? { memo: shown.memo } : {}),
       ...(shown.ladderOrder === "prefer-destination" ? { preferDestination: true } : {}),
-      maxBaseFeeStroops: info.limits.maxBaseFeeStroops,
+      maxBaseFeeStroops: sponsorFeeCap(info.limits),
       budgetStroops: info.limits.perCloseBudgetStroops,
     },
     options,
@@ -97,7 +108,7 @@ export function runClose(options: RunOptions): Promise<CloseReport> {
       confirm: true,
       onDrift: "abort",
       budgetStroops: limits.perCloseBudgetStroops,
-      maxBaseFeeStroops: limits.maxBaseFeeStroops,
+      maxBaseFeeStroops: sponsorFeeCap(limits),
       onEvent: options.onProgress,
       ...(options.onReport ? { onReport: options.onReport } : {}),
       ...(options.signal ? { signal: options.signal } : {}),

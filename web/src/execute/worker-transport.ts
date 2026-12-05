@@ -169,14 +169,19 @@ export function workerSponsorTransport(
   };
 }
 
-const GUARDS: ReadonlySet<string> = new Set<SponsorGuard>([
-  "proof-of-control",
-  "operation-allow-list",
-  "fee-cap",
-  "per-close-budget",
-  "per-day-budget",
-  "kill-switch",
-]);
+// A record, as in the SDK's HTTP transport, so that a guard added to the protocol fails to compile
+// here until it is listed.
+const GUARDS: ReadonlySet<string> = new Set(
+  Object.keys({
+    "proof-of-control": true,
+    "operation-allow-list": true,
+    "fee-cap": true,
+    "per-close-budget": true,
+    "per-day-budget": true,
+    "kill-switch": true,
+    "audit-log": true,
+  } satisfies Record<SponsorGuard, true>),
+);
 
 /**
  * The worker's error as the DustinError of its code, with the guard in `details.guard` and the

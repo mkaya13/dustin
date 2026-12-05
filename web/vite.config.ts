@@ -97,9 +97,10 @@ export default defineConfig(({ isPreview }) => {
     build: {
       target: "es2022",
       sourcemap: true,
-      // The panel's chunk carries the executor and the transaction code of @stellar/stellar-sdk
-      // (about 540 kB, 126 kB gzipped); it loads only when the reader opens the panel.
-      chunkSizeWarningLimit: 600,
+      // The panel's chunk carries the executor, the transaction code of @stellar/stellar-sdk and
+      // the wallet modules (about 660 kB, 160 kB gzipped on 2026-12-05); it loads only when the
+      // reader opens the panel, so the warning is set above it rather than silenced.
+      chunkSizeWarningLimit: 700,
     },
     test: {
       include: ["test/**/*.test.ts"],

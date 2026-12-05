@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // answers Horizon's reads and applies posted fee bumps (it does not check signatures).
 import { FakeLedger } from "../../test/helpers/fake-ledger";
 import { applyProgress, initialProgress, type ProgressEvent } from "../src/execute/progress";
-import { planWithSponsor, runClose } from "../src/execute/run";
+import { planWithSponsor, runClose, sponsorFeeCap } from "../src/execute/run";
 
 const TESTNET = "Test SDF Network ; September 2015";
 const LEDGER = 2_000_000;
@@ -76,8 +76,19 @@ describe("planWithSponsor", () => {
     const approved = await approvedPlan(w);
     expect(approved.status).toBe("closable");
     expect(approved.feeSponsor).toBe(w.info.sponsor);
-    expect(approved.fees.maxBaseFeeStroops).toBe(DEFAULT_SPONSOR_LIMITS.maxBaseFeeStroops);
+    // 1,000,000 / 101 = 9,900 is below the 10,000 per operation: a 100-operation transaction
+    // bid at 10,000 would pay 1,010,000 and pass the sponsor's cap per transaction.
+    expect(approved.fees.maxBaseFeeStroops).toBe(9_900);
     expect(approved.fees.budgetStroops).toBe(DEFAULT_SPONSOR_LIMITS.perCloseBudgetStroops);
+  });
+});
+
+describe("sponsorFeeCap", () => {
+  it("bids at most the sponsor's cap per operation, and at most a 101st of its cap per transaction", () => {
+    const limits = { ...DEFAULT_SPONSOR_LIMITS };
+    expect(sponsorFeeCap(limits)).toBe(9_900);
+    expect(sponsorFeeCap({ ...limits, maxFeePerTransactionStroops: 5_000_000 })).toBe(10_000);
+    expect(sponsorFeeCap({ ...limits, maxFeePerTransactionStroops: 10_100 })).toBe(100);
   });
 });
 

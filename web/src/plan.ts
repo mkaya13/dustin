@@ -5,6 +5,7 @@ import {
   planFromSnapshot,
   remedyOf,
   type ClosePlan,
+  type SponsorGuard,
 } from "@mkaya13/stellar-dustin";
 import { isAccountAddress } from "./address";
 import type { PlanInputs } from "./inputs";
@@ -75,26 +76,29 @@ const TITLES: Readonly<Record<string, string>> = {
   SPONSOR_BUDGET_EXCEEDED: "Over the sponsor's budget",
   FRIENDBOT_FAILED: "Friendbot could not fund the demo sponsor",
   WRONG_SIGNER: "The signer is not the one the plan names",
+  EXECUTION_INTERRUPTED: "The close was stopped",
 };
 
 /**
- * The guards of the sponsor's policy in words (docs/sponsor-policy.md, rows G-01 to G-06), for the
- * title of a SPONSOR_POLICY_REFUSED, whose `details.guard` names the guard that refused.
+ * The guards of the sponsor's policy in words (docs/sponsor-policy.md, rows G-01 to G-07), for the
+ * title of a SPONSOR_POLICY_REFUSED, whose `details.guard` names the guard that refused. The audit
+ * log refuses only when it cannot record a decision: the sponsor then withholds its signature.
  */
-const GUARDS: Readonly<Record<string, string>> = {
+const GUARDS: Readonly<Record<SponsorGuard, string>> = {
   "proof-of-control": "proof of control",
   "operation-allow-list": "the operation allow-list",
   "fee-cap": "the fee cap",
   "per-close-budget": "the per-close budget",
   "per-day-budget": "the per-day budget",
   "kill-switch": "the kill switch",
+  "audit-log": "the audit log could not record it",
 };
 
 function titleOf(error: DustinError): string {
   const title = TITLES[error.code] ?? `Error ${error.code}`;
   const guard = error.details?.guard;
   if (error.code === "SPONSOR_POLICY_REFUSED" && typeof guard === "string") {
-    return `${title}: ${GUARDS[guard] ?? guard}`;
+    return `${title}: ${Object.hasOwn(GUARDS, guard) ? GUARDS[guard as SponsorGuard] : guard}`;
   }
   return title;
 }

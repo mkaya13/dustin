@@ -7,13 +7,13 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org; object-src 'none'; base-uri 'none'; form-action 'self'"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://friendbot.stellar.org http://127.0.0.1:* http://localhost:*; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"
     />
     <meta
       name="description"
-      content="Plan the close of a Stellar testnet account in the browser with the @mkaya13/stellar-dustin planner. Read-only: nothing is signed, no secret is asked for."
+      content="Plan the close of a Stellar testnet account in the browser with @mkaya13/stellar-dustin, then close it from your wallet. No secret key is ever asked for."
     />
-    <title>Dustin plan-only demo (testnet)</title>
+    <title>Dustin demo: plan and close a Stellar testnet account</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="./favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180" />
@@ -119,19 +119,21 @@
     </nav>
     <header>
       <p class="banner" role="note">
-        <strong>Testnet only.</strong> This page plans against the Stellar testnet (Horizon at
+        <strong>Testnet only.</strong> This page plans and closes on the Stellar testnet (Horizon at
         horizon-testnet.stellar.org) and refuses any other network.
       </p>
       <h1>Dustin: plan the close of a Stellar account</h1>
       <p class="lead">
-        This page only plans. It never asks for a secret key; closing happens in your terminal or
-        your own code.
+        This page plans the close, and can run it from your wallet. It never asks for a secret key:
+        your wallet signs for the account, and a fee sponsor signs only the fee bumps.
       </p>
       <p>
         Dustin (<code>@mkaya13/stellar-dustin</code>) is a TypeScript SDK and CLI that closes messy
         Stellar testnet accounts with fee-bumped, sponsor-paid transactions. Paste an account and
         this page runs the SDK's read-only planner in your browser: GET requests to Horizon, nothing
-        signed, nothing submitted. It shows the ordered plan the CLI would print.
+        signed, nothing submitted. It shows the ordered plan the CLI would print. Below a CLOSABLE
+        plan, a panel you open on purpose runs the close itself: your wallet signs each transaction,
+        and a fee sponsor, a demo one in this tab or your own process, pays the fees.
       </p>
     </header>
     <main>
@@ -228,6 +230,20 @@
         </p>
         <div id="result-body"></div>
       </section>
+      <section id="execute" hidden aria-labelledby="execute-heading">
+        <h2 id="execute-heading">Close this account from your wallet (testnet)</h2>
+        <p>
+          Planning changed nothing. To close the account, open the panel: only then does the page
+          load the wallet and sponsor code. You connect a fee sponsor and the wallet that holds the
+          account, type the destination's last 4 characters, and the close runs with your wallet
+          signing each transaction.
+        </p>
+        <div class="actions">
+          <button type="button" id="execute-open">Close this account from your wallet</button>
+        </div>
+        <div id="execute-status" class="status" role="status" aria-live="polite"></div>
+        <div id="execute-body"></div>
+      </section>
       <section id="run-yourself" aria-labelledby="run-heading">
         <h2 id="run-heading">Run it yourself</h2>
         <p>
@@ -248,7 +264,7 @@
     </main>
     <footer>
       <p>
-        Post-sprint demo, outside the Instaward scope; testnet only; MIT.
+        A demo of <code>@mkaya13/stellar-dustin</code>; testnet only; MIT.
         <a href="https://github.com/mkaya13/dustin">Repository</a> and
         <a href="https://github.com/mkaya13/dustin/blob/main/docs/web-demo.md">what this page is</a
         >.

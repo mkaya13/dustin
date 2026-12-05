@@ -118,6 +118,8 @@ describe("describeError", () => {
       ["SPONSOR_DISABLED", "The sponsor is switched off"],
       ["SPONSOR_UNREACHABLE", "The sponsor could not be reached"],
       ["FRIENDBOT_FAILED", "Friendbot could not fund the demo sponsor"],
+      ["WRONG_SIGNER", "The signer is not the one the plan names"],
+      ["EXECUTION_INTERRUPTED", "The close was stopped"],
     ];
     for (const [code, title] of titles) {
       const error = new DustinError(code as DustinError["code"], "Said by the SDK.", {
@@ -145,9 +147,16 @@ describe("describeError", () => {
     expect(describeError(refusal("proof-of-control")).title).toBe(
       "The sponsor's policy refused the fee bump: proof of control",
     );
-    // A guard this page does not know is named as the sponsor sent it.
+    // The audit log refuses only when it cannot record the decision (story E6-S2).
+    expect(describeError(refusal("audit-log")).title).toBe(
+      "The sponsor's policy refused the fee bump: the audit log could not record it",
+    );
+    // A guard this page does not know is named as the sponsor sent it, an inherited name included.
     expect(describeError(refusal("new-guard")).title).toBe(
       "The sponsor's policy refused the fee bump: new-guard",
+    );
+    expect(describeError(refusal("constructor")).title).toBe(
+      "The sponsor's policy refused the fee bump: constructor",
     );
   });
 

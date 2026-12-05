@@ -219,14 +219,17 @@ export interface Outcome {
   sentence: string;
   /** The run stopped before signing because the account or the quotes changed since the plan. */
   drift: boolean;
-  /** Nothing reached the ledger: the report holds no submitted transaction. */
+  /**
+   * Nothing was sent to the ledger: the report holds no envelope that was posted (one signed but
+   * stopped before its POST counts no attempt).
+   */
   nothingSubmitted: boolean;
 }
 
 /** What the run ended in, for the receipt's first line. */
 export function outcomeOf(report: CloseReport): Outcome {
   const word = report.status.toUpperCase();
-  const nothingSubmitted = report.transactions.length === 0;
+  const nothingSubmitted = report.transactions.every((tx) => tx.attempts === 0);
   const code = report.stop?.code;
   const drift = code === "PLAN_CHANGED" || code === "XLM_TO_DESTINATION_FELL";
   const message = report.message ? ` ${report.message}` : "";

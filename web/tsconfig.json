@@ -15,7 +15,7 @@
     "types": ["node"],
     "paths": {
       "@mkaya13/stellar-dustin": ["../dist/index.d.ts"],
-      "@stellar/stellar-sdk": ["../node_modules/@stellar/stellar-sdk/lib/esm/index.d.ts"]
+      "@stellar/stellar-sdk": ["../node_modules/@stellar/stellar-sdk"]
     },
     "noEmit": true
   },
