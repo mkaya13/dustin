@@ -37,6 +37,7 @@ The SOW is the contract. Where a document below proposes something the SOW does 
 | `web-demo.md`, `adr/ADR-0007-web-demo-plan-only.md`, `stories/5-1-web-demo-plan-only.md` | The post-sprint plan-only web demo (outside the SOW, 2026-10-01): security stance, architecture, local run, roadmap, the story's record | elliot-dev, dev-story, dapp, code-review, review-edge-case-hunter |
 | `instaward-2/README.md`, `instaward-2/sow.md` | The second Instaward (submitted 2026-11-05): the hub with decisions I2-01 to I2-10, and the SOW without personal data (wallet signing, sponsor limits and 0.2.0, pilot and customer discovery) | story E6-S5 |
 | `sponsor-policy.md` | The sponsor policy on one page, for readers who do not read code: what the fee sponsor pays for and refuses, the caps and budgets with their defaults, the kill switch, the audit log, the refusals, the protocol | story E6-S5 |
+| `sponsor-key-custody.md` | The design, not built, for production custody of the sponsor key: HSM or cloud KMS signing behind the `Signer` interface, a small hot sponsor topped up by a cold account, key rotation, alerting on the audit log, the kill switch runbook | story E6-S5 |
 
 ## Canonical decisions
 

@@ -85,7 +85,7 @@ How to control it:
 - **With `dustin sponsor serve`:** `<pending: the kill switch control of dustin sponsor serve (story E6-S3)>`.
 - **When the sponsor runs inside your own code:** pass a `killSwitch` function; the service asks it before each request.
 
-The runbook for using it is in the [custody design](sponsor-key-custody.md#the-kill-switch-runbook).
+The runbook for using it is in the [custody design](sponsor-key-custody.md#6-the-kill-switch-runbook).
 
 ## The audit log
 
