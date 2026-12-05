@@ -49,7 +49,7 @@ What must not change: the page never asks for a secret and never stores one; pla
 - Each start of the demo sponsor funds a new testnet account from Friendbot; Friendbot's own limits apply, and the page says so in plain words when it does not fund.
 - Reaching the reader's sponsor process from the hosted page needs two things outside the page: `dustin sponsor serve` must allow the page's origin for cross-origin requests (I2-05), including the preflight of `POST /sign`, whose body is JSON; and Chrome asks the reader for local network access when a public site reaches a loopback address ([Local Network Access](https://developer.chrome.com/blog/local-network-access), from Chrome 142). The page reaches the process only after the reader presses "Connect to the sponsor process".
 - Wallets that cannot report their network still sign; a mismatch costs the reader a refused signature, never a submitted transaction.
-- The panel adds a runtime dependency to `web/`, the kit, pinned exactly; its other modules' dependencies are installed but never bundled.
+- The panel adds a runtime dependency to `web/`, the kit, pinned exactly; its other modules' dependencies are installed but never bundled. They carry npm audit advisories (27 on 2026-12-05, 9 high) that reach none of the built page's code, and install scripts that CI skips (`npm ci --ignore-scripts`); [`web-demo.md`](../web-demo.md) records the check.
 - The roadmap's phase 2 (`docs/web-demo.md`) is built; phase 3, a hosted relay that submits for anyone, still needs its own ADR (ADR-0002).
 
 ## Alternatives considered
