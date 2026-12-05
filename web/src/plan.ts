@@ -64,7 +64,40 @@ const TITLES: Readonly<Record<string, string>> = {
   MAINNET_REFUSED: "Not the testnet",
   CONFIG_INVALID: "An option is not valid",
   LEDGER_DATA_INVALID: "Horizon answered something the planner cannot use",
+  // The execute panel (story E6-S4): the wallet, the sponsor and the run.
+  WALLET_REJECTED: "You declined in the wallet",
+  WALLET_ERROR: "The wallet could not sign",
+  WALLET_SIGNATURE_INVALID: "The wallet's answer does not match the transaction",
+  SPONSOR_POLICY_REFUSED: "The sponsor's policy refused the fee bump",
+  SPONSOR_DISABLED: "The sponsor is switched off",
+  SPONSOR_UNREACHABLE: "The sponsor could not be reached",
+  SPONSOR_REFUSED: "The fee sponsor refused to sign",
+  SPONSOR_BUDGET_EXCEEDED: "Over the sponsor's budget",
+  FRIENDBOT_FAILED: "Friendbot could not fund the demo sponsor",
+  WRONG_SIGNER: "The signer is not the one the plan names",
 };
+
+/**
+ * The guards of the sponsor's policy in words (docs/sponsor-policy.md, rows G-01 to G-06), for the
+ * title of a SPONSOR_POLICY_REFUSED, whose `details.guard` names the guard that refused.
+ */
+const GUARDS: Readonly<Record<string, string>> = {
+  "proof-of-control": "proof of control",
+  "operation-allow-list": "the operation allow-list",
+  "fee-cap": "the fee cap",
+  "per-close-budget": "the per-close budget",
+  "per-day-budget": "the per-day budget",
+  "kill-switch": "the kill switch",
+};
+
+function titleOf(error: DustinError): string {
+  const title = TITLES[error.code] ?? `Error ${error.code}`;
+  const guard = error.details?.guard;
+  if (error.code === "SPONSOR_POLICY_REFUSED" && typeof guard === "string") {
+    return `${title}: ${GUARDS[guard] ?? guard}`;
+  }
+  return title;
+}
 
 /** A DustinError by its shape, so a second copy of the class (tests, bundling) is recognised too. */
 export function isDustinError(error: unknown): error is DustinError {
@@ -79,7 +112,7 @@ export function describeError(error: unknown): PlainError {
   if (isDustinError(error)) {
     return {
       code: error.code,
-      title: TITLES[error.code] ?? `Error ${error.code}`,
+      title: titleOf(error),
       message: error.message,
       remedy: remedyOf(error),
     };
