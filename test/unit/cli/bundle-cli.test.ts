@@ -404,6 +404,14 @@ describe("W-05 signed bundle submitted", () => {
     expect(w.ledger.submissions).toHaveLength(posted);
   });
 
+  it("W-05f: submit --help says a bundle the ledger has in full needs no sponsor (E6 review)", async () => {
+    const r = await dustin(["submit", "--help"]);
+    expect(r.code).toBe(0);
+    expect(flat(r.out)).toContain(
+      "A bundle the ledger has in full needs no sponsor: no secret is read and no sponsor server asked.",
+    );
+  });
+
   it("W-05f: a bundle with a transaction left still needs its sponsor, read after the check", async () => {
     const w = bundleWorld();
     const { file } = await exported(w);

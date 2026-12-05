@@ -324,7 +324,8 @@ export function buildProgram(
       "\nThe account's secret is never read. Without --sponsor-url, DUSTIN_SPONSOR_SECRET comes from the\n" +
         "environment, else from .env in the working directory, else from a hidden prompt when standard\n" +
         "input and standard error are terminals and --json is not given; never from the command line.\n" +
-        "Submitting a bundle again continues where it stopped: what applied is found by its hash.\n",
+        "Submitting a bundle again continues where it stopped: what applied is found by its hash. A\n" +
+        "bundle the ledger has in full needs no sponsor: no secret is read and no sponsor server asked.\n",
     )
     .action(async (bundle: string, options: SubmitCommandOptions) => {
       state.exitCode = await submitCommand(bundle, options, signingContext());
