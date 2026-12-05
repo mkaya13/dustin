@@ -263,6 +263,25 @@ interface Story {
   rows?: Array<[string, string]>;
 }
 
+/** Where every run of this file happens: the built page served here, not the hosted site. */
+const WHERE =
+  "the production build of `web/` (the build the host serves), served here by `vite preview` at http://127.0.0.1:4173 and driven by Playwright in Chromium; not the hosted site, which serves this build once the builder deploys it";
+
+/** The origins of the page's requests, in the order first seen. */
+function originsOf(requests: readonly string[]): string[] {
+  const seen: string[] = [];
+  for (const line of requests) {
+    const url = line.slice(line.indexOf(" ") + 1);
+    try {
+      const origin = new URL(url).origin;
+      if (!seen.includes(origin)) seen.push(origin);
+    } catch {
+      // A request line without a URL is not an origin.
+    }
+  }
+  return seen;
+}
+
 const PURPOSE: Record<string, string> = {
   cleanup: "cleanup: offers cancelled, data entries and trustlines removed",
   convert: "convert: the leftover balances sold or returned, their trustlines removed",
@@ -293,7 +312,13 @@ function recordRun(story: Story): string | null {
       ...story.checks,
       `Every transaction below names the closed account \`${a.fixture}\` as its source and the sponsor \`${report.feeSponsor}\` as its fee account: Horizon's records are \`tx-<n>.json\`.`,
       `Horizon answers HTTP 404 for the account afterwards (\`account-after.json\`; [Horizon](${HORIZON}/accounts/${a.fixture})).`,
-      "The page reached only the testnet Horizon, Friendbot, itself and the hosts named above (`requests.txt`); nothing else was allowed.",
+      `The page's requests went to ${originsOf(story.traffic.requests)
+        .map((origin) => `\`${origin}\``)
+        .join(", ")} only (\`requests.txt\`); the test refused any other host, and ${
+        story.traffic.leaks.length === 0
+          ? "the page tried none"
+          : `the page tried ${story.traffic.leaks.length}: ${story.traffic.leaks.join(", ")}`
+      }.`,
     ].map((line, i) => `${i + 1}. ${line}`),
     "",
     "## Run",
@@ -454,8 +479,8 @@ test.describe("the demo sponsor", () => {
     const screenshots = [...(ready ? [ready] : []), await shot(page, "page-receipt.png")];
     recordRun({
       label: "e6-page-demo",
-      title: "The hosted page's execute path: a close with the demo sponsor",
-      what: "A fresh messy fixture closed from the built page (`vite preview` at http://127.0.0.1:4173, driven by Playwright in Chromium). The wallet is an emulated Varial extension: the test answers the extension's own messages and signs each inner transaction with the fixture account's key in the test's process; the page carries no test hook. The fee sponsor is the page's demo sponsor: a throwaway key made in a worker of the page, funded by Friendbot, signing each fee bump under the sponsor policy (decision I2-06).",
+      title: "The page's execute path: a close with the demo sponsor",
+      what: `A fresh messy fixture closed from the page: ${WHERE}. The wallet is an emulated Varial extension: the test answers the extension's own messages and signs each inner transaction with the fixture account's key in the test's process; the page carries no test hook. The fee sponsor is the page's demo sponsor: a throwaway key made in a worker of the page, funded by Friendbot, signing each fee bump under the sponsor policy (decision I2-06).`,
       checks: [
         "The page planned the close (`plan.txt`), started the demo sponsor, connected the wallet, took the typed confirmation and ran the close; the receipt says CLOSED (`page-receipt.png`, `receipt.txt`).",
         "The wallet signed each inner transaction (`wallet-signatures.json`, the inner hashes of `report.json`), and the demo sponsor signed each fee bump: its audit log lists one signature per transaction (`audit-log.txt`).",
@@ -591,8 +616,8 @@ test.describe("the reader's sponsor process", () => {
       const screenshots = [...(ready ? [ready] : []), await shot(page, "page-receipt.png")];
       recordRun({
         label: "e6-page-serve",
-        title: "The hosted page's execute path: a close with the reader's sponsor process",
-        what: `A fresh messy fixture closed from the built page (\`vite preview\` at ${PAGE_ORIGIN}, driven by Playwright in Chromium), with the fee sponsor the pilot guide's step 4b describes: \`dustin sponsor serve\`, started by the test on a free loopback port with the fixture's fee sponsor key in its environment only and this page's origin allowed (\`--allow-origin ${PAGE_ORIGIN}\`). The page reached it across origins: the preflight of \`POST /sign\` and the CORS answers are the server's own. The wallet is an emulated Varial extension: the test answers the extension's own messages and signs each inner transaction with the fixture account's key in the test's process; the page carries no test hook.`,
+        title: "The page's execute path: a close with the reader's sponsor process",
+        what: `A fresh messy fixture closed from the page: ${WHERE}. The fee sponsor is the one the pilot guide's step 4b uses: \`dustin sponsor serve\`, started by the test on a free loopback port with the fixture's fee sponsor key in its environment only and this page's origin allowed (\`--allow-origin ${PAGE_ORIGIN}\`). The page reached it across origins, so the browser's CORS checks ran against the server's own answers. The wallet is an emulated Varial extension: the test answers the extension's own messages and signs each inner transaction with the fixture account's key in the test's process; the page carries no test hook.`,
         checks: [
           "The page planned the close (`plan.txt`), connected to the sponsor process at its loopback URL, connected the wallet, took the typed confirmation and ran the close; the receipt says CLOSED (`page-receipt.png`, `receipt.txt`).",
           "The sponsor process signed each fee bump under its policy and wrote each one to its audit log before answering: every fee bump hash of `report.json` is a `signed` line of `audit-log.jsonl`; `serve.txt` shows its start-up text and one line per decision.",
@@ -694,8 +719,8 @@ test.describe("a change after the plan", () => {
     recordRun({
       label: "e6-page-drift",
       title:
-        "The hosted page's execute path: the account changed after the plan, the close stopped before signing, then closed",
-      what: 'SOW Deliverable 1 asks the page to refuse when the account changed since the plan. A fresh messy fixture was planned on the built page (`vite preview` at http://127.0.0.1:4173, driven by Playwright in Chromium) and the demo sponsor connected; then the test changed the account on the ledger (its issuer sent 0.0000002 more DUSTB, `setup.json`). The close read the account again and planned again before signing, found a plan other than the one approved, and stopped with `PLAN_CHANGED` before the wallet was asked for anything. After "Plan again" the page planned from the ledger as it was, and the second close ran to the end. The wallet is an emulated Varial extension, signing in the test\'s process; the page carries no test hook.',
+        "The page's execute path: the account changed after the plan, the close stopped before signing, then closed",
+      what: `The SOW's week-2 plan says the page refuses to run if the account changed since the plan. A fresh messy fixture was planned on the page (${WHERE}) and the demo sponsor connected; then the test changed the account on the ledger (its issuer sent 0.0000002 more DUSTB, \`setup.json\`). The close read the account again and planned again before signing, found a plan other than the one approved, and stopped with \`PLAN_CHANGED\` before the wallet was asked for anything. After "Plan again" the page planned from the ledger as it was, and the second close ran to the end. The wallet is an emulated Varial extension, signing in the test's process; the page carries no test hook.`,
       checks: [
         `The payment of \`setup.json\` (\`${paymentHash}\`) changed the account after the plan of \`plan.txt\`.`,
         `The first close stopped before anything was signed or submitted: \`report-stopped.json\` has status \`${stopped.report.status}\`, stop \`${stopped.report.stop?.code ?? "none"}\` and no submitted transaction; the wallet had signed ${signedBeforeReplan} transactions at that point, and the first demo sponsor's audit log held ${stopped.audit.length} decisions (\`page-stopped.png\`, \`receipt-stopped.txt\`, \`audit-log-stopped.json\`).`,
