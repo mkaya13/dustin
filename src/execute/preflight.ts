@@ -44,7 +44,7 @@ function memoRequired(account: HorizonAccount): boolean {
  */
 export async function mergePreflight(
   reader: LedgerReader,
-  plan: ClosePlan,
+  plan: Pick<ClosePlan, "account" | "destination" | "memo">,
   options: {
     mergeOnly: boolean;
     /** Reads the account; the executor waits out a Horizon behind its own transactions (E4). */

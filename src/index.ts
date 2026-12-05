@@ -54,6 +54,9 @@ export type { ResultCodes } from "./execute/result-codes.js";
 // Read-only proof that a closed account is gone (AC-E2-S4-1).
 export { verifyClosed } from "./execute/verify.js";
 export type { ClosedVerification, VerifyClosedOptions } from "./execute/verify.js";
+// The unsigned-XDR export of the second Instaward (decision I2-08, story E6-S3): a signing bundle
+// for a signer elsewhere, checked against the ledger and submitted in the sponsor's fee bumps.
+export * from "./bundle/index.js";
 export { keypairSigner } from "./sponsor/signer.js";
 export type { Signer } from "./sponsor/signer.js";
 
