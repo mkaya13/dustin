@@ -160,6 +160,18 @@ describe("describeError", () => {
     );
   });
 
+  it("titles a sponsor refused for its limits by the limits, and any other invalid option as before", () => {
+    const limits = new DustinError("CONFIG_INVALID", "The sponsor's cap per operation is 99.", {
+      stage: "sponsor",
+      details: { sponsorLimit: "maxBaseFeeStroops" },
+    });
+    expect(describeError(limits).title).toBe("The sponsor's limits do not allow a close");
+    const body = new DustinError("CONFIG_INVALID", "Not a fee bump; nothing was signed.", {
+      stage: "sponsor",
+    });
+    expect(describeError(body).title).toBe("An option is not valid");
+  });
+
   it("describes any other error as unexpected, with its message", () => {
     expect(describeError(new TypeError("boom"))).toMatchObject({
       code: null,

@@ -399,6 +399,72 @@ test("your sponsor process: a sponsor switched off, or on another network, is re
   await expect(closeButton(page)).toBeDisabled();
 });
 
+test("your sponsor process: the budget is what is left of its day when that is less, a plan over it cannot run, and a spent day or a cap below the minimum bid is refused", async ({
+  page,
+}) => {
+  const day = 100_000_000;
+  let info = sponsorInfo({ spentInWindowStroops: day - 1_000_000 });
+  const traffic = await serveNetworks(page, {
+    horizon: { recorded },
+    sponsorProcess: () => Promise.resolve({ status: 200, body: info }),
+  });
+  await planExample(page);
+  await openPanel(page);
+  await page.getByLabel("Your sponsor process.").check();
+  const connect = page.getByRole("button", { name: "Connect to the sponsor process" });
+  const another = page.getByRole("button", { name: "Choose another sponsor" });
+  const summary = page.locator("#close-summary");
+  const why = page.locator("#close-why");
+
+  // 0.1 XLM left of its day, less than its per-close budget of 0.2 XLM: the plan is made within it.
+  await connect.click();
+  await expect(sponsorStatus(page)).toContainText("Connected: your sponsor process");
+  await expect(summary).toContainText(
+    "(9,900 stroops per operation), within what is left of its budget for the day, 0.1000000 XLM.",
+  );
+  await expect(why).toHaveText("Step 2 first: connect the wallet that holds the account.");
+
+  // 0.0001 XLM left: the plan's bids are over it, and the button stays off, saying why.
+  await another.click();
+  info = sponsorInfo({ spentInWindowStroops: day - 1_000 });
+  await connect.click();
+  await expect(sponsorStatus(page)).toContainText("Connected: your sponsor process");
+  await expect(summary).toContainText(
+    "are over what is left of its budget for the day, 0.0001000 XLM: this sponsor cannot pay for the close.",
+  );
+  await expect(why).toContainText("over the sponsor's budget of 0.0001000 XLM for this close");
+  await expect(closeButton(page)).toBeDisabled();
+
+  // Its day spent: refused before anything is planned with it.
+  await another.click();
+  info = sponsorInfo({ spentInWindowStroops: day });
+  await connect.click();
+  const alert = sponsorStatus(page).getByRole("alert");
+  await expect(alert).toContainText("Over the sponsor's budget");
+  await expect(alert).toContainText("The sponsor has spent its budget for the day");
+  await expect(alert).toContainText("as earlier bids leave the sponsor's window of 24 hours");
+  await expect(page.locator("#sponsor-details")).toBeEmpty();
+
+  // A cap per transaction that leaves less than the network's minimum bid: refused, in words.
+  info = sponsorInfo({
+    limits: {
+      maxBaseFeeStroops: 10_000,
+      maxFeePerTransactionStroops: 5_000,
+      perCloseBudgetStroops: 2_000_000,
+      perDayBudgetStroops: day,
+      windowSeconds: 86_400,
+    },
+  });
+  await connect.click();
+  await expect(alert).toContainText("The sponsor's limits do not allow a close");
+  await expect(alert).toContainText(
+    "The sponsor's cap per transaction of 5,000 stroops allows at most 49 stroops per operation",
+  );
+  await expect(closeButton(page)).toBeDisabled();
+  expect(traffic.horizon.map((r) => r.method())).toEqual(traffic.horizon.map(() => "GET"));
+  expect(traffic.leaks).toEqual([]);
+});
+
 test("Close the account waits for the sponsor, the wallet and the typed confirmation", async ({
   page,
 }) => {
@@ -413,17 +479,22 @@ test("Close the account waits for the sponsor, the wallet and the typed confirma
   await expect(why).toHaveText("Step 2 first: connect the wallet that holds the account.");
   await connectVarial(page);
   const tail = messy.destination.slice(-4);
-  await expect(why).toHaveText(
-    `Type the last 4 characters of the destination (${tail}) to confirm.`,
-  );
+  // The hint does not give the answer away: the destination is in full in the summary above it.
+  await expect(why).toHaveText("Type the last 4 characters of the destination to confirm.");
+  await expect(page.locator("#close-summary")).toContainText(messy.destination);
   const typed = page.getByLabel("Type the last 4 characters of the destination to confirm");
   await typed.fill(tail.toLowerCase() === tail ? "ZZZZ" : tail.toLowerCase());
   await expect(closeButton(page)).toBeDisabled();
+  // Pasted with spaces around it, the tail keeps its four characters, and the comparison trims.
+  await typed.fill(` ${tail} `);
+  await expect(typed).toHaveValue(` ${tail} `);
+  await expect(closeButton(page)).toBeEnabled();
   await typed.fill(tail);
   await expect(closeButton(page)).toBeEnabled();
   await expect(why).toHaveText(
     "Your wallet will ask you to sign each transaction; the sponsor signs the fee bumps.",
   );
+  await expect(page.locator("#gate-plan-again")).toBeHidden();
   // Nothing was signed or submitted on the way here.
   expect(traffic.horizon.map((r) => r.method())).toEqual(traffic.horizon.map(() => "GET"));
 });
@@ -488,6 +559,133 @@ test("a drift stops the close before anything is signed, and offers to plan agai
   await expect(openButton(page)).toBeVisible();
 });
 
+test("an account changed between the plan on the page and the sponsor's plan: the close does not run, and planning again is offered", async ({
+  page,
+}) => {
+  const world = fakeTestnet();
+  const traffic = await serveNetworks(page, { horizon: { ledger: world.ledger } });
+  const wallet = await installVarial(page, {
+    address: world.holder.publicKey(),
+    keypair: world.holder,
+  });
+  await planAccount(page, world.holder.publicKey(), world.destination);
+  // The account changes after the reader read the plan, before the sponsor's plan is made.
+  world.account.data = {
+    ...world.account.data,
+    "dustin.later": Buffer.from("drift").toString("base64"),
+  };
+  world.account.subentry_count += 1;
+  await openPanel(page);
+  await startDemoSponsor(page);
+  await expect(page.locator("#sponsor-details")).toContainText(
+    "The account changed since the plan above was made, so the close will not run: plan again to see what it would do now.",
+  );
+  await connectVarial(page);
+  await page
+    .getByLabel("Type the last 4 characters of the destination to confirm")
+    .fill(world.destination.slice(-4));
+  await expect(closeButton(page)).toBeDisabled();
+  await expect(page.locator("#close-why")).toHaveText(
+    "The account changed since the plan above was made: plan again to see what the close would do now.",
+  );
+  const again = page.getByRole("button", { name: "Plan again" });
+  await expect(again).toBeVisible();
+  expect(wallet.signed).toEqual([]);
+  expect(world.ledger.submissions).toEqual([]);
+  expect(traffic.horizon.filter((r) => r.method() === "POST")).toEqual([]);
+
+  // Planning again shows the account as it is now, with its new data entry, and offers the panel.
+  await again.click();
+  await expect(page.locator("#result .status-word")).toHaveText("CLOSABLE");
+  await expect(page.locator("#result")).toContainText("dustin.later");
+  await expect(openButton(page)).toBeVisible();
+});
+
+test("a close that fails before its first report leaves the panel usable: nothing signed, and the button works again", async ({
+  page,
+}) => {
+  test.slow();
+  const world = fakeTestnet();
+  const { traffic, wallet } = await readyToClose(page, world);
+  // Horizon answers 503 to the run's first reads: the executor's check of the testnet retries
+  // three times, then gives up before the run starts.
+  let failing = true;
+  await page.route(
+    (url) => url.hostname === "horizon-testnet.stellar.org",
+    (route) =>
+      failing
+        ? route.fulfill({ status: 503, contentType: "application/json", body: "{}" })
+        : route.fallback(),
+  );
+  await closeButton(page).click();
+  const receipt = page.locator("#receipt");
+  await expect(receipt.getByRole("alert")).toContainText("Horizon could not be reached", {
+    timeout: 30_000,
+  });
+  await expect(page.locator("#run-status")).toHaveText(
+    "The close did not start: nothing was signed or submitted.",
+  );
+  await expect(receipt).toContainText("Press “Close the account” to try again, or plan again");
+  await expect(receipt.getByRole("button", { name: "Plan again" })).toBeVisible();
+  expect(wallet.signed).toEqual([]);
+  expect(world.ledger.submissions).toEqual([]);
+  // Not finished: the gate is as before the press, and the form is unlocked.
+  await expect(closeButton(page)).toBeEnabled();
+  await expect(page.locator("#close-why")).toHaveText(
+    "Your wallet will ask you to sign each transaction; the sponsor signs the fee bumps.",
+  );
+  await expect(page.getByLabel("Account to close")).toBeEnabled();
+
+  // Horizon is back: the same panel closes the account.
+  failing = false;
+  await closeButton(page).click();
+  await expect(page.locator("#run-status")).toContainText("CLOSED: The account is closed", {
+    timeout: 30_000,
+  });
+  expect(world.ledger.accounts.has(world.holder.publicKey())).toBe(false);
+  expect(traffic.leaks).toEqual([]);
+});
+
+test("the form is locked while a close runs, and unlocked with its status cleared once it ends", async ({
+  page,
+}) => {
+  const world = fakeTestnet();
+  await readyToClose(page, world);
+  // Horizon holds its answers until the test lets them go: the close stays running meanwhile.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.hostname === "horizon-testnet.stellar.org",
+    async (route) => {
+      await held;
+      await route.fallback();
+    },
+  );
+  const controls = [
+    page.getByLabel("Account to close"),
+    page.getByLabel(/^Destination \(/),
+    page.getByRole("textbox", { name: "Fee sponsor (G..., optional)" }),
+    page.locator("#partial"),
+    page.locator("#prefer-destination"),
+    page.getByRole("button", { name: "Load the example account" }),
+    planButton(page),
+  ];
+  await closeButton(page).click();
+  for (const control of controls) await expect(control).toBeDisabled();
+  await expect(page.locator("#status")).toHaveText(
+    "A close is running in the panel below; the form is locked until it ends.",
+  );
+  release();
+  await expect(page.locator("#run-status")).toContainText("CLOSED: The account is closed", {
+    timeout: 30_000,
+  });
+  for (const control of controls) await expect(control).toBeEnabled();
+  await expect(page.locator("#status")).toHaveText("");
+  await expect(page.getByLabel("Account to close")).toHaveValue(world.holder.publicKey());
+});
+
 test("closes the account: the wallet signs each transaction, the demo sponsor its fee bump, and the ledger applies them", async ({
   page,
 }) => {
@@ -544,6 +742,10 @@ test("a wallet that declines to sign stops the close in plain words, with nothin
     "ABORTED: Stopped before anything was submitted.",
   );
   await expect(receipt).toContainText("No transaction was submitted.");
+  // The row asked of the wallet no longer waits for it: the close ended before it was sent.
+  const row = page.locator("#run-rows li").first();
+  await expect(row).toHaveAttribute("data-state", "unsent");
+  await expect(row).toContainText("not submitted: the close ended before it was sent");
   expect(wallet.signed).toEqual([]);
   expect(world.ledger.submissions).toEqual([]);
   expect(world.ledger.accounts.has(world.holder.publicKey())).toBe(true);

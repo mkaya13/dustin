@@ -1,7 +1,12 @@
 import { DustinError } from "@mkaya13/stellar-dustin";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkerNotice, WorkerRequest } from "../src/execute/worker-protocol";
 import {
+  SETUP_WORST_CASE_MS,
+  type WorkerNotice,
+  type WorkerRequest,
+} from "../src/execute/worker-protocol";
+import {
+  DEFAULT_SETUP_TIMEOUT_MS,
   rebuildError,
   workerSponsorTransport,
   type WorkerPort,
@@ -86,6 +91,35 @@ describe("workerSponsorTransport", () => {
     await vi.advanceTimersByTimeAsync(4999);
     worker.answer({ id: worker.last().id, ok: true, result: { sponsor: "GSPONSOR" } });
     await expect(setup).resolves.toEqual({ sponsor: "GSPONSOR" });
+  });
+
+  it("waits for the setup longer than the worker's worst case, so the worker's own error comes first", async () => {
+    vi.useFakeTimers();
+    const worker = new FakeWorker();
+    const transport = workerSponsorTransport(worker);
+    const setup = transport.setup().catch((e: unknown) => e);
+    // The worker's longest setup has passed, and the page is still waiting for its answer.
+    await vi.advanceTimersByTimeAsync(SETUP_WORST_CASE_MS);
+    worker.answer({
+      id: worker.last().id,
+      ok: false,
+      error: {
+        code: "FRIENDBOT_FAILED",
+        message: "Friendbot answered, but Horizon did not show GSPONSOR within 60 s.",
+        remedy: "Wait a minute and choose the demo sponsor again.",
+      },
+    });
+    await expect(setup).resolves.toMatchObject({
+      code: "FRIENDBOT_FAILED",
+      remedy: "Wait a minute and choose the demo sponsor again.",
+    });
+    // Without any answer, the page gives up after its own wait, and says how long it waited.
+    const silent = transport.setup().catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(DEFAULT_SETUP_TIMEOUT_MS);
+    await expect(silent).resolves.toMatchObject({
+      code: "SPONSOR_UNREACHABLE",
+      message: `The demo sponsor in this tab did not answer within ${Math.round(DEFAULT_SETUP_TIMEOUT_MS / 1000)} s (setup).`,
+    });
   });
 
   it("rebuilds the worker's refusal as the DustinError of its code, with the guard and the remedy", async () => {

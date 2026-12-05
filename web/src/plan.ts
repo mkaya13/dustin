@@ -100,6 +100,11 @@ function titleOf(error: DustinError): string {
   if (error.code === "SPONSOR_POLICY_REFUSED" && typeof guard === "string") {
     return `${title}: ${Object.hasOwn(GUARDS, guard) ? GUARDS[guard as SponsorGuard] : guard}`;
   }
+  // The execute panel refuses a sponsor whose caps leave less than the network's minimum bid
+  // (src/execute/run.ts `sponsorFeeLimits()`): its limits are the option at fault, not the reader's.
+  if (error.code === "CONFIG_INVALID" && typeof error.details?.sponsorLimit === "string") {
+    return "The sponsor's limits do not allow a close";
+  }
   return title;
 }
 

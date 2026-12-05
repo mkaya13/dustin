@@ -9,8 +9,12 @@ import {
 import { Keypair } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { demoSponsor, FRIENDBOT_URL, toWorkerError } from "../src/execute/demo-sponsor";
-import type { WorkerMessage } from "../src/execute/worker-protocol";
-import { workerSponsorTransport } from "../src/execute/worker-transport";
+import {
+  SETUP_TIMINGS,
+  SETUP_WORST_CASE_MS,
+  type WorkerMessage,
+} from "../src/execute/worker-protocol";
+import { DEFAULT_SETUP_TIMEOUT_MS, workerSponsorTransport } from "../src/execute/worker-transport";
 
 const HORIZON = "https://horizon-testnet.stellar.org";
 // A secret seed in the clear: the letter S and 55 base32 characters (the CI scan's pattern).
@@ -276,6 +280,52 @@ describe("demoSponsor (the inside of the worker)", () => {
       ok: false,
       error: { code: "FRIENDBOT_FAILED", message: /Horizon did not show G[A-Z2-7]{55} within 5 s/ },
     });
+  });
+
+  it("answers its setup within SETUP_WORST_CASE_MS even when every request takes its whole timeout, before the page gives up", async () => {
+    let clock = 0;
+    let reads = 0;
+    const posted: WorkerMessage[] = [];
+    // How long each request takes, in order: Friendbot and the read after it, three times (the
+    // third read finds the account funded after all), then the reads of the wait for Horizon, the
+    // last of them begun just before the deadline.
+    const { requestTimeoutMs: full } = SETUP_TIMINGS;
+    const durations = [full, full, full, full, full, full, full, full - 1_001, full];
+    const sponsor = demoSponsor({
+      newSigner: () => keypairSigner(Keypair.random()),
+      post: (m) => posted.push(m),
+      fetch: (url) => {
+        clock += durations.shift() ?? full;
+        if (url.startsWith(FRIENDBOT_URL)) {
+          return Promise.reject(new DOMException("The operation timed out.", "TimeoutError"));
+        }
+        reads++;
+        return Promise.resolve(new Response("", { status: reads === 3 ? 200 : 404 }));
+      },
+      sleep: (ms) => {
+        clock += ms;
+        return Promise.resolve();
+      },
+      now: () => clock,
+      createService: (options) => new FakeService(options),
+    });
+    await sponsor.handle({ id: 1, type: "setup" });
+    expect(posted.at(-1)).toMatchObject({
+      id: 1,
+      ok: false,
+      error: {
+        code: "FRIENDBOT_FAILED",
+        message: /Horizon did not show G[A-Z2-7]{55} within 60 s/,
+      },
+    });
+    expect(durations).toEqual([]);
+    // 186 s to fund (three tries of 30 + 30 s, 2 + 4 s of pauses), then 60 s of waiting, a pause
+    // and a last read of 30 s begun 1 ms before the deadline.
+    expect(clock).toBe(276_999);
+    expect(SETUP_WORST_CASE_MS).toBe(277_000);
+    expect(clock).toBeLessThanOrEqual(SETUP_WORST_CASE_MS);
+    // The page waits longer than that, so the worker's own error reaches the reader.
+    expect(DEFAULT_SETUP_TIMEOUT_MS).toBeGreaterThan(SETUP_WORST_CASE_MS);
   });
 
   it("never posts the key's secret: progress, answers and audit records carry the public key only", async () => {

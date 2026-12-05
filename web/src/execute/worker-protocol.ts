@@ -40,6 +40,39 @@ export interface SetupResult {
   sponsor: string;
 }
 
+/**
+ * The timings of the worker's setup (demo-sponsor.ts), here so that the page's wait for the setup
+ * (worker-transport.ts) is derived from the same figures and outlasts it: the worker's own error,
+ * such as FRIENDBOT_FAILED with its remedy, must reach the reader before the page gives up.
+ */
+export const SETUP_TIMINGS = {
+  /** Requests to Friendbot, each followed, when it fails, by a read of the account. */
+  friendbotTries: 3,
+  /** The longest one request to Friendbot or Horizon may take. */
+  requestTimeoutMs: 30_000,
+  /** The pause before the n-th try again of Friendbot: 2 s, then 4 s. */
+  friendbotPauseMs: 2_000,
+  /** How long the worker waits for Horizon to show the funded account. */
+  fundedTimeoutMs: 60_000,
+  /** The pause between two reads of the account while it waits. */
+  shownPollMs: 1_000,
+} as const;
+
+/**
+ * The longest the worker's setup can take before it answers, with the default timings: every try
+ * of Friendbot and the read after it take their whole timeout, with the pauses between (the last
+ * read may still find the account funded); then the wait for Horizon runs to its deadline, and its
+ * last read, begun just before it after a pause, takes its whole timeout. 277 s.
+ */
+export const SETUP_WORST_CASE_MS = (() => {
+  const t = SETUP_TIMINGS;
+  let pauses = 0;
+  for (let retry = 1; retry < t.friendbotTries; retry++) pauses += t.friendbotPauseMs * retry;
+  const funding = t.friendbotTries * 2 * t.requestTimeoutMs + pauses;
+  const shown = t.fundedTimeoutMs + t.shownPollMs + t.requestTimeoutMs;
+  return funding + shown;
+})();
+
 export function isWorkerReply(message: unknown): message is WorkerReply {
   if (typeof message !== "object" || message === null) return false;
   const m = message as { id?: unknown; ok?: unknown };
