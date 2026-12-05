@@ -612,6 +612,41 @@ describe("info() and construction", () => {
     });
   });
 
+  it("refuses limits that do not fit together, naming them: a cap per operation below the network's minimum bid, a cap per fee bump below the least a fee bump bids, a per-close budget above the per-day budget", () => {
+    const signer = keypairSigner(sponsor);
+    const cases: Array<[Partial<SponsorLimits>, string]> = [
+      [
+        { maxBaseFeeStroops: 99 },
+        "The sponsor limit maxBaseFeeStroops (99 stroops) is below 100 stroops, the network's minimum bid per operation, so the sponsor would refuse every fee bump.",
+      ],
+      [
+        { maxFeePerTransactionStroops: 199 },
+        "The sponsor limit maxFeePerTransactionStroops (199 stroops) is below 200 stroops, the least a fee bump bids (100 for its one operation and 100 for the fee bump itself), so the sponsor would refuse every fee bump.",
+      ],
+      [
+        { perCloseBudgetStroops: 1001, perDayBudgetStroops: 1000 },
+        "The sponsor limit perCloseBudgetStroops (1001 stroops) is above perDayBudgetStroops (1000 stroops): no close can spend more than every close together.",
+      ],
+      [
+        { perDayBudgetStroops: 1_000_000 },
+        "The sponsor limit perCloseBudgetStroops (2000000 stroops, its default) is above perDayBudgetStroops (1000000 stroops): no close can spend more than every close together.",
+      ],
+    ];
+    for (const [limits, message] of cases) {
+      expect(() => createSponsorService({ signer, limits })).toThrow(
+        expect.objectContaining({ code: "CONFIG_INVALID", stage: "config", message }),
+      );
+    }
+    // At the edges they fit: the least that signs a fee bump, a close that may spend the whole day.
+    const edge = {
+      maxBaseFeeStroops: 100,
+      maxFeePerTransactionStroops: 200,
+      perCloseBudgetStroops: 200,
+      perDayBudgetStroops: 200,
+    };
+    expect(() => createSponsorService({ signer, limits: edge })).not.toThrow();
+  });
+
   it("holds no secret a serialiser could reach", async () => {
     const { service } = setup();
     expect(JSON.stringify(service)).not.toContain(sponsor.secret());

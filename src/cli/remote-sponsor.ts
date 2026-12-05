@@ -1,3 +1,4 @@
+import { MIN_BASE_FEE } from "../config/fees.js";
 import { DustinError } from "../errors/dustin-error.js";
 import { MAX_OPERATIONS } from "../plan/grouping.js";
 import type { SponsorInfo, SponsorTransport } from "../sponsor/protocol.js";
@@ -72,7 +73,10 @@ export interface RemoteFeeLimits {
  * budget within the sponsor's per-close budget and what is left of its per-day budget. The
  * per-close budget also counts the account's bids of an earlier run, which the info does not show,
  * so the sponsor may still refuse a later fee bump (SPONSOR_POLICY_REFUSED). `baseFee` (--base-fee)
- * may only lower the cap: a higher one is refused (CONFIG_INVALID).
+ * may only lower the cap: a higher one is refused (CONFIG_INVALID). A sponsor whose limits leave a
+ * cap below the network's minimum bid (100 stroops per operation) for the run's largest transaction
+ * is refused too (CONFIG_INVALID), naming the limits its operator must raise: no fee bump of the
+ * run could be both valid and within them.
  */
 export function remoteFeeLimits(
   remote: Pick<RemoteSponsor, "url" | "info">,
@@ -84,6 +88,26 @@ export function remoteFeeLimits(
     limits.maxBaseFeeStroops,
     Math.floor(limits.maxFeePerTransactionStroops / (largestOpCount + 1)),
   );
+  if (cap < MIN_BASE_FEE) {
+    const raise: string[] = [];
+    if (limits.maxBaseFeeStroops < MIN_BASE_FEE) {
+      raise.push(`--max-base-fee to at least ${MIN_BASE_FEE}`);
+    }
+    const leastFeeBump = (largestOpCount + 1) * MIN_BASE_FEE;
+    if (limits.maxFeePerTransactionStroops < leastFeeBump) {
+      raise.push(
+        `--max-fee-per-tx to at least ${leastFeeBump} (${largestOpCount + 1} × ${MIN_BASE_FEE})`,
+      );
+    }
+    throw new DustinError(
+      "CONFIG_INVALID",
+      `The sponsor at ${remote.url} cannot pay the network's minimum bid of ${MIN_BASE_FEE} stroops per operation for the run's largest transaction, of ${largestOpCount} operations: its limits (${limits.maxBaseFeeStroops} stroops per operation, ${limits.maxFeePerTransactionStroops} stroops per fee bump, which bids for those operations and itself) allow at most ${cap} stroops per operation; nothing was signed.`,
+      {
+        stage: "config",
+        remedy: `The sponsor's operator must raise ${raise.join(" and ")} (dustin sponsor serve), or use another sponsor.`,
+      },
+    );
+  }
   if (baseFee !== undefined && baseFee > cap) {
     throw new DustinError(
       "CONFIG_INVALID",

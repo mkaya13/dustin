@@ -652,12 +652,35 @@ describe("S-HTTP sponsor server", () => {
       [["--port", "70000"], "--port must be a whole number from 0 to 65535"],
       [["--per-close-budget", "0"], "--per-close-budget must be a positive whole number"],
       [["--max-fee-per-tx", "1e6"], "--max-fee-per-tx must be a positive whole number"],
+      // Limits that do not fit together, the flags named.
+      [
+        ["--max-base-fee", "99"],
+        "The sponsor limit --max-base-fee (99 stroops) is below 100 stroops, the network's minimum bid per operation",
+      ],
+      [
+        ["--max-fee-per-tx", "150"],
+        "The sponsor limit --max-fee-per-tx (150 stroops) is below 200 stroops, the least a fee bump bids",
+      ],
+      [
+        ["--per-day-budget", "1000000"],
+        "The sponsor limit --per-close-budget (2000000 stroops, its default) is above --per-day-budget (1000000 stroops)",
+      ],
     ];
     for (const [args, words] of cases) {
       const r = await dustin(["sponsor", "serve", ...args], { env, signals: new FakeSignals() });
       expect(r.code, args.join(" ")).toBe(2);
       expect(flat(r.err)).toContain(words);
     }
+    // Checked before the secret is asked for.
+    const early = await dustin(["sponsor", "serve", "--per-close-budget", "200000000"], {
+      env: {},
+      signals: new FakeSignals(),
+    });
+    expect(early.code).toBe(2);
+    expect(flat(early.err)).toContain(
+      "--per-close-budget (200000000 stroops) is above --per-day-budget (100000000 stroops, its default)",
+    );
+    expect(early.err).not.toContain("MISSING_SPONSOR_SECRET");
     // With --allow-remote it starts, and says what that means.
     const remote = await serve(["--host", "0.0.0.0", "--allow-remote"]);
     const r = await remote.stop();

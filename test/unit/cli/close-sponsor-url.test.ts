@@ -1,10 +1,15 @@
 import { describe, expect, it, afterEach } from "vitest";
 import type { CloseReport } from "../../../src/execute/report.js";
+import { remoteFeeLimits } from "../../../src/cli/remote-sponsor.js";
 import { startSponsorServer, type RunningSponsorServer } from "../../../src/cli/sponsor-server.js";
 import { DustinError } from "../../../src/errors/dustin-error.js";
-import type { SponsorAuditRecord, SponsorTransport } from "../../../src/sponsor/protocol.js";
+import type {
+  SponsorAuditRecord,
+  SponsorInfo,
+  SponsorTransport,
+} from "../../../src/sponsor/protocol.js";
 import { httpSponsorTransport } from "../../../src/sponsor/remote.js";
-import { createSponsorService } from "../../../src/sponsor/service.js";
+import { DEFAULT_SPONSOR_LIMITS, createSponsorService } from "../../../src/sponsor/service.js";
 import { keypairSigner } from "../../../src/sponsor/signer.js";
 import {
   dustin,
@@ -188,6 +193,77 @@ describe("close --sponsor-url", () => {
     });
     expect(spent.code).toBe(3);
     expect(spent.err).toContain("SPONSOR_BUDGET_EXCEEDED");
+    expect(w.ledger.submissions).toHaveLength(0);
+  });
+
+  it("close --sponsor-url: a sponsor whose limits cannot pay the network's minimum bid for the largest transaction is refused before Horizon is read, naming the limits its operator must raise (CONFIG_INVALID, exit 2)", async () => {
+    const w = zeroSpendableWorld();
+    let reads = 0;
+    const counting: typeof w.ledger.fetch = (url, init) => {
+      reads += 1;
+      return w.ledger.fetch(url, init);
+    };
+    const publishing = (limits: Partial<SponsorInfo["limits"]>) => ({
+      transport: () => ({
+        info: () =>
+          Promise.resolve(
+            sponsorInfoOf(w.sponsor, { limits: { ...DEFAULT_SPONSOR_LIMITS, ...limits } }),
+          ),
+        sign: () => Promise.reject(new Error("never asked")),
+      }),
+    });
+    // 10,000 stroops per fee bump of 100 operations and itself: at most 99 per operation.
+    const perTx = await closeRemote(w, publishing({ maxFeePerTransactionStroops: 10_000 }), [], {
+      fetch: counting,
+    });
+    expect(perTx.code).toBe(2);
+    expect(flat(perTx.err)).toContain(
+      `CONFIG_INVALID: The sponsor at ${URL_} cannot pay the network's minimum bid of 100 stroops per operation for the run's largest transaction, of 100 operations: its limits (10000 stroops per operation, 10000 stroops per fee bump, which bids for those operations and itself) allow at most 99 stroops per operation; nothing was signed.`,
+    );
+    expect(flat(perTx.err)).toContain(
+      "The sponsor's operator must raise --max-fee-per-tx to at least 10100 (101 × 100) (dustin sponsor serve), or use another sponsor.",
+    );
+    // A sponsor of another make may publish a cap per operation below the minimum too.
+    const both = await closeRemote(
+      w,
+      publishing({ maxBaseFeeStroops: 50, maxFeePerTransactionStroops: 5_000 }),
+      [],
+      { fetch: counting },
+    );
+    expect(both.code).toBe(2);
+    expect(flat(both.err)).toContain(
+      "must raise --max-base-fee to at least 100 and --max-fee-per-tx to at least 10100 (101 × 100)",
+    );
+    // Neither run read Horizon.
+    expect(reads).toBe(0);
+    // At 10,100 per fee bump, a transaction of 100 operations can bid the minimum: the cap is 100.
+    expect(
+      remoteFeeLimits(
+        {
+          url: URL_,
+          info: sponsorInfoOf(w.sponsor, {
+            limits: { ...DEFAULT_SPONSOR_LIMITS, maxFeePerTransactionStroops: 10_100 },
+          }),
+        },
+        undefined,
+      ),
+    ).toEqual({ budgetStroops: 2_000_000, maxBaseFeeStroops: 100 });
+    // For a bundle, the cap is for its own largest transaction: 3 operations bid 4 × 100 at least.
+    const small = {
+      url: URL_,
+      info: sponsorInfoOf(w.sponsor, {
+        limits: { ...DEFAULT_SPONSOR_LIMITS, maxFeePerTransactionStroops: 400 },
+      }),
+    };
+    expect(remoteFeeLimits(small, undefined, 3).maxBaseFeeStroops).toBe(100);
+    expect(() => remoteFeeLimits(small, undefined, 4)).toThrow(
+      expect.objectContaining({
+        code: "CONFIG_INVALID",
+        stage: "config",
+        remedy:
+          "The sponsor's operator must raise --max-fee-per-tx to at least 500 (5 × 100) (dustin sponsor serve), or use another sponsor.",
+      }),
+    );
     expect(w.ledger.submissions).toHaveLength(0);
   });
 

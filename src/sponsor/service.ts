@@ -4,8 +4,10 @@ import {
   TransactionBuilder,
   type Transaction,
 } from "@stellar/stellar-sdk";
+import { MIN_BASE_FEE } from "../config/fees.js";
 import { TESTNET_PASSPHRASE, assertTestnetPassphrase } from "../config/network.js";
 import { DustinError } from "../errors/dustin-error.js";
+import { MAX_OPERATIONS } from "../plan/grouping.js";
 import { hashHex } from "./fee-bump.js";
 import { ALLOWED_OPERATION_SHAPES, evaluateSponsorPolicy, type CountedBids } from "./policy.js";
 import {
@@ -65,8 +67,9 @@ export interface SponsorService extends SponsorTransport {
  *
  * The details (docs/stories/6-2-sponsor-policy-service.md):
  * - Construction refuses any network but the testnet (MAINNET_REFUSED), a limit that is not a
- *   positive whole number, a restored record it cannot read (CONFIG_INVALID) and a signer
- *   without a classic G... key (INVALID_ADDRESS), all at stage "config".
+ *   positive whole number or limits that do not fit together (`resolveSponsorLimits`), a restored
+ *   record it cannot read (CONFIG_INVALID) and a signer without a classic G... key
+ *   (INVALID_ADDRESS), all at stage "config".
  * - A request that is not `{ feeBumpXdr: string }` with a transaction envelope in it is refused
  *   with CONFIG_INVALID at stage "sponsor" and audited with the guard null; while the kill switch
  *   is on every request is refused with SPONSOR_DISABLED (`details.guard` "kill-switch"), malformed
@@ -94,7 +97,7 @@ export interface SponsorService extends SponsorTransport {
 export function createSponsorService(options: SponsorServiceOptions): SponsorService {
   const networkPassphrase = options.networkPassphrase ?? TESTNET_PASSPHRASE;
   assertTestnetPassphrase(networkPassphrase);
-  const limits = resolveLimits(options.limits);
+  const limits = resolveSponsorLimits(options.limits);
   const signer = options.signer as Partial<Signer> | undefined;
   if (typeof signer?.publicKey !== "function" || typeof signer.sign !== "function") {
     throw new DustinError(
@@ -352,7 +355,29 @@ const LIMIT_NAMES: ReadonlyArray<keyof SponsorLimits> = [
   "windowSeconds",
 ];
 
-function resolveLimits(overrides: Partial<SponsorLimits> | undefined): SponsorLimits {
+/** How a message names each limit: the service's options; `dustin sponsor serve` names its flags. */
+export type SponsorLimitNames = Readonly<Record<keyof SponsorLimits, string>>;
+
+const OPTION_NAMES: SponsorLimitNames = {
+  maxBaseFeeStroops: "maxBaseFeeStroops",
+  maxFeePerTransactionStroops: "maxFeePerTransactionStroops",
+  perCloseBudgetStroops: "perCloseBudgetStroops",
+  perDayBudgetStroops: "perDayBudgetStroops",
+  windowSeconds: "windowSeconds",
+};
+
+/**
+ * The limits of a sponsor: the defaults with `overrides`, each a positive whole number, and checked
+ * against each other, since a sponsor whose limits do not fit would refuse what it was started for:
+ * the cap per operation is at least the network's minimum bid (100 stroops), the cap per fee bump at
+ * least the least a fee bump bids (200: one operation and the fee bump itself, 100 each), and the
+ * per-close budget is not above the per-day budget. Anything else is CONFIG_INVALID, the limit named
+ * as `names` says.
+ */
+export function resolveSponsorLimits(
+  overrides: Partial<SponsorLimits> | undefined,
+  names: SponsorLimitNames = OPTION_NAMES,
+): SponsorLimits {
   const limits: SponsorLimits = { ...DEFAULT_SPONSOR_LIMITS };
   for (const name of LIMIT_NAMES) {
     const value = overrides?.[name];
@@ -360,7 +385,7 @@ function resolveLimits(overrides: Partial<SponsorLimits> | undefined): SponsorLi
     if (!Number.isSafeInteger(value) || value <= 0) {
       throw new DustinError(
         "CONFIG_INVALID",
-        `The sponsor limit ${name} must be a positive whole number; got ${String(value)}.`,
+        `The sponsor limit ${names[name]} must be a positive whole number; got ${String(value)}.`,
         {
           stage: "config",
           remedy: "Leave the limit out for its default (docs/sponsor-policy.md).",
@@ -368,6 +393,30 @@ function resolveLimits(overrides: Partial<SponsorLimits> | undefined): SponsorLi
       );
     }
     limits[name] = value;
+  }
+  // The value of a limit as a message shows it, marked when it is the default.
+  const shown = (name: keyof SponsorLimits) =>
+    `${names[name]} (${limits[name]} stroops${overrides?.[name] === undefined ? ", its default" : ""})`;
+  const unfit = (message: string, remedy: string) =>
+    new DustinError("CONFIG_INVALID", message, { stage: "config", remedy });
+  if (limits.maxBaseFeeStroops < MIN_BASE_FEE) {
+    throw unfit(
+      `The sponsor limit ${shown("maxBaseFeeStroops")} is below ${MIN_BASE_FEE} stroops, the network's minimum bid per operation, so the sponsor would refuse every fee bump.`,
+      `Give ${names.maxBaseFeeStroops} at least ${MIN_BASE_FEE}, or leave it out for its default (docs/sponsor-policy.md).`,
+    );
+  }
+  const leastFeeBump = 2 * MIN_BASE_FEE;
+  if (limits.maxFeePerTransactionStroops < leastFeeBump) {
+    throw unfit(
+      `The sponsor limit ${shown("maxFeePerTransactionStroops")} is below ${leastFeeBump} stroops, the least a fee bump bids (${MIN_BASE_FEE} for its one operation and ${MIN_BASE_FEE} for the fee bump itself), so the sponsor would refuse every fee bump.`,
+      `Give ${names.maxFeePerTransactionStroops} at least ${leastFeeBump}, or leave it out for its default (docs/sponsor-policy.md); a transaction of ${MAX_OPERATIONS} operations needs ${(MAX_OPERATIONS + 1) * MIN_BASE_FEE} at the minimum bid.`,
+    );
+  }
+  if (limits.perCloseBudgetStroops > limits.perDayBudgetStroops) {
+    throw unfit(
+      `The sponsor limit ${shown("perCloseBudgetStroops")} is above ${shown("perDayBudgetStroops")}: no close can spend more than every close together.`,
+      `Lower ${names.perCloseBudgetStroops} or raise ${names.perDayBudgetStroops} (docs/sponsor-policy.md).`,
+    );
   }
   return limits;
 }

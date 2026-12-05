@@ -15,7 +15,11 @@ import { TESTNET_PASSPHRASE } from "../../config/network.js";
 import { DustinError } from "../../errors/dustin-error.js";
 import { redact } from "../../errors/redact.js";
 import type { SponsorAuditRecord, SponsorInfo, SponsorLimits } from "../../sponsor/protocol.js";
-import { auditRecordProblem } from "../../sponsor/service.js";
+import {
+  auditRecordProblem,
+  resolveSponsorLimits,
+  type SponsorLimitNames,
+} from "../../sponsor/service.js";
 import { jsonText, textOf, type Channel } from "../channel.js";
 import { ExitCode } from "../exit-codes.js";
 import { sponsorServiceFactory, sponsorTransport, type SponsorDeps } from "../remote-sponsor.js";
@@ -106,9 +110,21 @@ function parseStroops(flag: string, value: string): number {
   return n;
 }
 
-/** The limits the flags override; the service checks them against each other. */
+/** The flag of each limit, as the messages of `resolveSponsorLimits` name it. */
+const LIMIT_FLAGS: SponsorLimitNames = {
+  maxBaseFeeStroops: "--max-base-fee",
+  maxFeePerTransactionStroops: "--max-fee-per-tx",
+  perCloseBudgetStroops: "--per-close-budget",
+  perDayBudgetStroops: "--per-day-budget",
+  windowSeconds: "windowSeconds",
+};
+
+/**
+ * The limits the flags override, checked against each other and the defaults here, with the flags'
+ * names, before the secret is asked for (`resolveSponsorLimits`; the service checks them again).
+ */
 export function limitsOf(options: ServeOptions): Partial<SponsorLimits> {
-  return {
+  const overrides: Partial<SponsorLimits> = {
     ...(options.maxBaseFee !== undefined
       ? { maxBaseFeeStroops: parseStroops("--max-base-fee", options.maxBaseFee) }
       : {}),
@@ -122,6 +138,8 @@ export function limitsOf(options: ServeOptions): Partial<SponsorLimits> {
       ? { perDayBudgetStroops: parseStroops("--per-day-budget", options.perDayBudget) }
       : {}),
   };
+  resolveSponsorLimits(overrides, LIMIT_FLAGS);
+  return overrides;
 }
 
 /** True when both paths exist and are the same file (links followed). */
