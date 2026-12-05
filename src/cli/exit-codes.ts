@@ -1,3 +1,4 @@
+import type { BundleReport } from "../bundle/model.js";
 import type { DustinError } from "../errors/dustin-error.js";
 import type { CloseReport } from "../execute/report.js";
 
@@ -102,6 +103,32 @@ export function exitCodeForReport(
       // Fees that rose past the budget after the confirmation are the same refusal as the CLI's
       // own budget check before the question, and both exit 3: nothing was signed.
       return report.transactions.length > 0 ? ExitCode.STOPPED : ExitCode.NOTHING_EXECUTED;
+    default:
+      return ExitCode.STOPPED;
+  }
+}
+
+/**
+ * The exit code of a finished `dustin submit` (story E6-S3), on the rules of `exitCodeForReport`:
+ * 0 only when the bundle's merge applied (in this run or an earlier one) and Horizon no longer has
+ * the account; 4 when every transaction of a bundle without a merge applied; 5 when the run stopped
+ * or failed after it posted something, or the merge applied and the account was not verified gone.
+ * A run that stopped before it posted anything exits 3, nothing executed, except for the two codes
+ * that say why in their own exit code: an unreachable Horizon (6) and an unexpected error (1).
+ */
+export function exitCodeForBundleReport(
+  report: Pick<BundleReport, "status" | "verification" | "transactions" | "stop">,
+): ExitCode {
+  switch (report.status) {
+    case "closed":
+      return report.verification?.accountExists === false ? ExitCode.OK : ExitCode.STOPPED;
+    case "partial":
+      return ExitCode.PARTIAL;
+    case "aborted":
+      if (report.transactions.length > 0) return ExitCode.STOPPED;
+      if (report.stop?.code === "HORIZON_UNAVAILABLE") return ExitCode.HORIZON_UNREACHABLE;
+      if (report.stop?.code === "UNEXPECTED_ERROR") return ExitCode.UNEXPECTED;
+      return ExitCode.NOTHING_EXECUTED;
     default:
       return ExitCode.STOPPED;
   }

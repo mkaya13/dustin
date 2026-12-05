@@ -429,6 +429,82 @@ The package's second entry point builds the fixture accounts of this repository 
 - `recordedReader(built.recorded)` is a `LedgerReader` over the Horizon responses a build recorded, for `planClose(input, { reader })` with no network, in unit tests of your own planning code; `recordedFetch` is the same answers as a `fetch`.
 - An error these helpers throw is the `DustinError` of `@mkaya13/stellar-dustin` itself: the two entry points share one copy of each module, in ES modules and in CommonJS (`npm run check:package` checks it).
 
+## 18. Splitting the signers: a wallet and a sponsor server
+
+The two signers of section 6.1 need not live in one process (decisions I2-02 and I2-05 of the [second Instaward](instaward-2/README.md); [ADR-0008](adr/ADR-0008-split-signer-and-sponsor-policy.md)). The account's key can stay in the user's wallet, and the sponsor's key in a server you run, which signs only the fee bumps its [policy](sponsor-policy.md) allows. `executeClose` does not change: the wallet is one more account `Signer`, the server one more fee-sponsor `Signer`.
+
+```ts
+import {
+  TESTNET_PASSPHRASE,
+  connectSponsor,
+  executeClose,
+  httpSponsorTransport,
+  planClose,
+  walletSigner,
+} from "@mkaya13/stellar-dustin";
+
+// The account signs in its wallet: any SEP-43 signTransaction, such as a Stellar Wallets Kit module.
+const account = walletSigner(wallet, { address: accountAddress, networkPassphrase: TESTNET_PASSPHRASE });
+
+// The sponsor signs in its server (`dustin sponsor serve`, or your own server of the protocol).
+const { info, signer: feeSponsor } = await connectSponsor(httpSponsorTransport("http://127.0.0.1:8787"));
+
+const plan = await planClose({ account: accountAddress, destination, feeSponsor: info.sponsor });
+const report = await executeClose(plan, { account, feeSponsor }, {
+  confirm: true,
+  // The server's limits, so that no fee bump is built that its policy refuses for its fee.
+  budgetStroops: info.limits.perCloseBudgetStroops,
+  maxBaseFeeStroops: Math.min(
+    info.limits.maxBaseFeeStroops,
+    Math.floor(info.limits.maxFeePerTransactionStroops / 101), // 100 operations and the fee bump
+  ),
+});
+```
+
+- `connectSponsor(transport)` reads `GET /info` and refuses a sponsor of another network (`MAINNET_REFUSED`) or one switched off (`SPONSOR_DISABLED`); its `signer` sends each fee bump to `POST /sign` and adds the sponsor's signature only when the answer is the same fee bump. `sponsorSigner(transport, info)` is that signer alone, for a transport you already checked. A refusal arrives as the error of its code: `SPONSOR_POLICY_REFUSED` with the guard in `details.guard`, `SPONSOR_DISABLED`, or `SPONSOR_UNREACHABLE` for a server that cannot be reached or does not answer the protocol (marked retryable when it did not answer, timed out, or answered 429 or a 5xx without a refusal). As with any signer, the error ends the run with the report attached (section 11).
+- `createSponsorService({ signer })` is the same policy in your own process, for a server of your own (its `sign` and `info` are the transport; [sponsor policy](sponsor-policy.md)).
+- The executor still refuses to start unless the sponsor can spend the budget (`SPONSOR_UNDERFUNDED`, section 13), and the server counts its own budgets: what it signed for this account in the last 24 hours, and for all accounts.
+
+### 18.1 Running `dustin sponsor serve`
+
+```bash
+# The sponsor's key in DUSTIN_SPONSOR_SECRET (the environment, .env or a hidden prompt; never the command line).
+dustin sponsor serve --allow-origin https://wallet.example --audit-log sponsor-audit.jsonl --kill-switch-file sponsor-off
+```
+
+- It listens on `127.0.0.1:8787` (`--host`, `--port`; port 0 picks a free one). Another host needs `--allow-remote` and prints a warning: whoever reaches the server can have it pay for closes of their own accounts, within its budgets. On loopback, a request whose `Host` header is not a loopback name is refused, so a web page cannot reach it through a DNS name of its own.
+- Browser pages: only the exact origins given with `--allow-origin` (scheme, host and port, no path; repeat the flag for more) get CORS headers. `POST /sign` sends `Content-Type: application/json`, so a browser first sends a preflight `OPTIONS`; the server allows `GET` and `POST` with the headers `Content-Type` and `Accept`, and answers `Access-Control-Allow-Private-Network: true` when a page on the internet asks to reach the loopback address. A request from another origin is refused (403) without CORS headers. Clients that send no `Origin`, such as the CLI, need no flag.
+- Answers: `GET /info` and `POST /sign` answer 200 with the protocol's JSON (`src/sponsor/protocol.ts`). A refusal carries `{ "error": { "code", "message", "guard"?, "remedy"? } }` with status 403 (`SPONSOR_POLICY_REFUSED`, a guard of the policy), 503 (`SPONSOR_DISABLED`, the kill switch) or 400 (`CONFIG_INVALID`, a body that is not a request; `MAINNET_REFUSED`). The sponsor's own signer failing is 500 with no body, which the client reads as `SPONSOR_UNREACHABLE`. The server's own refusals use `CONFIG_INVALID`: 404 for another path, 405 for another method, 415 for a body that is not `application/json`, 413 for a body over 64 KiB.
+- `--audit-log <file>` appends one JSON line per decision, signed or refused, and flushes it to disk before the answer; a decision that cannot be written is a refusal (guard `audit-log`). At the start the file is read back, so the budgets survive a restart: a line that is not a JSON record stops the start before the secret is asked for, and a signed record the service cannot count stops it too (`CONFIG_INVALID`, exit 2). Each decision is also printed on standard error, one line each, with public data only.
+- `--kill-switch-file <file>`: while the file exists, every request is refused with `SPONSOR_DISABLED` and `GET /info` says `"enabled": false`; create it to switch the sponsor off without stopping it, delete it to switch it on.
+- The limits, in stroops: `--max-base-fee` (default 10,000 per operation), `--max-fee-per-tx` (1,000,000 per fee bump), `--per-close-budget` (2,000,000 for one account in 24 hours) and `--per-day-budget` (100,000,000 for all accounts in 24 hours). `dustin sponsor info <url>` prints what a server says about itself.
+- Ctrl-C or SIGTERM stops it after the requests in flight; a second signal exits at once. Exit 0.
+
+`dustin close <account> --to <destination> --execute --sponsor-url <url>` is the code above in the CLI: it reads only `DUSTIN_ACCOUNT_SECRET`, takes the sponsor and the limits from the server (the budget is the per-close budget, or what is left of the per-day budget when that is less, and `--base-fee` may only lower the cap), and refuses a `--sponsor` that names another account (`WRONG_SIGNER`).
+
+### 18.2 Signing elsewhere: the signing bundle
+
+When the account's key is on a device or in a tool Dustin cannot call, such as a hardware wallet, the Stellar Lab or the Stellar CLI, export the plan's transactions unsigned and submit them once they are signed (decision I2-08):
+
+```ts
+import { exportSigningBundle, planClose, submitSigningBundle } from "@mkaya13/stellar-dustin";
+
+const plan = await planClose({ account: accountAddress, destination, feeSponsor: info.sponsor });
+const bundle = await exportSigningBundle(plan, { validForSeconds: 3600 }); // JSON, no secret: store or send it
+// ...each bundle.transactions[i].xdr is signed elsewhere and comes back as .signedXdr...
+const report = await submitSigningBundle(signedBundle, feeSponsor, {
+  confirm: true,
+  budgetStroops: info.limits.perCloseBudgetStroops,
+});
+```
+
+- `exportSigningBundle(plan, options)` builds every planned transaction as the executor would (sourced by the account, fee 0, consecutive sequence numbers from the account's next one, the plan's memo) with one upper time bound: the latest ledger's close time plus `validForSeconds` (60 to 86,400; default 3,600). It refuses a plan made before the account moved on (`BUNDLE_STALE`: plan again) and, without `allowPartial`, a plan that does not end in a merge.
+- `signSigningBundle(bundle, signer)` fills in every `signedXdr` with a `Signer` of the account, a `walletSigner` for instance; `parseSigningBundle(json)` reads a bundle back and refuses one that was changed (`BUNDLE_INVALID`).
+- `checkSigningBundle(bundle)` says what a submission would do now, from the ledger: the transactions applied already (found by their inner hash, whoever submitted them) and the next one to submit.
+- `submitSigningBundle(bundle, feeSponsor, options)` checks each signed transaction (the same hash, a valid signature of the account) and the account's state, wraps each in the sponsor's fee bump and submits them in order, stopping at the first failure, then checks that the account is gone. It returns a `BundleReport` (`kind: "dustin-bundle-report"`) with the words of a close report; `onEvent`, `onReport` and `signal` work as in `executeClose`. Submitting the same bundle again continues where it stopped.
+
+The CLI's `dustin close --export-unsigned <file>` and `dustin submit <file>` are these calls; the bundle file says how to sign it in the Stellar Lab or with `stellar tx sign`.
+
 ## Appendix: the CLI as a reference integration
 
 `dustin close <account> --to <destination> --execute` uses exactly the API above. What it does, in order:
@@ -445,6 +521,7 @@ Details of the options:
 
 - Without `--execute`, `dustin close` prints the same plan as `dustin plan` and changes nothing; `--yes`, `--partial` and `--report` then have no effect, and a note on standard error says so.
 - `--sponsor <G...>`: with `--execute` it must be the owner of `DUSTIN_SPONSOR_SECRET` (otherwise `WRONG_SIGNER`, exit 2); leave it out and the sponsor is that owner.
+- `--sponsor-url <url>`: with `--execute`, the sponsor is the server's and signs through it; `DUSTIN_SPONSOR_SECRET` is not read (section 18). `--export-unsigned <file>` writes a signing bundle instead of executing, with no secret at all, and `dustin submit <file>` submits it once signed (section 18.2).
 - `--base-fee <stroops>`: with `--execute` it is both the bid and the ceiling; without it, a retry after a fee surge may raise the bid up to the per-operation cap, never beyond the budget.
 - `--json`: machine mode, exactly one JSON document on standard output and NDJSON only on standard error (section 7). The exit code stays that of the refusal or the error.
 - `--verbose` (a global option): an error's stage, verdict and whether it may be retried, Horizon's result codes, its details and its cause chain, after the one-line summary and the remedy; for an unexpected error, its stack. Secrets are still redacted.
@@ -457,16 +534,19 @@ Details of the options:
 ## Assumptions
 
 1. Code examples use the Stellar JavaScript SDK 17.1.0; `keyStore`, `wallet`, `ui` and `store` stand for the integrator's own APIs.
-2. The CLI appendix describes `src/cli/commands/close.ts` on 2026-09-28, with the non-interactive `--json`, the NDJSON events, the interruption handling, the hidden prompt and `--verbose` of stories E4-S1 and E4-S2 merged the same day.
+2. The CLI appendix describes `src/cli/commands/close.ts` on 2026-09-28, with the non-interactive `--json`, the NDJSON events, the interruption handling, the hidden prompt and `--verbose` of stories E4-S1 and E4-S2 merged the same day; section 18 and the `--sponsor-url` and `--export-unsigned` options describe story E6-S3 on 2026-12-05.
 3. Fee figures quoted from the evidence are those of the metric close of 2026-09-28 (`evidence/runs/20260928T112252Z-e3-cli/`).
 
 ## Sources
 
-- Exported API: `src/index.ts`; types in `src/plan/model.ts`, `src/execute/executor.ts`, `src/execute/report.ts`, `src/execute/events.ts`, `src/execute/verify.ts`, `src/sponsor/signer.ts`, `src/errors/dustin-error.ts`; the normative names: [PRD section 7](prd.md)
+- Exported API: `src/index.ts`; the split signers and the signing bundle in `src/sponsor/protocol.ts`, `src/sponsor/remote.ts`, `src/sponsor/wallet-signer.ts` and `src/bundle/`; `dustin sponsor serve` in `src/cli/sponsor-server.ts`; types in `src/plan/model.ts`, `src/execute/executor.ts`, `src/execute/report.ts`, `src/execute/events.ts`, `src/execute/verify.ts`, `src/sponsor/signer.ts`, `src/errors/dustin-error.ts`; the normative names: [PRD section 7](prd.md)
 - Every error and stop code: [errors.md](errors.md); the JSON schemas: [plan-schema.json](../schemas/plan-schema.json), [receipt-schema.json](../schemas/receipt-schema.json); the CLI's machine mode: [PRD section 6](prd.md)
 - Decisions: [canonical decisions](README.md); PRD decisions D-1 to D-13 in [prd.md](prd.md)
 - Error taxonomy: [ADR-0006](adr/ADR-0006-error-taxonomy.md); fee bumps: [ADR-0003](adr/ADR-0003-fee-bump-every-transaction.md)
 - Fee-bump transactions (fee account, validity, sequence number from the inner source): https://developers.stellar.org/docs/build/guides/transactions/fee-bump-transactions
 - SEP-29 memo requirement: https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0029.md
 - Networks (testnet, Friendbot, resets): https://developers.stellar.org/docs/networks
+- SEP-43, the wallet interface: https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0043.md
+- The Stellar CLI's `stellar tx sign` and `stellar tx hash` (both offline; the XDR as an argument, a file or standard input): https://developers.stellar.org/docs/tools/cli/stellar-cli#stellar-tx-sign
+- CORS and preflight requests: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS; Private Network Access: https://wicg.github.io/private-network-access/
 - The Stellar JavaScript SDK 17.1.0 (`TransactionBase.addSignature`, `addDecoratedSignature`, `toXdr`, `TransactionBuilder.fromXdr`): https://www.npmjs.com/package/@stellar/stellar-sdk/v/17.1.0

@@ -75,7 +75,7 @@ dustin plan G<ACCOUNT> --to G<DESTINATION> --sponsor G<SPONSOR>
 dustin close G<ACCOUNT> --to G<DESTINATION> --execute
 ```
 
-`dustin close --execute` needs two secret keys: `DUSTIN_ACCOUNT_SECRET`, the account being closed, and `DUSTIN_SPONSOR_SECRET`, a funded testnet account that pays every fee. It reads them from the environment, else from a `.env` file in the working directory, else it asks for a missing one with a hidden prompt, but only when standard input and standard error are terminals and `--json` is not given (Ctrl-C or the end of input counts as missing: exit 2). A secret on the command line is refused. `.env` holds secrets: copy [`.env.example`](.env.example) to it and make it readable only by you (`chmod 600 .env`); it is gitignored. For a fixture built with `dustin fixture create` (section [Run the tests yourself](#run-the-tests-yourself)), the two secrets are `secrets.fixture` and `secrets.sponsor` in its `keys.json`, and this writes them to `.env` without printing them:
+`dustin close --execute` needs two secret keys: `DUSTIN_ACCOUNT_SECRET`, the account being closed, and `DUSTIN_SPONSOR_SECRET`, a funded testnet account that pays every fee; with `--sponsor-url` it reads only the first, and `--export-unsigned` reads neither ([below](#sign-and-pay-elsewhere-a-sponsor-server-and-a-signing-bundle)). It reads them from the environment, else from a `.env` file in the working directory, else it asks for a missing one with a hidden prompt, but only when standard input and standard error are terminals and `--json` is not given (Ctrl-C or the end of input counts as missing: exit 2). A secret on the command line is refused. `.env` holds secrets: copy [`.env.example`](.env.example) to it and make it readable only by you (`chmod 600 .env`); it is gitignored. For a fixture built with `dustin fixture create` (section [Run the tests yourself](#run-the-tests-yourself)), the two secrets are `secrets.fixture` and `secrets.sponsor` in its `keys.json`, and this writes them to `.env` without printing them:
 
 ```bash
 node -e 'const k = require("./.fixture/<id>/keys.json").secrets; require("fs").writeFileSync(".env", `DUSTIN_ACCOUNT_SECRET=${k.fixture}\nDUSTIN_SPONSOR_SECRET=${k.sponsor}\n`, { mode: 0o600 })'
@@ -95,12 +95,36 @@ node -e 'const k = require("./.fixture/<id>/keys.json").secrets; require("fs").w
 | `--partial` | Run everything that can run when an item cannot be disposed of; no merge (exit 4). |
 | `--memo <text>` | Memo for a destination or issuer that requires one (SEP-29), at most 28 bytes. |
 | `--prefer-destination` | Try the transfer to the destination before the return to the issuer. |
-| `--sponsor <G...>` | The fee sponsor; with `--execute` it must own `DUSTIN_SPONSOR_SECRET`. |
+| `--sponsor <G...>` | The fee sponsor; with `--execute` it must own `DUSTIN_SPONSOR_SECRET`, or be the sponsor of the `--sponsor-url` server; with `--export-unsigned` the bundle names it, and `dustin submit` accepts no other. |
 | `--base-fee <stroops>` | Bid per operation instead of the `fee_stats` estimate; with `--execute` also the highest bid. |
-| `--json` | Machine mode: exactly one JSON document on standard output (the close report, or the plan when the run was refused before the executor started; [plan-schema.json](schemas/plan-schema.json), [receipt-schema.json](schemas/receipt-schema.json), both shipped in the package), and NDJSON only on standard error: one JSON object per line with a `type`, for the executor's events, `notice` and `error` ([integration notes](docs/integration-notes.md), section 7). If standard output is closed early, the document follows on standard error as one `document` line. It never asks anything: `--execute --json` without `--yes` exits 3 (`CONFIRMATION_REQUIRED`), and a missing secret exits 2. |
+| `--json` | Machine mode: exactly one JSON document on standard output (the close report, or the plan when the run was refused before the executor started, or with `--export-unsigned` the signing bundle; [plan-schema.json](schemas/plan-schema.json), [receipt-schema.json](schemas/receipt-schema.json), both shipped in the package), and NDJSON only on standard error: one JSON object per line with a `type`, for the executor's events, `notice` and `error` ([integration notes](docs/integration-notes.md), section 7). If standard output is closed early, the document follows on standard error as one `document` line. It never asks anything: `--execute --json` without `--yes` exits 3 (`CONFIRMATION_REQUIRED`), and a missing secret exits 2. |
 | `--report <file>` | With `--execute`, keep the close report (JSON, no secrets) in this file as the run goes. |
+| `--sponsor-url <url>` | With `--execute`, the sponsor server that signs the fee bumps (`dustin sponsor serve`); `DUSTIN_SPONSOR_SECRET` is then not read. |
+| `--export-unsigned <file>` | Write the plan's transactions, unsigned, to this file for a signer elsewhere; no secret is read and nothing is signed or submitted. Not with `--execute` or `--sponsor-url`. |
+| `--valid-for <seconds>` | With `--export-unsigned`, how long the transactions stay valid by the ledger's clock: 60 to 86,400 seconds (default 3,600). |
 
 `dustin plan` takes `--to`, `--sponsor`, `--prefer-destination`, `--memo`, `--base-fee` and `--json`. The global options are `--network testnet` (the only network accepted), `--verbose` (on an error, its stage, verdict, Horizon result codes, details and cause chain as well, with secrets redacted), `--no-color` (accepted for scripts; it changes nothing, since no colour is ever printed), `--help` and `--version`. The output is plain ASCII, and human text wraps at 120 columns. Every error prints its code, one sentence and what to do, a usage error too (`dustin: USAGE_ERROR: ...` after the command's help); [docs/errors.md](docs/errors.md) lists every code. `dustin fixture create --profile messy|edge` builds a fixture account on testnet and `dustin fixture verify <manifest>` checks it against Horizon (section [Run the tests yourself](#run-the-tests-yourself)).
+
+### Sign and pay elsewhere: a sponsor server and a signing bundle
+
+The account's key and the sponsor's key need not be in one process (decisions I2-05 and I2-08 of the [second Instaward](docs/instaward-2/README.md)):
+
+```bash
+# A sponsor server with the sponsor's key in DUSTIN_SPONSOR_SECRET, on 127.0.0.1:8787.
+dustin sponsor serve --audit-log sponsor-audit.jsonl
+
+# In another terminal: the close reads only DUSTIN_ACCOUNT_SECRET; the server signs each fee bump its policy allows.
+dustin close G<ACCOUNT> --to G<DESTINATION> --execute --sponsor-url http://127.0.0.1:8787
+
+# Or no secret on this machine at all: export the unsigned transactions, sign them elsewhere, submit them.
+dustin close G<ACCOUNT> --to G<DESTINATION> --export-unsigned bundle.json
+dustin submit bundle.json --sponsor-url http://127.0.0.1:8787
+```
+
+- `dustin sponsor serve` serves the sponsor protocol, `GET /info` and `POST /sign`, with the key in `DUSTIN_SPONSOR_SECRET` (the environment, `.env` or a hidden prompt; never the command line). It signs only the fee bumps of closes its policy allows, and refuses anything else with the reason ([sponsor policy](docs/sponsor-policy.md)). It listens on 127.0.0.1 unless `--host` names another address and `--allow-remote` is given; it answers a browser page only from an exact origin given with `--allow-origin` (repeat it for more), and while on loopback it refuses a request whose `Host` is not a loopback name. `--audit-log <file>` appends one JSON line per decision, on disk before the answer, and reads the file back at the start, so the budgets survive a restart; a damaged line stops the start. While the file named by `--kill-switch-file` exists, every request is refused (`SPONSOR_DISABLED`). `--max-base-fee`, `--max-fee-per-tx`, `--per-close-budget` and `--per-day-budget` set the limits, in stroops. It prints each decision on standard error, one line each, and runs until Ctrl-C (exit 0); requests in flight finish first. `dustin sponsor info <url>` prints what a sponsor server says about itself (`--json` for the JSON).
+- `close --execute --sponsor-url <url>` asks the server for its sponsor and limits first: the plan's sponsor is the server's (a `--sponsor` that names another account is `WRONG_SIGNER`, exit 2), and its fee cap and budget are the server's, so the run never builds a fee bump the policy refuses for its fee. A sponsor that refuses, is switched off or cannot be reached stops the close: exit 3 when nothing was submitted, 5 otherwise; the same command continues it.
+- `close --export-unsigned <file>` writes a signing bundle: JSON with each planned transaction unsigned (fee 0, consecutive sequence numbers, one time bound by the ledger's clock), its hash, and how to sign it. Sign each transaction's `xdr` with the account's key on the testnet, in the [Stellar Lab](https://lab.stellar.org/transaction/sign) or with the Stellar CLI (`stellar tx sign --network testnet --sign-with-ledger <xdr>`, or `--sign-with-key <identity>`; `stellar tx hash --network testnet <xdr>` prints the hash to compare), and put the signed envelope (base64 XDR) in the same transaction's `signedXdr`, changing nothing else.
+- `dustin submit <bundle>` never reads the account's secret. It checks each signed transaction against the bundle (the same hash, a valid signature of the account) and against the account on the ledger, finds by its hash what applied already, shows what it will submit and asks the typed confirmation (`--yes` skips it; with `--json` it is required); then it wraps each transaction in the sponsor's fee bump, the server's with `--sponsor-url` or else `DUSTIN_SPONSOR_SECRET`'s, and submits them in order, stopping at the first failure. `--base-fee`, `--report <file>` and `--json` work as for `close`. Submitting the bundle again continues where it stopped; a bundle the account has moved past, or whose time bound has passed, is `BUNDLE_STALE` (exit 3): export a new one.
 
 ## Quick start: SDK
 
@@ -189,7 +213,7 @@ cd web && npm ci && npm run dev    # http://localhost:5173/
 1. **Dry run by default.** `planClose()`, `dustin plan` and `dustin close` without `--execute` only read from Horizon; nothing is signed without `--execute` and the typed confirmation (or `--yes`).
 2. **The merge is last.** It is always the last operation and is submitted only after every pre-merge check passes: no subentries left, the sequence-number guard, the account sponsors nothing, the destination exists and gets any memo it requires.
 3. **Two signers, split duties.** The account being closed signs the inner transactions; the sponsor signs only the fee-bump envelopes and never an operation, within a per-close budget (default 5 XLM), so it cannot move the account's assets.
-4. **Secrets stay secret.** They are read only by `dustin close --execute`, from the environment, `.env` or a hidden prompt that echoes nothing; they never appear in output, reports, `--report` files or `--json`, and a secret passed on the command line is refused. Keep `.env` readable only by its owner (`chmod 600 .env`).
+4. **Secrets stay secret.** They are read only by `dustin close --execute`, and the sponsor's alone by `dustin submit` and `dustin sponsor serve`, from the environment, `.env` or a hidden prompt that echoes nothing; they never appear in output, reports, `--report` files or `--json`, and a secret passed on the command line is refused. Keep `.env` readable only by its owner (`chmod 600 .env`).
 5. **Testnet only.** Any other network passphrase, any Horizon that does not serve the testnet, and an explorer base (`DUSTIN_EXPLORER_BASE`) that names another network are refused before the first read. How to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## Exit codes
@@ -198,10 +222,10 @@ The CLI's exit codes ([canonical decision 5](docs/README.md), `src/cli/exit-code
 
 | Code | Meaning |
 |---|---|
-| 0 | Plan printed, account closed and verified gone (Horizon answers 404), or a fixture built or verified |
+| 0 | Plan printed, account closed and verified gone (Horizon answers 404), a signing bundle written, a sponsor server stopped with Ctrl-C, or a fixture built or verified |
 | 1 | Unexpected error, including Horizon data that breaks the protocol's rules (`LEDGER_DATA_INVALID`) and, for the fixture commands, Friendbot failing (`FRIENDBOT_FAILED`) before anything was submitted |
-| 2 | Usage or validation error: bad address, secret on the command line, missing, malformed or wrong secret, a network other than testnet, an explorer base that names another network, a URL that is not a Horizon server, a file that is not a fixture manifest (`MANIFEST_INVALID`) |
-| 3 | Nothing executed: confirmation declined or impossible (no terminal and no `--yes`, or `--json` without `--yes`), unclosable items without `--partial`, nothing to execute, the account changed after the plan was shown, the account no longer exists (Horizon's 404 is recorded), a fee bid over the sponsor's budget, a sponsor that cannot cover it, or an interruption (SIGINT or SIGTERM) before anything was submitted; for `fixture verify`, a failing check or a suspected testnet reset (`RESET_SUSPECTED`) |
+| 2 | Usage or validation error: bad address, secret on the command line, missing, malformed or wrong secret, a network other than testnet, an explorer base that names another network, a URL that is not a Horizon server, a file that is not a fixture manifest (`MANIFEST_INVALID`), a signing bundle that Dustin did not write or that was changed (`BUNDLE_INVALID`) |
+| 3 | Nothing executed: confirmation declined or impossible (no terminal and no `--yes`, or `--json` without `--yes`), unclosable items without `--partial`, nothing to execute, the account changed after the plan was shown, the account no longer exists (Horizon's 404 is recorded), a fee bid over the sponsor's budget, a sponsor that cannot cover it, a sponsor server that refused, is switched off or cannot be reached, a signing bundle that expired or that the account moved past (`BUNDLE_STALE`), or an interruption (SIGINT or SIGTERM) before anything was submitted; for `fixture verify`, a failing check or a suspected testnet reset (`RESET_SUSPECTED`) |
 | 4 | Partial: everything possible was done and the account still exists |
 | 5 | Stopped or failed during execution, interrupted after something was or may have been submitted, a second signal while the transactions run, a merge that was not verified gone, or a fixture build that stopped after a submission; run the same command again to continue |
 | 6 | Horizon unreachable before anything was submitted (after three retries of each request) |
@@ -269,7 +293,7 @@ The evidence follows SOW section 6.1; the [evidence package](evidence/README.md)
 | Variable | Used by | Read from |
 |---|---|---|
 | `DUSTIN_ACCOUNT_SECRET` | `dustin close --execute` only: the secret key of the account being closed | the environment, else `.env` in the working directory, else a hidden prompt on a terminal (not with `--json`) |
-| `DUSTIN_SPONSOR_SECRET` | `dustin close --execute` only: the secret key of a funded testnet account that pays every fee | the same |
+| `DUSTIN_SPONSOR_SECRET` | `dustin close --execute` without `--sponsor-url`, `dustin submit` without `--sponsor-url`, and `dustin sponsor serve`: the secret key of a funded testnet account that pays every fee | the same |
 | `DUSTIN_HORIZON_URL` | every command: the Horizon to use (default `https://horizon-testnet.stellar.org`); it must serve the testnet | the environment only |
 | `DUSTIN_EXPLORER_BASE` | every command: the base of explorer links (default `https://stellar.expert/explorer/testnet`); one that names another network, such as `https://stellar.expert/explorer/public`, is refused (`MAINNET_REFUSED`) | the environment only |
 
