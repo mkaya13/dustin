@@ -4,6 +4,8 @@ Planning package for Dustin, the Stellar Instaward project defined in the accept
 
 **State on 2026-09-30 (sprint day 9 of 30; final deadline 2026-10-22).** The code is built and prepared as `@mkaya13/stellar-dustin` 0.1.0 (SDK, CLI `dustin`, and `@mkaya13/stellar-dustin/testing`), the SOW's success metric is met and recorded on testnet, the test matrix, the write-up, the integration notes and the evidence package are written, and the 60-second video is produced. What is left is the builder's: the baseline recording, the CI screenshot, approving the video, the chapter lead's acknowledgement and the npm publish with the release ([`HANDOFF.md`](HANDOFF.md)). The current status is in the [README](../README.md) and the [evidence package](../evidence/README.md); the account of each session is in [`progress-log.md`](progress-log.md).
 
+**State on 2026-12-05, the second Instaward.** Its work is on the branch `instaward-2` ([`instaward-2/README.md`](instaward-2/README.md), the hub, holds the decisions and the status): the wallet signing, the sponsor policy and the 0.2.0 release candidate are built and tested; the pilot, the discovery calls, the recording with a real wallet, the publish and the deploy are the builder's ([`../evidence/instaward-2/README.md`](../evidence/instaward-2/README.md) lists what each waits for).
+
 The SOW is the contract. Where a document below proposes something the SOW does not require, it is labelled "stretch (outside SOW)".
 
 ## Read in this order
@@ -26,7 +28,7 @@ The SOW is the contract. Where a document below proposes something the SOW does 
 | `prd.md` | 30 FRs, 12 NFRs, 26 test cases, CLI and SDK surface, traceability to SOW D1-D4 and section 6.1, release plan | nicole-pm, prd |
 | `prfaq.md` | Working-backwards press release and the hardest FAQ answers, including the SCF #44 competitors | prfaq |
 | `ux-design.md` | CLI interaction design, confirmation gates, plan and report mockups, SDK ergonomics, 60-second storyboard | kaan-ux-designer, create-ux-design |
-| `architecture.md`, `adr/ADR-0001..0006` | Components, ordering rules R1-R9, grouping, plan schema, executor recovery, security, verdict on frontend/backend/contract | tyler-architect, create-architecture, dapp, data, assets, standards, soroban |
+| `architecture.md`, `adr/ADR-0001..0009` | Components, ordering rules R1-R9, grouping, plan schema, executor recovery, security, verdict on frontend/backend/contract | tyler-architect, create-architecture, dapp, data, assets, standards, soroban |
 | `technical-spike.md` | Exact SDK constructors, Horizon endpoints, fee-bump mechanics, Demolisher source analysis, toolchain versions, day-1 experiments | elliot-dev, dev-story |
 | `edge-cases-and-test-matrix.md` | ~85 edge cases with result codes, the 31-row D3 matrix, fixture recipe, top-10 metric killers | review-edge-case-hunter, investigate |
 | `epics-and-stories.md`, `stories/sprint-status.yaml` | Epic 0-4, 31 stories, 135 acceptance criteria, 200 h ledger matching the SOW budget, critical path | create-epics-and-stories |
@@ -35,6 +37,7 @@ The SOW is the contract. Where a document below proposes something the SOW does 
 | `premortem.md`, `skill-sweep.md` | 15 failure stories with mitigations, red team of the SOW's claims, minimum system, skill applicability, beyond-SOW ideas | brainstorming, advanced-elicitation |
 | `next-steps/scf-path.md`, `next-steps/instaward-completion-report-template.md`, `next-steps/mainnet-readiness.md` | SCF round status, recommended next step, Build Award outline, completion report template, mainnet gate | scf-* skills, deploy-stellar-mainnet |
 | `web-demo.md`, `adr/ADR-0007-web-demo-plan-only.md`, `stories/5-1-web-demo-plan-only.md` | The post-sprint plan-only web demo (outside the SOW, 2026-10-01): security stance, architecture, local run, roadmap, the story's record | elliot-dev, dev-story, dapp, code-review, review-edge-case-hunter |
+| `adr/ADR-0008-split-signer-and-sponsor-policy.md`, `adr/ADR-0009-web-execute-path.md`, `stories/6-1-wallet-signer.md` to `stories/6-4-web-execute-path.md`, `architecture.md` section 4.14 | The second Instaward's design and work (2026-12-05): the wallet as the account's signer, the policy-guarded sponsor and its protocol, the CLI's sponsor server, `--sponsor-url`, the signing bundle and `dustin submit`, the page's execute path | elliot-dev, dev-story, dapp |
 | `instaward-2/README.md`, `instaward-2/sow.md` | The second Instaward (submitted 2026-11-05): the hub with decisions I2-01 to I2-10, and the SOW without personal data (wallet signing, sponsor limits and 0.2.0, pilot and customer discovery) | story E6-S5 |
 | `sponsor-policy.md` | The sponsor policy on one page, for readers who do not read code: what the fee sponsor pays for and refuses, the caps and budgets with their defaults, the kill switch, the audit log, the refusals, the protocol | story E6-S5 |
 | `sponsor-key-custody.md` | The design, not built, for production custody of the sponsor key: HSM or cloud KMS signing behind the `Signer` interface, a small hot sponsor topped up by a cold account, key rotation, alerting on the audit log, the kill switch runbook | story E6-S5 |
