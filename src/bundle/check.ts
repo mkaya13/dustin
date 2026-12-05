@@ -1,9 +1,7 @@
 import {
   FeeBumpTransaction,
-  Keypair,
   StrKey,
   TransactionBuilder,
-  xdr,
   type Transaction,
 } from "@stellar/stellar-sdk";
 import { TESTNET_PASSPHRASE } from "../config/network.js";
@@ -12,6 +10,7 @@ import { destinationBaseAccount } from "../inspect/address.js";
 import { MAX_OPERATIONS } from "../plan/grouping.js";
 import type { PlanStatus, TransactionPhase } from "../plan/model.js";
 import { hashHex } from "../sponsor/fee-bump.js";
+import { addSignatures, signaturesBy } from "../sponsor/signatures.js";
 import {
   SIGNING_BUNDLE_FORMAT,
   SIGNING_BUNDLE_VERSION,
@@ -27,8 +26,8 @@ import {
  * signature of the account's key. A signature is checked as the network checks it: an ed25519
  * signature of the transaction hash, which covers the network passphrase
  * (https://developers.stellar.org/docs/learn/fundamentals/transactions/operations-and-transactions#list-of-signatures).
- * In @stellar/stellar-sdk 17.1.0 a decorated signature holds its bytes in `.value`. No Node API:
- * this runs in a browser bundle as it does in Node.
+ * The helpers are those of the split signers (`src/sponsor/signatures.ts`). No Node API: this runs
+ * in a browser bundle as it does in Node.
  */
 
 const PHASES: ReadonlySet<string> = new Set<TransactionPhase>(["cleanup", "convert", "merge"]);
@@ -311,37 +310,6 @@ export function carriesMerge(entry: Pick<SigningBundleTransaction, "operations">
   return entry.operations.includes("accountMerge");
 }
 
-/** `Keypair.verify` answers false for a bad signature but may throw on a malformed one. */
-function verifies(key: Keypair, hash: Uint8Array, signature: Uint8Array): boolean {
-  try {
-    return key.verify(hash, signature);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The signatures of `tx` that `publicKey` made over its hash, decorated again with the key's own
- * hint (a signer that decorated one wrongly would leave the network unable to match it). A
- * malformed signature never verifies: `Keypair.verify` is asked inside a try.
- */
-function signaturesOf(publicKey: string, tx: Transaction): xdr.DecoratedSignature[] {
-  const key = Keypair.fromPublicKey(publicKey);
-  const hint = key.signatureHint();
-  const hash = tx.hash();
-  const found: xdr.DecoratedSignature[] = [];
-  const seen: string[] = [];
-  for (const decorated of tx.signatures) {
-    const bytes = decorated.signature.value;
-    const id = bytes.join(",");
-    const valid = verifies(key, hash, bytes);
-    if (!valid || seen.includes(id)) continue;
-    seen.push(id);
-    found.push(new xdr.DecoratedSignature({ hint, signature: bytes }));
-  }
-  return found;
-}
-
 /**
  * The transaction to submit: the bundle's own XDR (so nothing a signer changed can slip in) with
  * the account's valid signatures from `signedXdr` added, and no other signature. BUNDLE_INVALID
@@ -363,7 +331,9 @@ export function signedInner(account: string, entry: SigningBundleTransaction): T
       { index: entry.index },
     );
   }
-  const signatures = signaturesOf(account, signed);
+  // The account's signatures over the hash, whatever hint the signer gave them; they are added
+  // back under the key's own hint, so the network can match them.
+  const signatures = signaturesBy(account, signed.hash(), signed.signatures);
   if (signatures.length === 0) {
     throw invalid(
       `The signedXdr of transaction ${n} carries no valid signature of ${account}, the account being closed: sign it with that account's key on the testnet.`,
@@ -371,6 +341,6 @@ export function signedInner(account: string, entry: SigningBundleTransaction): T
     );
   }
   const inner = parseInner(entry.xdr, `the xdr of transaction ${n}`);
-  for (const signature of signatures) inner.addDecoratedSignature(signature);
+  addSignatures(inner, account, signatures);
   return inner;
 }
