@@ -105,6 +105,21 @@ function stale(message: string, details: { index?: number } = {}, remedy?: strin
 const EXPORT_AGAIN =
   "Plan again, export a new bundle (dustin close --export-unsigned), sign it and submit that one.";
 
+/**
+ * An inner `tx_bad_auth`: the account's own signature no longer meets its thresholds. The bundle
+ * carries that signature alone and its transactions cannot change, so signing again cannot help:
+ * the account's signers or thresholds changed after the export, which the plan reports (E6 review).
+ */
+const ACCOUNT_AUTH_CHANGED =
+  "The account's signers or thresholds changed since the bundle was exported: its own key no longer authorizes the bundle's transactions, and a bundle carries no other signature. Plan again: the plan names what blocks the close (MASTER_KEY_DISABLED or THRESHOLD_UNMET) and what can be done about it.";
+
+/**
+ * An outer `tx_bad_auth`: the fee bump's signature does not meet the fee sponsor account's
+ * thresholds. The bundle's transactions were not used, so another fee bump can still carry them.
+ */
+const SPONSOR_AUTH_UNMET =
+  "The fee sponsor's signature does not meet its account's thresholds, and nothing of the bundle was used: sponsor with a key that can sign for the fee sponsor account (with --sponsor-url, the server's operator has to fix its key), then submit the same bundle again.";
+
 /** The fee bump that carried a transaction, when Horizon's record names one. */
 function feeBumpHashOf(record: TransactionRecord): string | null {
   const named = (record as { fee_bump_transaction?: { hash?: unknown } }).fee_bump_transaction;
@@ -997,10 +1012,11 @@ class BundleRun {
           return stop(
             "TRANSACTION_REJECTED",
             `${capital(label)} was refused: ${rejection.reason}`,
-            outcome.codes.innerTransaction === "tx_bad_auth" ||
-              outcome.codes.transaction === "tx_bad_auth"
-              ? "The account's signature does not meet its thresholds: sign with the key the account requires, then submit again."
-              : EXPORT_AGAIN,
+            outcome.codes.innerTransaction === "tx_bad_auth"
+              ? ACCOUNT_AUTH_CHANGED
+              : outcome.codes.transaction === "tx_bad_auth"
+                ? SPONSOR_AUTH_UNMET
+                : EXPORT_AGAIN,
             { hash, resultCodes: outcome.codes },
           );
       }
