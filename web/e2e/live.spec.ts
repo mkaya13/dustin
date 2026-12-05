@@ -19,9 +19,11 @@ import {
   commitOf,
   horizonGet,
   json,
+  secretScan,
   transactionLinks,
   writeRun,
   type EvidenceFile,
+  type SecretScan,
 } from "./helpers/evidence";
 import { installVarial, type EmulatedWallet } from "./helpers/wallet";
 
@@ -200,6 +202,7 @@ async function expectClosed(
   ledger: LedgerView,
   wallet: EmulatedWallet,
   traffic: Traffic,
+  holdsSecret: SecretScan,
 ): Promise<void> {
   const { report } = receipt;
   const account = built.manifest.accounts.fixture;
@@ -219,10 +222,10 @@ async function expectClosed(
       });
     }
   });
-  // The wallet signed every envelope that was posted, and the page shows no secret of the fixture.
+  // The wallet signed every envelope that was posted, and the page shows no secret of the fixture:
+  // the evidence's own scan, whose failure names no secret.
   expect(wallet.signed.length).toBeGreaterThanOrEqual(applied.length);
-  const content = await page.content();
-  for (const secret of Object.values(built.keys.secrets)) expect(content).not.toContain(secret);
+  expect(holdsSecret(await page.content()), "the page shows a secret of the fixture").toBe(false);
   expect(traffic.leaks).toEqual([]);
 }
 
@@ -309,7 +312,7 @@ async function recordRun(story: Story): Promise<string | null> {
     "",
     story.what,
     "",
-    `Written by \`web/e2e/live.spec.ts\` with \`DUSTIN_TESTNET=1 DUSTIN_EVIDENCE=1\`, on the release candidate 0.2.0 at commit \`${commitOf()}\`. Public data only: public keys, hashes, envelopes and Horizon JSON. The fixture's secret keys stayed in the test's memory; every file here was scanned before it was written, for a secret seed by either rule of the SDK's \`redact()\` and for each of those keys.`,
+    `Written by \`web/e2e/live.spec.ts\` with \`DUSTIN_TESTNET=1 DUSTIN_EVIDENCE=1\`, on the release candidate 0.2.0 at commit \`${commitOf()}\`. Public data only: public keys, hashes, envelopes and Horizon JSON. The fixture's secret keys stayed in the test's memory; every file here was scanned before it was written, for a secret seed by either rule of the SDK's \`redact()\` and for each of those keys, and each screenshot was taken only once the page's text and fields had passed the same scan.`,
     "",
     "## What the reviewer should see",
     "",
@@ -438,11 +441,58 @@ function addAmounts(a: string, b: string): string {
   return `${sum / 10_000_000n}.${(sum % 10_000_000n).toString().padStart(7, "0")}`;
 }
 
-/** A screenshot of the execute section only (the panel and its receipt), not the whole page. */
-const shot = async (page: Page, name: string): Promise<EvidenceFile> => ({
-  name,
-  content: await page.locator("#execute").screenshot(),
-});
+/**
+ * Refuses a page that shows a secret before a screenshot of it is taken: the scan of the files
+ * cannot read pixels, so the execute section's text, the values of its fields (which neither that
+ * text nor the HTML holds) and the whole page's HTML get the same scan first (secretScan()).
+ */
+async function refuseSecretOnPage(
+  page: Page,
+  holdsSecret: SecretScan,
+  name: string,
+): Promise<void> {
+  const section = page.locator("#execute");
+  const shown = [
+    await section.innerText(),
+    ...(await section.evaluate((root) =>
+      Array.from(
+        root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+          "input, textarea, select",
+        ),
+        (field) => field.value,
+      ),
+    )),
+    await page.content(),
+  ];
+  if (shown.some((text) => holdsSecret(text))) {
+    throw new Error(`The page shows a secret, so ${name} was not taken.`);
+  }
+}
+
+/**
+ * A screenshot of the execute section only (the panel and its receipt), not the whole page, taken
+ * once the page passed refuseSecretOnPage().
+ */
+async function shot(page: Page, name: string, holdsSecret: SecretScan): Promise<EvidenceFile> {
+  await refuseSecretOnPage(page, holdsSecret, name);
+  return { name, content: await page.locator("#execute").screenshot() };
+}
+
+/** The same, for a screenshot the run can do without: if taking it fails, it is left out. */
+async function optionalShot(
+  page: Page,
+  name: string,
+  holdsSecret: SecretScan,
+): Promise<EvidenceFile | null> {
+  await refuseSecretOnPage(page, holdsSecret, name);
+  return page
+    .locator("#execute")
+    .screenshot()
+    .then(
+      (content) => ({ name, content }),
+      () => null,
+    );
+}
 
 /** The receipt's short form of a hash, as the demo sponsor's audit lines show it. */
 const shortHash = (hash: string): string => `${hash.slice(0, 8)}...${hash.slice(-8)}`;
@@ -480,6 +530,7 @@ test.describe("the demo sponsor", () => {
     const fixture = built as Built;
     const a = fixture.manifest.accounts;
     const holder = Keypair.fromSecret(fixture.keys.secrets.fixture);
+    const holdsSecret = await secretScan(Object.values(fixture.keys.secrets));
     expect(holder.publicKey()).toBe(a.fixture);
 
     const traffic = await watchTraffic(page);
@@ -487,12 +538,15 @@ test.describe("the demo sponsor", () => {
     const planText = await planOnPage(page, a.fixture, a.destination);
     await connectDemoSponsor(page);
     await connectWalletAndConfirm(page, a.destination);
-    const ready = await shot(page, "page-ready.png").catch(() => null);
+    const ready = await optionalShot(page, "page-ready.png", holdsSecret);
     await runClose(page);
     const receipt = await readReceipt(page);
     const ledger = await readLedger(receipt.report);
     printSummary("demo sponsor", receipt.report, ledger);
-    const screenshots = [...(ready ? [ready] : []), await shot(page, "page-receipt.png")];
+    const screenshots = [
+      ...(ready ? [ready] : []),
+      await shot(page, "page-receipt.png", holdsSecret),
+    ];
     await recordRun({
       label: "e6-page-demo",
       title: "The page's execute path: a close with the demo sponsor",
@@ -511,7 +565,7 @@ test.describe("the demo sponsor", () => {
       extra: [{ name: "audit-log.txt", content: `${receipt.audit.join("\n")}\n` }],
     });
 
-    await expectClosed(page, fixture, receipt, ledger, wallet, traffic);
+    await expectClosed(page, fixture, receipt, ledger, wallet, traffic, holdsSecret);
     expectDemoSigned(receipt);
   });
 });
@@ -709,6 +763,7 @@ test.describe("the reader's sponsor process", () => {
     const fixture = built as Built;
     const a = fixture.manifest.accounts;
     const holder = Keypair.fromSecret(fixture.keys.secrets.fixture);
+    const holdsSecret = await secretScan(Object.values(fixture.keys.secrets));
 
     const sponsor = await startSponsorProcess(fixture.keys.secrets.sponsor);
     started = sponsor;
@@ -718,7 +773,7 @@ test.describe("the reader's sponsor process", () => {
       const planText = await planOnPage(page, a.fixture, a.destination);
       await connectSponsorProcess(page, sponsor.url);
       await connectWalletAndConfirm(page, a.destination);
-      const ready = await shot(page, "page-ready.png").catch(() => null);
+      const ready = await optionalShot(page, "page-ready.png", holdsSecret);
       await runClose(page);
       const receipt = await readReceipt(page);
       const ledger = await readLedger(receipt.report);
@@ -731,7 +786,10 @@ test.describe("the reader's sponsor process", () => {
         .map((line) => JSON.parse(line) as { decision: string; feeBumpHash: string | null })
         .filter((record) => record.decision === "signed")
         .map((record) => record.feeBumpHash);
-      const screenshots = [...(ready ? [ready] : []), await shot(page, "page-receipt.png")];
+      const screenshots = [
+        ...(ready ? [ready] : []),
+        await shot(page, "page-receipt.png", holdsSecret),
+      ];
       await recordRun({
         label: "e6-page-serve",
         title: "The page's execute path: a close with the reader's sponsor process",
@@ -759,7 +817,7 @@ test.describe("the reader's sponsor process", () => {
         ],
       });
 
-      await expectClosed(page, fixture, receipt, ledger, wallet, traffic);
+      await expectClosed(page, fixture, receipt, ledger, wallet, traffic, holdsSecret);
       expect(receipt.report.feeSponsor).toBe(a.sponsor);
       for (const tx of receipt.report.transactions) {
         if (tx.attempts > 0) expect(signed).toContain(tx.hash);
@@ -788,6 +846,7 @@ test.describe("a change after the plan", () => {
     const fixture = built as Built;
     const a = fixture.manifest.accounts;
     const holder = Keypair.fromSecret(fixture.keys.secrets.fixture);
+    const holdsSecret = await secretScan(Object.values(fixture.keys.secrets));
 
     const traffic = await watchTraffic(page);
     const wallet = await installVarial(page, { address: a.fixture, keypair: holder });
@@ -825,7 +884,7 @@ test.describe("a change after the plan", () => {
     await connectWalletAndConfirm(page, a.destination);
     const stoppedLine = await runClose(page);
     const stopped = await readReceipt(page);
-    const stoppedShot = await shot(page, "page-stopped.png");
+    const stoppedShot = await shot(page, "page-stopped.png", holdsSecret);
     const signedBeforeReplan = wallet.signed.length;
 
     // "Plan again" hides the old plan and ends the panel at once; the new plan shows when it comes.
@@ -858,7 +917,7 @@ test.describe("a change after the plan", () => {
       wallet,
       traffic,
       planText,
-      screenshots: [stoppedShot, await shot(page, "page-receipt.png")],
+      screenshots: [stoppedShot, await shot(page, "page-receipt.png", holdsSecret)],
       rows: [["Change after the plan", `${transactionLinks(paymentHash)} (\`${paymentHash}\`)`]],
       extra: [
         {
@@ -888,7 +947,7 @@ test.describe("a change after the plan", () => {
     expect(stopped.report.transactions.filter((tx) => tx.attempts > 0)).toEqual([]);
     expect(signedBeforeReplan).toBe(0);
     expect(stopped.audit).toEqual([]);
-    await expectClosed(page, fixture, receipt, ledger, wallet, traffic);
+    await expectClosed(page, fixture, receipt, ledger, wallet, traffic, holdsSecret);
     expectDemoSigned(receipt);
   });
 });
