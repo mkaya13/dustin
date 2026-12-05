@@ -1,0 +1,74 @@
+$ dustin submit bundle-signed.json --sponsor-url http://127.0.0.1:63794 --yes --report report.json
+Dustin signing bundle  (checked against the ledger: nothing is submitted before you confirm)
+
+  file         bundle-signed.json
+  account      GDS6VEDUVBG5EX5OKHVOBP3FUVZD6XOWGBIHXHJ4XIVW5DQYMXGE26UQ
+  destination  GDYOXQEIBOHHXZP4YML7C6G4DDURUFTRU4C3T5OONVIVB7Y2I24X4NTV
+  sponsor      GBO5PVYWWAQCUPPNQ2KOUKWALGBQSMGRVTVQUYLUTA7YUPYUBJWSAQ75
+               signs through the sponsor server at http://127.0.0.1:63794, under its policy
+  valid until  2026-12-05T12:31:43.000Z by the ledger's clock, 3,600 s after ledger 6,089,331 closed
+
+  tx 1/3  cleanup  9 operations  to submit
+        hash  0915dc84372bcff6498d3ab5c71255350f254f3d32d64486b23f757d64a7dfda
+  tx 2/3  convert  2 operations  to submit
+        hash  4f57d1c4b4370e18a00ee2fdddf9224da22449946bb544657ad65357e9497b94
+  tx 3/3  merge  1 operation  to submit, the merge
+        hash  c04ea15c4fc6a4082c0d733f0fe9efb3e40676a7016df23755fc9e8f81ac80c1
+
+You are about to submit 3 transactions of this bundle on testnet, each in a fee bump.
+  destination  GDYOXQEIBOHHXZP4YML7C6G4DDURUFTRU4C3T5OONVIVB7Y2I24X4NTV receives the account's XLM through the merge in
+               tx 3, which cannot be undone
+  sponsor      GBO5PVYWWAQCUPPNQ2KOUKWALGBQSMGRVTVQUYLUTA7YUPYUBJWSAQ75 pays every fee, at most 0.2000000 XLM in all;
+               the account pays nothing
+CONFIRMATION SKIPPED: --yes was given, so the typed confirmation was not asked. Submitting now.
+
+Submitting the bundle of GDS6VEDUVBG5EX5OKHVOBP3FUVZD6XOWGBIHXHJ4XIVW5DQYMXGE26UQ on testnet.
+Every fee is paid by the sponsor GBO5PVYWWAQCUPPNQ2KOUKWALGBQSMGRVTVQUYLUTA7YUPYUBJWSAQ75; the account pays nothing.
+
+tx 1/3  cleanup  9 operations, signed elsewhere, fee-bumped by the sponsor
+        submitted  9de0191ed073fc413ab6ab5b83db6d42d1a0d7fe3bb75834f266a8f532b200c7
+        https://stellar.expert/explorer/testnet/tx/9de0191ed073fc413ab6ab5b83db6d42d1a0d7fe3bb75834f266a8f532b200c7
+        confirmed  ledger 6,089,332, fee charged to the sponsor 0.0001000 XLM (1,000 stroops)
+
+tx 2/3  convert  2 operations, signed elsewhere, fee-bumped by the sponsor
+        submitted  7dd0f1c157ccb4fe1256ceaf727acc7673b300b4de042ec83a3146bc8c1ffb36
+        https://stellar.expert/explorer/testnet/tx/7dd0f1c157ccb4fe1256ceaf727acc7673b300b4de042ec83a3146bc8c1ffb36
+        confirmed  ledger 6,089,333, fee charged to the sponsor 0.0000300 XLM (300 stroops)
+
+tx 3/3  merge preflight ok: no subentries left, nothing sponsored, destination exists, sequence guard ok
+
+tx 3/3  merge  1 operation, signed elsewhere, fee-bumped by the sponsor
+        submitted  f2a494319bf6a6848bdfb52909bf94a55e9cddf02037b215194d45d98fac391d
+        https://stellar.expert/explorer/testnet/tx/f2a494319bf6a6848bdfb52909bf94a55e9cddf02037b215194d45d98fac391d
+        confirmed  ledger 6,089,334, fee charged to the sponsor 0.0000200 XLM (200 stroops)
+
+Verifying    GET /accounts/GDS6VEDUVBG5EX5OKHVOBP3FUVZD6XOWGBIHXHJ4XIVW5DQYMXGE26UQ -> 404: the account no longer exists
+
+Dustin bundle receipt
+  status       CLOSED: the bundle's merge applied and the account no longer exists
+  account      GDS6VEDUVBG5EX5OKHVOBP3FUVZD6XOWGBIHXHJ4XIVW5DQYMXGE26UQ
+               https://stellar.expert/explorer/testnet/account/GDS6VEDUVBG5EX5OKHVOBP3FUVZD6XOWGBIHXHJ4XIVW5DQYMXGE26UQ
+  destination  GDYOXQEIBOHHXZP4YML7C6G4DDURUFTRU4C3T5OONVIVB7Y2I24X4NTV
+  fees         0.0001500 XLM (1,500 stroops) paid by the sponsor
+               GBO5PVYWWAQCUPPNQ2KOUKWALGBQSMGRVTVQUYLUTA7YUPYUBJWSAQ75 in this run; the account paid nothing
+  merged       4.0000007 XLM to the destination
+
+Submitted in this run:
+  tx 1/3  cleanup  applied  ledger 6,089,332  fee 0.0001000 XLM (1,000 stroops)
+        outer hash  9de0191ed073fc413ab6ab5b83db6d42d1a0d7fe3bb75834f266a8f532b200c7
+        inner hash  0915dc84372bcff6498d3ab5c71255350f254f3d32d64486b23f757d64a7dfda
+        https://stellar.expert/explorer/testnet/tx/9de0191ed073fc413ab6ab5b83db6d42d1a0d7fe3bb75834f266a8f532b200c7
+  tx 2/3  convert  applied  ledger 6,089,333  fee 0.0000300 XLM (300 stroops)
+        outer hash  7dd0f1c157ccb4fe1256ceaf727acc7673b300b4de042ec83a3146bc8c1ffb36
+        inner hash  4f57d1c4b4370e18a00ee2fdddf9224da22449946bb544657ad65357e9497b94
+        https://stellar.expert/explorer/testnet/tx/7dd0f1c157ccb4fe1256ceaf727acc7673b300b4de042ec83a3146bc8c1ffb36
+  tx 3/3  merge  applied  ledger 6,089,334  fee 0.0000200 XLM (200 stroops)
+        outer hash  f2a494319bf6a6848bdfb52909bf94a55e9cddf02037b215194d45d98fac391d
+        inner hash  c04ea15c4fc6a4082c0d733f0fe9efb3e40676a7016df23755fc9e8f81ac80c1
+        https://stellar.expert/explorer/testnet/tx/f2a494319bf6a6848bdfb52909bf94a55e9cddf02037b215194d45d98fac391d
+
+  verified     GET /accounts/GDS6VEDUVBG5EX5OKHVOBP3FUVZD6XOWGBIHXHJ4XIVW5DQYMXGE26UQ -> 404: the account no longer
+               exists (ledger 6,089,334, 2026-12-05T11:31:59.009Z)
+  next         nothing: the account is closed
+Report written to report.json
+[exit code 0]
