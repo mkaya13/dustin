@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "kind": "dustin-bundle-report",
+  "network": {
+    "passphrase": "Test SDF Network ; September 2015",
+    "horizon": "https://horizon-testnet.stellar.org"
+  },
+  "account": "GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU",
+  "destination": "GDNJNFLG4IWBNBXBBHRMNQWH2SGEOPCVR4LBTKEQNNOXPCU3DYWS7X45",
+  "feeSponsor": "GDJEGAL3J5W5FMJ632C3JQM7GHVKWCMLWQCEXLDGGGCU4MALVOWLB7EQ",
+  "planHash": "3846e6bca7303f87946335acd18fb9ffef7796d8c0655ce838560eeb9456dd46",
+  "bundle": {
+    "createdAt": "2026-12-05T12:32:24.226Z",
+    "validUntil": "2026-12-05T13:32:23.000Z",
+    "maxTime": 1796477543,
+    "sequenceStart": "26156565581004805",
+    "innerHashes": [
+      "3cc0550aeaaf03c9632cc3518774abe061e4fb6a5e8d068e1cb11ab07695ab2e",
+      "80ec2f7b2ebbd191008453641cdfe5176c13d857d2485b033a9a606acbef6cd7",
+      "accd5f561982fe30a0ad1d1c8100c2b8294a33a7791367c339a97b36a37b66b9"
+    ]
+  },
+  "links": {
+    "account": {
+      "explorer": "https://stellar.expert/explorer/testnet/account/GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU",
+      "horizon": "https://horizon-testnet.stellar.org/accounts/GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU"
+    },
+    "destination": {
+      "explorer": "https://stellar.expert/explorer/testnet/account/GDNJNFLG4IWBNBXBBHRMNQWH2SGEOPCVR4LBTKEQNNOXPCU3DYWS7X45",
+      "horizon": "https://horizon-testnet.stellar.org/accounts/GDNJNFLG4IWBNBXBBHRMNQWH2SGEOPCVR4LBTKEQNNOXPCU3DYWS7X45"
+    }
+  },
+  "status": "closed",
+  "message": null,
+  "stop": null,
+  "startedAt": "2026-12-05T12:32:43.762Z",
+  "finishedAt": "2026-12-05T12:32:44.143Z",
+  "appliedEarlier": [
+    {
+      "index": 0,
+      "phase": "cleanup",
+      "sequence": "26156565581004805",
+      "innerHash": "3cc0550aeaaf03c9632cc3518774abe061e4fb6a5e8d068e1cb11ab07695ab2e",
+      "ledger": 6090060,
+      "hash": "1eb9351e4530e82f26d2a82a24e242130eb5bfe9a9fbdf30786f491e2ab1b270",
+      "feeAccount": "GDJEGAL3J5W5FMJ632C3JQM7GHVKWCMLWQCEXLDGGGCU4MALVOWLB7EQ",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1eb9351e4530e82f26d2a82a24e242130eb5bfe9a9fbdf30786f491e2ab1b270"
+    },
+    {
+      "index": 1,
+      "phase": "convert",
+      "sequence": "26156565581004806",
+      "innerHash": "80ec2f7b2ebbd191008453641cdfe5176c13d857d2485b033a9a606acbef6cd7",
+      "ledger": 6090061,
+      "hash": "d4226c755cbf1c16d86b2040d1eef835a30156da91851c33b4b9f06afddac18d",
+      "feeAccount": "GDJEGAL3J5W5FMJ632C3JQM7GHVKWCMLWQCEXLDGGGCU4MALVOWLB7EQ",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/d4226c755cbf1c16d86b2040d1eef835a30156da91851c33b4b9f06afddac18d"
+    },
+    {
+      "index": 2,
+      "phase": "merge",
+      "sequence": "26156565581004807",
+      "innerHash": "accd5f561982fe30a0ad1d1c8100c2b8294a33a7791367c339a97b36a37b66b9",
+      "ledger": 6090062,
+      "hash": "f0cec13ef799164486a8a8b99a33a22e6c553f04b2ee640fb6399b580562d02c",
+      "feeAccount": "GDJEGAL3J5W5FMJ632C3JQM7GHVKWCMLWQCEXLDGGGCU4MALVOWLB7EQ",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/f0cec13ef799164486a8a8b99a33a22e6c553f04b2ee640fb6399b580562d02c"
+    }
+  ],
+  "transactions": [],
+  "recovery": {
+    "mergedXlm": null,
+    "feesPaidByAccount": "0",
+    "feesPaidBySponsorStroops": 0
+  },
+  "verification": {
+    "accountExists": false,
+    "horizonStatus": 404,
+    "checkedAt": "2026-12-05T12:32:44.143Z",
+    "ledger": 6090063,
+    "accountUrl": "https://stellar.expert/explorer/testnet/account/GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU"
+  },
+  "warnings": []
+}

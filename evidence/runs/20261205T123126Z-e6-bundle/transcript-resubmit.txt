@@ -1,0 +1,60 @@
+$ dustin submit bundle-signed.json --sponsor-url http://127.0.0.1:52731 --yes --report report-resubmit.json
+Dustin signing bundle  (checked against the ledger: nothing is submitted before you confirm)
+
+  file         bundle-signed.json
+  account      GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU
+  destination  GDNJNFLG4IWBNBXBBHRMNQWH2SGEOPCVR4LBTKEQNNOXPCU3DYWS7X45
+  sponsor      GDJEGAL3J5W5FMJ632C3JQM7GHVKWCMLWQCEXLDGGGCU4MALVOWLB7EQ
+               paid for the transactions found on the ledger; every transaction is there already, so nothing is signed
+               and neither a sponsor secret nor a sponsor server is needed
+  valid until  2026-12-05T13:32:23.000Z by the ledger's clock, 3,585 s after ledger 6,090,062 closed
+
+  tx 1/3  cleanup  9 operations  applied earlier, in ledger 6,090,060
+        hash  3cc0550aeaaf03c9632cc3518774abe061e4fb6a5e8d068e1cb11ab07695ab2e
+  tx 2/3  convert  2 operations  applied earlier, in ledger 6,090,061
+        hash  80ec2f7b2ebbd191008453641cdfe5176c13d857d2485b033a9a606acbef6cd7
+  tx 3/3  merge  1 operation  applied earlier, in ledger 6,090,062, the merge
+        hash  accd5f561982fe30a0ad1d1c8100c2b8294a33a7791367c339a97b36a37b66b9
+
+Every transaction of the bundle is on the ledger already: nothing is submitted; the account is checked.
+
+Checking the bundle of GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU on testnet: every transaction is on the ledger already, so nothing is submitted.
+
+tx 1/3  applied earlier, in ledger 6,090,060: not submitted again
+        inner hash 3cc0550aeaaf03c9632cc3518774abe061e4fb6a5e8d068e1cb11ab07695ab2e
+
+tx 2/3  applied earlier, in ledger 6,090,061: not submitted again
+        inner hash 80ec2f7b2ebbd191008453641cdfe5176c13d857d2485b033a9a606acbef6cd7
+
+tx 3/3  applied earlier, in ledger 6,090,062: not submitted again
+        inner hash accd5f561982fe30a0ad1d1c8100c2b8294a33a7791367c339a97b36a37b66b9
+
+Verifying    GET /accounts/GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU -> 404: the account no longer exists
+
+Dustin bundle receipt
+  status       CLOSED: the bundle's merge applied and the account no longer exists
+  account      GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU
+               https://stellar.expert/explorer/testnet/account/GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU
+  destination  GDNJNFLG4IWBNBXBBHRMNQWH2SGEOPCVR4LBTKEQNNOXPCU3DYWS7X45
+  fees         0.0000000 XLM (0 stroops) paid by the sponsor GDJEGAL3J5W5FMJ632C3JQM7GHVKWCMLWQCEXLDGGGCU4MALVOWLB7EQ in
+               this run; the account paid nothing
+
+Applied before this run (found by their inner hash, not submitted again):
+  tx 1/3  cleanup  ledger 6,090,060
+        inner hash  3cc0550aeaaf03c9632cc3518774abe061e4fb6a5e8d068e1cb11ab07695ab2e
+        outer hash  1eb9351e4530e82f26d2a82a24e242130eb5bfe9a9fbdf30786f491e2ab1b270
+        https://stellar.expert/explorer/testnet/tx/1eb9351e4530e82f26d2a82a24e242130eb5bfe9a9fbdf30786f491e2ab1b270
+  tx 2/3  convert  ledger 6,090,061
+        inner hash  80ec2f7b2ebbd191008453641cdfe5176c13d857d2485b033a9a606acbef6cd7
+        outer hash  d4226c755cbf1c16d86b2040d1eef835a30156da91851c33b4b9f06afddac18d
+        https://stellar.expert/explorer/testnet/tx/d4226c755cbf1c16d86b2040d1eef835a30156da91851c33b4b9f06afddac18d
+  tx 3/3  merge  ledger 6,090,062
+        inner hash  accd5f561982fe30a0ad1d1c8100c2b8294a33a7791367c339a97b36a37b66b9
+        outer hash  f0cec13ef799164486a8a8b99a33a22e6c553f04b2ee640fb6399b580562d02c
+        https://stellar.expert/explorer/testnet/tx/f0cec13ef799164486a8a8b99a33a22e6c553f04b2ee640fb6399b580562d02c
+
+  verified     GET /accounts/GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU -> 404: the account no longer
+               exists (ledger 6,090,063, 2026-12-05T12:32:44.143Z)
+  next         nothing: the account is closed
+Report written to report-resubmit.json
+[exit code 0]

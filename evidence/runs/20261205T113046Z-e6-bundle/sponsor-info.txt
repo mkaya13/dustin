@@ -1,3 +1,0 @@
-$ dustin sponsor info http://127.0.0.1:63794 --json
-(standard output is saved as sponsor-info.json; standard error follows)
-[exit code 0]

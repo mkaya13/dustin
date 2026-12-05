@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "kind": "dustin-close-report",
+  "network": {
+    "passphrase": "Test SDF Network ; September 2015",
+    "horizon": "https://horizon-testnet.stellar.org"
+  },
+  "account": "GCDALC3ICIVJTD7HT4LV7KHNABGUVMJDPFWX2WZBYTZKWWQLNWI6SBNL",
+  "destination": "GCGZCR72YBHPMJEEW7CWFD6XV5E4NFXPZJQHVT3SRFBYF6T32J2MSNX4",
+  "feeSponsor": "GAEEEXVV6NQ344HMVIFRYYL6FRYCWJDMN6VEPKGN4I7IMZZVFDULLYTH",
+  "planHash": "4eed988d34aaad1362fc40360d72fb4f3f2598b7f7db48e6c792c71dab93e447",
+  "links": {
+    "account": {
+      "explorer": "https://stellar.expert/explorer/testnet/account/GCDALC3ICIVJTD7HT4LV7KHNABGUVMJDPFWX2WZBYTZKWWQLNWI6SBNL",
+      "horizon": "https://horizon-testnet.stellar.org/accounts/GCDALC3ICIVJTD7HT4LV7KHNABGUVMJDPFWX2WZBYTZKWWQLNWI6SBNL"
+    },
+    "destination": {
+      "explorer": "https://stellar.expert/explorer/testnet/account/GCGZCR72YBHPMJEEW7CWFD6XV5E4NFXPZJQHVT3SRFBYF6T32J2MSNX4",
+      "horizon": "https://horizon-testnet.stellar.org/accounts/GCGZCR72YBHPMJEEW7CWFD6XV5E4NFXPZJQHVT3SRFBYF6T32J2MSNX4"
+    }
+  },
+  "status": "aborted",
+  "message": "The account changed since the plan was made (plan hash 8a0ead2a0e94e49ae504000b11c6d2263c32dc2f4effeb8898838287eac5d5e2 is now 4eed988d34aaad1362fc40360d72fb4f3f2598b7f7db48e6c792c71dab93e447); nothing was submitted. Review the new plan and run again.",
+  "stop": {
+    "code": "PLAN_CHANGED",
+    "stage": "plan",
+    "verdict": "replan",
+    "detail": "The account changed since the plan was made (plan hash 8a0ead2a0e94e49ae504000b11c6d2263c32dc2f4effeb8898838287eac5d5e2 is now 4eed988d34aaad1362fc40360d72fb4f3f2598b7f7db48e6c792c71dab93e447); nothing was submitted. Review the new plan and run again."
+  },
+  "startedAt": "2026-12-05T12:37:19.894Z",
+  "finishedAt": "2026-12-05T12:37:19.894Z",
+  "transactions": [],
+  "steps": [
+    {
+      "stepId": "S01",
+      "status": "not_run",
+      "txIndex": 0
+    },
+    {
+      "stepId": "S02",
+      "status": "not_run",
+      "txIndex": 0
+    },
+    {
+      "stepId": "S03",
+      "status": "not_run",
+      "txIndex": 0
+    },
+    {
+      "stepId": "S04",
+      "status": "not_run",
+      "txIndex": 0
+    },
+    {
+      "stepId": "S05",
+      "status": "not_run",
+      "txIndex": 0
+    },
+    {
+      "stepId": "S06",
+      "status": "not_run",
+      "txIndex": 0
+    },
+    {
+      "stepId": "S07",
+      "status": "not_run",
+      "txIndex": 0
+    },
+    {
+      "stepId": "S08",
+      "status": "not_run",
+      "txIndex": 0
+    },
+    {
+      "stepId": "S09",
+      "status": "not_run",
+      "txIndex": 0
+    },
+    {
+      "stepId": "S10",
+      "status": "not_run",
+      "txIndex": 1
+    },
+    {
+      "stepId": "S11",
+      "status": "not_run",
+      "txIndex": 1
+    },
+    {
+      "stepId": "S12",
+      "status": "not_run",
+      "txIndex": 2
+    }
+  ],
+  "replans": [],
+  "unclosable": [],
+  "blockers": [],
+  "warnings": [],
+  "recovery": {
+    "mergedXlm": null,
+    "reservesReturnedToSponsors": [],
+    "feesPaidByAccount": "0",
+    "feesPaidBySponsorStroops": 0,
+    "sponsorsObserved": []
+  },
+  "verification": null
+}

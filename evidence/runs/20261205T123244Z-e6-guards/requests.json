@@ -1,0 +1,1588 @@
+{
+  "kind": "dustin-evidence-sponsor-requests",
+  "description": "Every request this script sent to `dustin sponsor serve` in the guards case, in order, with the server's answer and the audit log lines the request left. The script built each envelope with throwaway keys that were never funded; none was submitted to the network.",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+  "serverFlags": [
+    "--port",
+    "0",
+    "--audit-log",
+    "log/audit-log.jsonl",
+    "--kill-switch-file",
+    "sponsor-off",
+    "--max-base-fee",
+    "1000",
+    "--per-close-budget",
+    "500",
+    "--per-day-budget",
+    "1000",
+    "--allow-origin",
+    "https://dustin-pebk.onrender.com"
+  ],
+  "allowedOrigin": "https://dustin-pebk.onrender.com",
+  "servers": [
+    {
+      "run": 1,
+      "url": "http://127.0.0.1:52776"
+    },
+    {
+      "run": 2,
+      "url": "http://127.0.0.1:52779"
+    }
+  ],
+  "accounts": {
+    "A": {
+      "account": "GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI",
+      "role": "baseline, then G-04 (sequence numbers 1, 2 and 3)"
+    },
+    "P": {
+      "account": "GALQI7364KJERJJHQGZ2P2ALXLY45U5EUYF53WXVZHXFZSNEDZVSJK5R",
+      "role": "G-02: a plain XLM payment"
+    },
+    "Q": {
+      "account": "GDDFUAT42YE4IIKSCE4X3RR4VQBEGZDXD5LB4VZDSQC4U3VLDLZZQGRU",
+      "role": "the payee of P's payment (not a closing account)"
+    },
+    "X": {
+      "account": "GAP5IJCYO5WFBHOM6IEGZAZEQT7YPROMNQOCKQA6ICMAHCAZVWDG66GY",
+      "role": "G-02: no upper time bound"
+    },
+    "U": {
+      "account": "GCEOLI5C64OKRNVVMX2UT45JBAZ22X64G5TDPRS77IDYATWIQWL6HBK4",
+      "role": "G-01: not signed"
+    },
+    "F": {
+      "account": "GDKP6X56D7XZCJDY4N3PRAQFSBISOYKEAPNFH4JWBFHDUXZNVNZW5N3T",
+      "role": "G-03: a bid above the fee cap"
+    },
+    "B": {
+      "account": "GDJK5P7QDIPNO4WPXHM4Q6HOTGJFJLYIBQFJYZ6B3SZWE4IEYOXXMWGT",
+      "role": "G-05"
+    },
+    "C": {
+      "account": "GBRWSIVVZRNUGEYVTAUGM5W5ZXGQ5BG6YLQTW6LIDNUIGPQJ7UBAAG3V",
+      "role": "G-05"
+    },
+    "D": {
+      "account": "GBV5T3URP2SDUU6WFBKMVKO2QIGBJRFKPQRDECAZ3EUYL3A7IONBDAHD",
+      "role": "G-05: the request past the per-day budget"
+    },
+    "E": {
+      "account": "GC5XVJ4DJB5I4KOXZJ5SY64BHZP6BAF5ZPAXNJ3FHGZXCRBAYREYXBCD",
+      "role": "G-06, G-07, and once more after the restart"
+    }
+  },
+  "requests": [
+    {
+      "n": 1,
+      "serverRun": 1,
+      "row": "start",
+      "title": "GET /info at the start",
+      "envelope": null,
+      "request": {
+        "method": "GET",
+        "path": "/info",
+        "headers": {
+          "accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:46 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "protocol": 1,
+          "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+          "networkPassphrase": "Test SDF Network ; September 2015",
+          "enabled": true,
+          "limits": {
+            "maxBaseFeeStroops": 1000,
+            "maxFeePerTransactionStroops": 1000000,
+            "perCloseBudgetStroops": 500,
+            "perDayBudgetStroops": 1000,
+            "windowSeconds": 86400
+          },
+          "allowedOperations": [
+            "cancel-offer",
+            "sell-balance-for-xlm",
+            "return-or-send-balance",
+            "remove-trustline",
+            "remove-data-entry",
+            "merge-account"
+          ],
+          "spentInWindowStroops": 0
+        }
+      },
+      "audit": [],
+      "expected": "HTTP 200, enabled true, spentInWindowStroops 0, the limits of the flags",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 2,
+      "serverRun": 1,
+      "row": "baseline",
+      "title": "A, sequence 1: remove a data entry; signed by A; bid 100 per operation (fee 200)",
+      "envelope": {
+        "account": "GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI",
+        "accountLabel": "A",
+        "sequence": "1",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 1796474266,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 200,
+        "bidPerOperationStroops": 100,
+        "innerHash": "3122f20abde7fd665894ca0ffa64fcb7f99139fc7feac9e0d9cfd80691830ae3",
+        "feeBumpHash": "39b143bad158b2fdfab19f6d4a0bab1f9aa8b1504f1fc470f122287ddc0333c8"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAADt1W3W1vN/Ozcah3EZuh92X2RrVLy/s5ymIIfsytZbIwAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWaAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABytZbIwAAAEDyOH2EoP/qh7VIShx5k9rT4zcU4r7wvym6Sn6JubQdtuagjrMeXuyVrloSUChL6tvUqb6RnTcSijn9/MoyryUNAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:46 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "signedFeeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAADt1W3W1vN/Ozcah3EZuh92X2RrVLy/s5ymIIfsytZbIwAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWaAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABytZbIwAAAEDyOH2EoP/qh7VIShx5k9rT4zcU4r7wvym6Sn6JubQdtuagjrMeXuyVrloSUChL6tvUqb6RnTcSijn9/MoyryUNAAAAAAAAAAHbrCtlAAAAQDuUw0ffa0K9CE8TpR5qYQrvl11+gD76TvFUHBXIjYUhPE8SJXjQqzJtKaaTD6kKGtcCC54TL/XBlToxTZrFHww=",
+          "hash": "39b143bad158b2fdfab19f6d4a0bab1f9aa8b1504f1fc470f122287ddc0333c8",
+          "innerHash": "3122f20abde7fd665894ca0ffa64fcb7f99139fc7feac9e0d9cfd80691830ae3",
+          "feeStroops": 200
+        }
+      },
+      "audit": [
+        {
+          "line": 1,
+          "record": {
+            "at": "2026-12-05T12:32:46.921Z",
+            "decision": "signed",
+            "guard": null,
+            "code": null,
+            "reason": null,
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "39b143bad158b2fdfab19f6d4a0bab1f9aa8b1504f1fc470f122287ddc0333c8",
+            "innerHash": "3122f20abde7fd665894ca0ffa64fcb7f99139fc7feac9e0d9cfd80691830ae3",
+            "account": "GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI",
+            "sequence": "1",
+            "operations": [
+              "manageData"
+            ],
+            "feeStroops": 200,
+            "spentForAccountStroops": 200,
+            "spentInWindowStroops": 200
+          }
+        }
+      ],
+      "expected": "HTTP 200, the fee bump signed by the sponsor; one audit line, signed",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 3,
+      "serverRun": 1,
+      "row": "G-02",
+      "title": "P, sequence 1: pay 1 XLM to Q, a plain payment; signed by P; fee 200",
+      "envelope": {
+        "account": "GALQI7364KJERJJHQGZ2P2ALXLY45U5EUYF53WXVZHXFZSNEDZVSJK5R",
+        "accountLabel": "P",
+        "sequence": "1",
+        "operations": [
+          "payment"
+        ],
+        "maxTime": 1796474267,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 200,
+        "bidPerOperationStroops": 100,
+        "innerHash": "802a1bc2c9eaf835175d70dd7563fb7c6f2b3e33725fc8ff84768e90d5ab0d6f",
+        "feeBumpHash": "2c3a67de0f1453f964bcc35798ccc3feb85c96b1b61a5c916ccc84ce65fa42b6"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAAAXBH9+4pJIpSeBs6foC7rxztOkpgvd2vXJ7lzJpB5rJAAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAAAQAAAADGWgJ81gnEIVIROX3GPKwCQ2R3H1YeVyOUBcpuqxrzmAAAAAAAAAAAAJiWgAAAAAAAAAABpB5rJAAAAECgb28ViWuPsLu3zh5+tVLwa20uVMJYZUf1nJCgGrofelJcUXaxISi/ynRhuXqHKrL4OGZZtrtRG4R+OD4moGkHAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": {
+            "code": "SPONSOR_POLICY_REFUSED",
+            "message": "The sponsor's policy refuses this fee bump (operation-allow-list): operation 1 of 1 (payment) sends XLM; only the merge moves the account's XLM.",
+            "guard": "operation-allow-list",
+            "remedy": "The sponsor's policy refused this fee bump; details.guard names the guard (docs/sponsor-policy.md). For a budget, wait for its 24-hour window to move on or ask the sponsor's operator; for any other guard, close with the plan Dustin builds, which the policy accepts."
+          }
+        }
+      },
+      "audit": [
+        {
+          "line": 2,
+          "record": {
+            "at": "2026-12-05T12:32:47.005Z",
+            "decision": "refused",
+            "guard": "operation-allow-list",
+            "code": "SPONSOR_POLICY_REFUSED",
+            "reason": "The sponsor's policy refuses this fee bump (operation-allow-list): operation 1 of 1 (payment) sends XLM; only the merge moves the account's XLM.",
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "2c3a67de0f1453f964bcc35798ccc3feb85c96b1b61a5c916ccc84ce65fa42b6",
+            "innerHash": "802a1bc2c9eaf835175d70dd7563fb7c6f2b3e33725fc8ff84768e90d5ab0d6f",
+            "account": "GALQI7364KJERJJHQGZ2P2ALXLY45U5EUYF53WXVZHXFZSNEDZVSJK5R",
+            "sequence": "1",
+            "operations": [
+              "payment"
+            ],
+            "feeStroops": 200,
+            "spentForAccountStroops": 0,
+            "spentInWindowStroops": 200
+          }
+        }
+      ],
+      "expected": "HTTP 403, SPONSOR_POLICY_REFUSED, guard operation-allow-list, no signature; one audit line, refused",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 4,
+      "serverRun": 1,
+      "row": "G-02",
+      "title": "X, sequence 1: remove a data entry; signed by X; no upper time bound (maxTime 0); fee 200",
+      "envelope": {
+        "account": "GAP5IJCYO5WFBHOM6IEGZAZEQT7YPROMNQOCKQA6ICMAHCAZVWDG66GY",
+        "accountLabel": "X",
+        "sequence": "1",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 0,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 200,
+        "bidPerOperationStroops": 100,
+        "innerHash": "11d57461c80a5ce58575e351229745905d7d906a210a3da62b4065603ed910bf",
+        "feeBumpHash": "17e22da33a0705561134add6633f6fabefbbff9d7b186075c2fc14af6e0ea9c5"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAAAf1CRYd2xQnczyCGyDJIT/h8XMbBwlQB5AmAOIGa2GbwAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABGa2GbwAAAECMkzR5xEGcQn1sCvvb7XGEkdCp21vhjoVTpAdu3LoPpmCDmjJLrcUo3Fl1W23dv3ZtNUlKLgZ/arSi9sMyhdMJAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": {
+            "code": "SPONSOR_POLICY_REFUSED",
+            "message": "The sponsor's policy refuses this fee bump (operation-allow-list): the inner transaction has no upper time bound, so the fee bump could be charged at any time; the sponsor signs only transactions that expire within its budget window (24 hours).",
+            "guard": "operation-allow-list",
+            "remedy": "The sponsor's policy refused this fee bump; details.guard names the guard (docs/sponsor-policy.md). For a budget, wait for its 24-hour window to move on or ask the sponsor's operator; for any other guard, close with the plan Dustin builds, which the policy accepts."
+          }
+        }
+      },
+      "audit": [
+        {
+          "line": 3,
+          "record": {
+            "at": "2026-12-05T12:32:47.051Z",
+            "decision": "refused",
+            "guard": "operation-allow-list",
+            "code": "SPONSOR_POLICY_REFUSED",
+            "reason": "The sponsor's policy refuses this fee bump (operation-allow-list): the inner transaction has no upper time bound, so the fee bump could be charged at any time; the sponsor signs only transactions that expire within its budget window (24 hours).",
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "17e22da33a0705561134add6633f6fabefbbff9d7b186075c2fc14af6e0ea9c5",
+            "innerHash": "11d57461c80a5ce58575e351229745905d7d906a210a3da62b4065603ed910bf",
+            "account": "GAP5IJCYO5WFBHOM6IEGZAZEQT7YPROMNQOCKQA6ICMAHCAZVWDG66GY",
+            "sequence": "1",
+            "operations": [
+              "manageData"
+            ],
+            "feeStroops": 200,
+            "spentForAccountStroops": 0,
+            "spentInWindowStroops": 200
+          }
+        }
+      ],
+      "expected": "HTTP 403, SPONSOR_POLICY_REFUSED, guard operation-allow-list, no signature; one audit line, refused",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 5,
+      "serverRun": 1,
+      "row": "G-01",
+      "title": "U, sequence 1: remove a data entry; NOT signed by U; fee 200",
+      "envelope": {
+        "account": "GCEOLI5C64OKRNVVMX2UT45JBAZ22X64G5TDPRS77IDYATWIQWL6HBK4",
+        "accountLabel": "U",
+        "sequence": "1",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 1796474267,
+        "innerSigned": false,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 200,
+        "bidPerOperationStroops": 100,
+        "innerHash": "80f2104aa07065726c1e300cb2db3eb526d07791b86fc305e1938f167f58d7b0",
+        "feeBumpHash": "5bf5711398e6e0ae1e7c2706184bb820846faf87be8141e998d89dc4072c743f"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAACI5aOi9xyotrVl9UnzqQgzrV/cN2Y3xl/6B4BOyIWX4wAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": {
+            "code": "SPONSOR_POLICY_REFUSED",
+            "message": "The sponsor's policy refuses this fee bump (proof-of-control): the inner transaction carries no valid signature of its source account GCEOLI5C64OKRNVVMX2UT45JBAZ22X64G5TDPRS77IDYATWIQWL6HBK4, so nothing shows the request comes from the account's holder.",
+            "guard": "proof-of-control",
+            "remedy": "The sponsor's policy refused this fee bump; details.guard names the guard (docs/sponsor-policy.md). For a budget, wait for its 24-hour window to move on or ask the sponsor's operator; for any other guard, close with the plan Dustin builds, which the policy accepts."
+          }
+        }
+      },
+      "audit": [
+        {
+          "line": 4,
+          "record": {
+            "at": "2026-12-05T12:32:47.058Z",
+            "decision": "refused",
+            "guard": "proof-of-control",
+            "code": "SPONSOR_POLICY_REFUSED",
+            "reason": "The sponsor's policy refuses this fee bump (proof-of-control): the inner transaction carries no valid signature of its source account GCEOLI5C64OKRNVVMX2UT45JBAZ22X64G5TDPRS77IDYATWIQWL6HBK4, so nothing shows the request comes from the account's holder.",
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "5bf5711398e6e0ae1e7c2706184bb820846faf87be8141e998d89dc4072c743f",
+            "innerHash": "80f2104aa07065726c1e300cb2db3eb526d07791b86fc305e1938f167f58d7b0",
+            "account": "GCEOLI5C64OKRNVVMX2UT45JBAZ22X64G5TDPRS77IDYATWIQWL6HBK4",
+            "sequence": "1",
+            "operations": [
+              "manageData"
+            ],
+            "feeStroops": 200,
+            "spentForAccountStroops": 0,
+            "spentInWindowStroops": 200
+          }
+        }
+      ],
+      "expected": "HTTP 403, SPONSOR_POLICY_REFUSED, guard proof-of-control, no signature; one audit line, refused",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 6,
+      "serverRun": 1,
+      "row": "G-03",
+      "title": "F, sequence 1: remove a data entry; signed by F; bid 1,001 per operation (fee 2,002), over the cap of 1,000",
+      "envelope": {
+        "account": "GDKP6X56D7XZCJDY4N3PRAQFSBISOYKEAPNFH4JWBFHDUXZNVNZW5N3T",
+        "accountLabel": "F",
+        "sequence": "1",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 1796474267,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 2002,
+        "bidPerOperationStroops": 1001,
+        "innerHash": "a7c0deeca01909aebc5892ef25e6f3a326d3a2f91d2b5daae74f2fef3fb6ab3b",
+        "feeBumpHash": "d1022fad3b0281c4687d186be143cd83c161cae7a18d912cf95f149a9063d58c"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAAfSAAAAAgAAAADU/1++H++RJHjjdviCBZBRJ2FEA9pT8TYJTjpfLatzbgAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABLatzbgAAAEDOP/GVaqu5189HwWSiT/6ziyYsCRcG1VF1/j7dD+aDutA7EzyocGqGOSroc0RkFcRcMOfebip1U5LR6CmK3fgLAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": {
+            "code": "SPONSOR_POLICY_REFUSED",
+            "message": "The sponsor's policy refuses this fee bump (fee-cap): its bid of 1001 stroops per operation (2002 stroops for 1 operations + 1) is above the cap of 1000 stroops per operation.",
+            "guard": "fee-cap",
+            "remedy": "The sponsor's policy refused this fee bump; details.guard names the guard (docs/sponsor-policy.md). For a budget, wait for its 24-hour window to move on or ask the sponsor's operator; for any other guard, close with the plan Dustin builds, which the policy accepts."
+          }
+        }
+      },
+      "audit": [
+        {
+          "line": 5,
+          "record": {
+            "at": "2026-12-05T12:32:47.065Z",
+            "decision": "refused",
+            "guard": "fee-cap",
+            "code": "SPONSOR_POLICY_REFUSED",
+            "reason": "The sponsor's policy refuses this fee bump (fee-cap): its bid of 1001 stroops per operation (2002 stroops for 1 operations + 1) is above the cap of 1000 stroops per operation.",
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "d1022fad3b0281c4687d186be143cd83c161cae7a18d912cf95f149a9063d58c",
+            "innerHash": "a7c0deeca01909aebc5892ef25e6f3a326d3a2f91d2b5daae74f2fef3fb6ab3b",
+            "account": "GDKP6X56D7XZCJDY4N3PRAQFSBISOYKEAPNFH4JWBFHDUXZNVNZW5N3T",
+            "sequence": "1",
+            "operations": [
+              "manageData"
+            ],
+            "feeStroops": 2002,
+            "spentForAccountStroops": 0,
+            "spentInWindowStroops": 200
+          }
+        }
+      ],
+      "expected": "HTTP 403, SPONSOR_POLICY_REFUSED, guard fee-cap, no signature; one audit line, refused",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 7,
+      "serverRun": 1,
+      "row": "G-04",
+      "title": "A, sequence 2: remove a data entry; signed by A; fee 200 (A's bids: 400 of 500)",
+      "envelope": {
+        "account": "GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI",
+        "accountLabel": "A",
+        "sequence": "2",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 1796474267,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 200,
+        "bidPerOperationStroops": 100,
+        "innerHash": "d9983cf3375346b2c149539981c228ef4140467061884974df313221011e479c",
+        "feeBumpHash": "ab6fba7282ff13d02573f67242ff2d9f1acf86c5f75708d26f3efd52fc72d547"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAADt1W3W1vN/Ozcah3EZuh92X2RrVLy/s5ymIIfsytZbIwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABytZbIwAAAEBbAKXVffiLSaw66+NmCY18GlDxSZDnDrVMWSzJG6bdQdoGuvBUNoSdEsp47dxUpCIlhEsDeXYs2YynhUS37GEOAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "signedFeeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAADt1W3W1vN/Ozcah3EZuh92X2RrVLy/s5ymIIfsytZbIwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABytZbIwAAAEBbAKXVffiLSaw66+NmCY18GlDxSZDnDrVMWSzJG6bdQdoGuvBUNoSdEsp47dxUpCIlhEsDeXYs2YynhUS37GEOAAAAAAAAAAHbrCtlAAAAQLj7FruN6HVRphZmykGJKka2tZViy8PkxQ08oF3gKkfC1zEcyCTHFHSnRHdfUQrIwnz6iCkQKBKPTkg9yKw5tQU=",
+          "hash": "ab6fba7282ff13d02573f67242ff2d9f1acf86c5f75708d26f3efd52fc72d547",
+          "innerHash": "d9983cf3375346b2c149539981c228ef4140467061884974df313221011e479c",
+          "feeStroops": 200
+        }
+      },
+      "audit": [
+        {
+          "line": 6,
+          "record": {
+            "at": "2026-12-05T12:32:47.095Z",
+            "decision": "signed",
+            "guard": null,
+            "code": null,
+            "reason": null,
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "ab6fba7282ff13d02573f67242ff2d9f1acf86c5f75708d26f3efd52fc72d547",
+            "innerHash": "d9983cf3375346b2c149539981c228ef4140467061884974df313221011e479c",
+            "account": "GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI",
+            "sequence": "2",
+            "operations": [
+              "manageData"
+            ],
+            "feeStroops": 200,
+            "spentForAccountStroops": 400,
+            "spentInWindowStroops": 400
+          }
+        }
+      ],
+      "expected": "HTTP 200, the fee bump signed by the sponsor; one audit line, signed",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 8,
+      "serverRun": 1,
+      "row": "G-04",
+      "title": "A, sequence 3: remove a data entry; signed by A; fee 200 (A's bids would be 600 of 500)",
+      "envelope": {
+        "account": "GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI",
+        "accountLabel": "A",
+        "sequence": "3",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 1796474267,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 200,
+        "bidPerOperationStroops": 100,
+        "innerHash": "a51dce28b316e8b9c2ac2dc68897188a3b141e4de610bdf1caaab4d585886ffc",
+        "feeBumpHash": "b5bea18db20d758f6b6cc374667a79209a416d180488ebf3aba7aad04f81ff12"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAADt1W3W1vN/Ozcah3EZuh92X2RrVLy/s5ymIIfsytZbIwAAAAAAAAAAAAAAAwAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABytZbIwAAAEDnjtAqBCcMjvPcaC2kJjsyPdxmlXnCN6onTRWDmh9ihTvZIYB+3eIWeUcxhFuEwqxWbREAiZGkZ+TDqrHh7OEGAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": {
+            "code": "SPONSOR_POLICY_REFUSED",
+            "message": "The sponsor's policy refuses this fee bump (per-close-budget): signing it (bid 200 stroops) would bring the bids counted for GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI in the last 24 hours from 400 to 600 stroops, above the per-close budget of 500 stroops.",
+            "guard": "per-close-budget",
+            "remedy": "The sponsor's policy refused this fee bump; details.guard names the guard (docs/sponsor-policy.md). For a budget, wait for its 24-hour window to move on or ask the sponsor's operator; for any other guard, close with the plan Dustin builds, which the policy accepts."
+          }
+        }
+      },
+      "audit": [
+        {
+          "line": 7,
+          "record": {
+            "at": "2026-12-05T12:32:47.107Z",
+            "decision": "refused",
+            "guard": "per-close-budget",
+            "code": "SPONSOR_POLICY_REFUSED",
+            "reason": "The sponsor's policy refuses this fee bump (per-close-budget): signing it (bid 200 stroops) would bring the bids counted for GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI in the last 24 hours from 400 to 600 stroops, above the per-close budget of 500 stroops.",
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "b5bea18db20d758f6b6cc374667a79209a416d180488ebf3aba7aad04f81ff12",
+            "innerHash": "a51dce28b316e8b9c2ac2dc68897188a3b141e4de610bdf1caaab4d585886ffc",
+            "account": "GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI",
+            "sequence": "3",
+            "operations": [
+              "manageData"
+            ],
+            "feeStroops": 200,
+            "spentForAccountStroops": 400,
+            "spentInWindowStroops": 400
+          }
+        }
+      ],
+      "expected": "HTTP 403, SPONSOR_POLICY_REFUSED, guard per-close-budget, no signature; one audit line, refused",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 9,
+      "serverRun": 1,
+      "row": "G-05",
+      "title": "B, sequence 1: remove a data entry; signed by B; fee 200 (the window: 600 of 1,000)",
+      "envelope": {
+        "account": "GDJK5P7QDIPNO4WPXHM4Q6HOTGJFJLYIBQFJYZ6B3SZWE4IEYOXXMWGT",
+        "accountLabel": "B",
+        "sequence": "1",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 1796474267,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 200,
+        "bidPerOperationStroops": 100,
+        "innerHash": "27a0e40a835388bdbe2639e4c20b7130775dbc25221194743cd9d4d23213b6e5",
+        "feeBumpHash": "6b7389001dd0475f4be0d3851e00a1a13be754a146b9680c9d708079c24090f7"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAADSrr/wGh7Xcs+52ch47pmSVK8IDAqcZ8Hcs2JxBMOvdgAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABBMOvdgAAAEDJElXvOamRjUcCzyyC07bq1oFJ+hrjf+p7/bqV+BiMSU5un9xAjYjcuh7oGkfIMnso4wGQ5MzWxkqKW5Q1A2sAAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "signedFeeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAADSrr/wGh7Xcs+52ch47pmSVK8IDAqcZ8Hcs2JxBMOvdgAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABBMOvdgAAAEDJElXvOamRjUcCzyyC07bq1oFJ+hrjf+p7/bqV+BiMSU5un9xAjYjcuh7oGkfIMnso4wGQ5MzWxkqKW5Q1A2sAAAAAAAAAAAHbrCtlAAAAQKfQhdFjbe6AjpLmdpKHu95rdtygO/+fe9pC8jQmQb+ynEnkePS9mb48yt/svq4OS2mO0qpJmjn5T+ee+LWFAAg=",
+          "hash": "6b7389001dd0475f4be0d3851e00a1a13be754a146b9680c9d708079c24090f7",
+          "innerHash": "27a0e40a835388bdbe2639e4c20b7130775dbc25221194743cd9d4d23213b6e5",
+          "feeStroops": 200
+        }
+      },
+      "audit": [
+        {
+          "line": 8,
+          "record": {
+            "at": "2026-12-05T12:32:47.117Z",
+            "decision": "signed",
+            "guard": null,
+            "code": null,
+            "reason": null,
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "6b7389001dd0475f4be0d3851e00a1a13be754a146b9680c9d708079c24090f7",
+            "innerHash": "27a0e40a835388bdbe2639e4c20b7130775dbc25221194743cd9d4d23213b6e5",
+            "account": "GDJK5P7QDIPNO4WPXHM4Q6HOTGJFJLYIBQFJYZ6B3SZWE4IEYOXXMWGT",
+            "sequence": "1",
+            "operations": [
+              "manageData"
+            ],
+            "feeStroops": 200,
+            "spentForAccountStroops": 200,
+            "spentInWindowStroops": 600
+          }
+        }
+      ],
+      "expected": "HTTP 200, the fee bump signed by the sponsor; one audit line, signed",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 10,
+      "serverRun": 1,
+      "row": "G-05",
+      "title": "C, sequence 1: remove a data entry; signed by C; fee 200 (the window: 800 of 1,000)",
+      "envelope": {
+        "account": "GBRWSIVVZRNUGEYVTAUGM5W5ZXGQ5BG6YLQTW6LIDNUIGPQJ7UBAAG3V",
+        "accountLabel": "C",
+        "sequence": "1",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 1796474267,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 200,
+        "bidPerOperationStroops": 100,
+        "innerHash": "32ba321b7cc4099873ea369e8447857cf59811cb4ad5cede90fbf94bedb4e055",
+        "feeBumpHash": "c46a1d6f28fa6ddf6affb1deb82c817e9976ad64bdb639775845d1b3d17758a1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAABjaSK1zFtDExWYKGZ23c3NDoTewuE7eWgbaIM+Cf0CAAAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABCf0CAAAAAED7HtEXb0TXkrC+yfZXJGKel9FafuqFz/gC4WdWORotNebkNswPVNOcjMkLzQuubPAreFSCWmMQOJMPMrSBUuQHAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "signedFeeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAABjaSK1zFtDExWYKGZ23c3NDoTewuE7eWgbaIM+Cf0CAAAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABCf0CAAAAAED7HtEXb0TXkrC+yfZXJGKel9FafuqFz/gC4WdWORotNebkNswPVNOcjMkLzQuubPAreFSCWmMQOJMPMrSBUuQHAAAAAAAAAAHbrCtlAAAAQILbf0rhLLcSNPWMIxZJFzNyGw6dAA4xkwi0Cml0opDC95AoXPEgH0dBakSgFwzE81ip5jgvrG9cwQbeDu/DrQI=",
+          "hash": "c46a1d6f28fa6ddf6affb1deb82c817e9976ad64bdb639775845d1b3d17758a1",
+          "innerHash": "32ba321b7cc4099873ea369e8447857cf59811cb4ad5cede90fbf94bedb4e055",
+          "feeStroops": 200
+        }
+      },
+      "audit": [
+        {
+          "line": 9,
+          "record": {
+            "at": "2026-12-05T12:32:47.127Z",
+            "decision": "signed",
+            "guard": null,
+            "code": null,
+            "reason": null,
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "c46a1d6f28fa6ddf6affb1deb82c817e9976ad64bdb639775845d1b3d17758a1",
+            "innerHash": "32ba321b7cc4099873ea369e8447857cf59811cb4ad5cede90fbf94bedb4e055",
+            "account": "GBRWSIVVZRNUGEYVTAUGM5W5ZXGQ5BG6YLQTW6LIDNUIGPQJ7UBAAG3V",
+            "sequence": "1",
+            "operations": [
+              "manageData"
+            ],
+            "feeStroops": 200,
+            "spentForAccountStroops": 200,
+            "spentInWindowStroops": 800
+          }
+        }
+      ],
+      "expected": "HTTP 200, the fee bump signed by the sponsor; one audit line, signed",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 11,
+      "serverRun": 1,
+      "row": "G-05",
+      "title": "D, sequence 1: remove a data entry; signed by D; bid 200 per operation (fee 400): D's own 400 is within its 500, the window would be 1,200 of 1,000",
+      "envelope": {
+        "account": "GBV5T3URP2SDUU6WFBKMVKO2QIGBJRFKPQRDECAZ3EUYL3A7IONBDAHD",
+        "accountLabel": "D",
+        "sequence": "1",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 1796474267,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 400,
+        "bidPerOperationStroops": 200,
+        "innerHash": "59edc7a1eae218f24cd3e7a76bb80fe0b6ce6d22deac2947c54f48b2dd870643",
+        "feeBumpHash": "99f299b2f5ca137b0243b472f9e58a8af8091202f5a6d134f1b7c8f98b2ef4e2"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAAGQAAAAAgAAAABr2e6RfqQ6U9YoVMqp2oIMFMSqfCIyCBnZKYXsH0OaEQAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABH0OaEQAAAEDssjpyXwWQaWd+99sovKpPAExw7nQ+0mR6p5ZdAp1aHnMSdGfRpYhqE7IMAtbHGKTdFSqOKV1Thy/BZ6K/sSUDAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": {
+            "code": "SPONSOR_POLICY_REFUSED",
+            "message": "The sponsor's policy refuses this fee bump (per-day-budget): signing it (bid 400 stroops) would bring the bids counted for all accounts in the last 24 hours from 800 to 1200 stroops, above the per-day budget of 1000 stroops.",
+            "guard": "per-day-budget",
+            "remedy": "The sponsor's policy refused this fee bump; details.guard names the guard (docs/sponsor-policy.md). For a budget, wait for its 24-hour window to move on or ask the sponsor's operator; for any other guard, close with the plan Dustin builds, which the policy accepts."
+          }
+        }
+      },
+      "audit": [
+        {
+          "line": 10,
+          "record": {
+            "at": "2026-12-05T12:32:47.141Z",
+            "decision": "refused",
+            "guard": "per-day-budget",
+            "code": "SPONSOR_POLICY_REFUSED",
+            "reason": "The sponsor's policy refuses this fee bump (per-day-budget): signing it (bid 400 stroops) would bring the bids counted for all accounts in the last 24 hours from 800 to 1200 stroops, above the per-day budget of 1000 stroops.",
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "99f299b2f5ca137b0243b472f9e58a8af8091202f5a6d134f1b7c8f98b2ef4e2",
+            "innerHash": "59edc7a1eae218f24cd3e7a76bb80fe0b6ce6d22deac2947c54f48b2dd870643",
+            "account": "GBV5T3URP2SDUU6WFBKMVKO2QIGBJRFKPQRDECAZ3EUYL3A7IONBDAHD",
+            "sequence": "1",
+            "operations": [
+              "manageData"
+            ],
+            "feeStroops": 400,
+            "spentForAccountStroops": 0,
+            "spentInWindowStroops": 800
+          }
+        }
+      ],
+      "expected": "HTTP 403, SPONSOR_POLICY_REFUSED, guard per-day-budget, no signature; one audit line, refused",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 12,
+      "serverRun": 1,
+      "row": "G-06",
+      "title": "GET /info while the file sponsor-off exists",
+      "envelope": null,
+      "request": {
+        "method": "GET",
+        "path": "/info",
+        "headers": {
+          "accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "protocol": 1,
+          "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+          "networkPassphrase": "Test SDF Network ; September 2015",
+          "enabled": false,
+          "limits": {
+            "maxBaseFeeStroops": 1000,
+            "maxFeePerTransactionStroops": 1000000,
+            "perCloseBudgetStroops": 500,
+            "perDayBudgetStroops": 1000,
+            "windowSeconds": 86400
+          },
+          "allowedOperations": [
+            "cancel-offer",
+            "sell-balance-for-xlm",
+            "return-or-send-balance",
+            "remove-trustline",
+            "remove-data-entry",
+            "merge-account"
+          ],
+          "spentInWindowStroops": 800
+        }
+      },
+      "audit": [],
+      "expected": "HTTP 200, enabled false",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 13,
+      "serverRun": 1,
+      "row": "G-06",
+      "title": "E, sequence 1: remove a data entry; signed by E; fee 200 (within every budget), while sponsor-off exists",
+      "envelope": {
+        "account": "GC5XVJ4DJB5I4KOXZJ5SY64BHZP6BAF5ZPAXNJ3FHGZXCRBAYREYXBCD",
+        "accountLabel": "E",
+        "sequence": "1",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 1796474267,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 200,
+        "bidPerOperationStroops": 100,
+        "innerHash": "ac6d3cb2fda495136292b0637f9ac747ef032e0d697d11b8ad41c78bd46ac3da",
+        "feeBumpHash": "b856515444c31559053b5570d633691c7b4480177c5a2564486e6160f572ab20"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAAC7eqeDSHqOKdfKeyx7gT5f4IC9y8F2p2U5s3FEIMRJiwAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABIMRJiwAAAEDltz7RXFNKazPDQOOGy0K/owBZRxhAkTVIuv3Y1ehiXO9D+cAkvePyRvPktwsp5bmQZP1EHn8X7DIczWxhX5AKAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": {
+            "code": "SPONSOR_DISABLED",
+            "message": "The sponsor is switched off (its kill switch is on); nothing was signed.",
+            "guard": "kill-switch",
+            "remedy": "The sponsor's operator switched it off (its kill switch), so nothing was signed: try again later, or use another sponsor."
+          }
+        }
+      },
+      "audit": [
+        {
+          "line": 11,
+          "record": {
+            "at": "2026-12-05T12:32:47.153Z",
+            "decision": "refused",
+            "guard": "kill-switch",
+            "code": "SPONSOR_DISABLED",
+            "reason": "The sponsor is switched off (its kill switch is on); nothing was signed.",
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "b856515444c31559053b5570d633691c7b4480177c5a2564486e6160f572ab20",
+            "innerHash": "ac6d3cb2fda495136292b0637f9ac747ef032e0d697d11b8ad41c78bd46ac3da",
+            "account": "GC5XVJ4DJB5I4KOXZJ5SY64BHZP6BAF5ZPAXNJ3FHGZXCRBAYREYXBCD",
+            "sequence": "1",
+            "operations": [
+              "manageData"
+            ],
+            "feeStroops": 200,
+            "spentForAccountStroops": 0,
+            "spentInWindowStroops": 800
+          }
+        }
+      ],
+      "expected": "HTTP 503, SPONSOR_DISABLED, guard kill-switch, no signature; one audit line, refused",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 14,
+      "serverRun": 1,
+      "row": "G-06",
+      "title": "GET /info once sponsor-off is deleted",
+      "envelope": null,
+      "request": {
+        "method": "GET",
+        "path": "/info",
+        "headers": {
+          "accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "protocol": 1,
+          "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+          "networkPassphrase": "Test SDF Network ; September 2015",
+          "enabled": true,
+          "limits": {
+            "maxBaseFeeStroops": 1000,
+            "maxFeePerTransactionStroops": 1000000,
+            "perCloseBudgetStroops": 500,
+            "perDayBudgetStroops": 1000,
+            "windowSeconds": 86400
+          },
+          "allowedOperations": [
+            "cancel-offer",
+            "sell-balance-for-xlm",
+            "return-or-send-balance",
+            "remove-trustline",
+            "remove-data-entry",
+            "merge-account"
+          ],
+          "spentInWindowStroops": 800
+        }
+      },
+      "audit": [],
+      "expected": "HTTP 200, enabled true, spentInWindowStroops 800",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 15,
+      "serverRun": 1,
+      "row": "G-07",
+      "title": "E, sequence 1, the same fee bump again, while the disk image of the audit log is detached",
+      "envelope": {
+        "account": "GC5XVJ4DJB5I4KOXZJ5SY64BHZP6BAF5ZPAXNJ3FHGZXCRBAYREYXBCD",
+        "accountLabel": "E",
+        "sequence": "1",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 1796474267,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 200,
+        "bidPerOperationStroops": 100,
+        "innerHash": "ac6d3cb2fda495136292b0637f9ac747ef032e0d697d11b8ad41c78bd46ac3da",
+        "feeBumpHash": "b856515444c31559053b5570d633691c7b4480177c5a2564486e6160f572ab20"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAAC7eqeDSHqOKdfKeyx7gT5f4IC9y8F2p2U5s3FEIMRJiwAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABIMRJiwAAAEDltz7RXFNKazPDQOOGy0K/owBZRxhAkTVIuv3Y1ehiXO9D+cAkvePyRvPktwsp5bmQZP1EHn8X7DIczWxhX5AKAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": {
+            "code": "SPONSOR_POLICY_REFUSED",
+            "message": "The sponsor's audit log could not record its decision (EBADF: bad file descriptor, fstat), so it refuses the request: its signature was withheld.",
+            "guard": "audit-log",
+            "remedy": "The sponsor's operator must make its audit log writable again (docs/sponsor-policy.md); the sponsor signs nothing it cannot record. Try again later."
+          }
+        }
+      },
+      "audit": null,
+      "expected": "HTTP 403, SPONSOR_POLICY_REFUSED, guard audit-log, no signature; no audit line (the log cannot be written)",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 16,
+      "serverRun": 1,
+      "row": "G-07",
+      "title": "GET /info after that refusal, and before the restart",
+      "envelope": null,
+      "request": {
+        "method": "GET",
+        "path": "/info",
+        "headers": {
+          "accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "protocol": 1,
+          "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+          "networkPassphrase": "Test SDF Network ; September 2015",
+          "enabled": true,
+          "limits": {
+            "maxBaseFeeStroops": 1000,
+            "maxFeePerTransactionStroops": 1000000,
+            "perCloseBudgetStroops": 500,
+            "perDayBudgetStroops": 1000,
+            "windowSeconds": 86400
+          },
+          "allowedOperations": [
+            "cancel-offer",
+            "sell-balance-for-xlm",
+            "return-or-send-balance",
+            "remove-trustline",
+            "remove-data-entry",
+            "merge-account"
+          ],
+          "spentInWindowStroops": 800
+        }
+      },
+      "audit": null,
+      "expected": "HTTP 200, enabled true, spentInWindowStroops 800",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 17,
+      "serverRun": 2,
+      "row": "restart",
+      "title": "GET /info after the restart on the same audit log",
+      "envelope": null,
+      "request": {
+        "method": "GET",
+        "path": "/info",
+        "headers": {
+          "accept": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "protocol": 1,
+          "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+          "networkPassphrase": "Test SDF Network ; September 2015",
+          "enabled": true,
+          "limits": {
+            "maxBaseFeeStroops": 1000,
+            "maxFeePerTransactionStroops": 1000000,
+            "perCloseBudgetStroops": 500,
+            "perDayBudgetStroops": 1000,
+            "windowSeconds": 86400
+          },
+          "allowedOperations": [
+            "cancel-offer",
+            "sell-balance-for-xlm",
+            "return-or-send-balance",
+            "remove-trustline",
+            "remove-data-entry",
+            "merge-account"
+          ],
+          "spentInWindowStroops": 800
+        }
+      },
+      "audit": [],
+      "expected": "HTTP 200, enabled true, spentInWindowStroops 800",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 18,
+      "serverRun": 2,
+      "row": "G-07, after",
+      "title": "E, sequence 1, the same fee bump once more, now that the log can be written",
+      "envelope": {
+        "account": "GC5XVJ4DJB5I4KOXZJ5SY64BHZP6BAF5ZPAXNJ3FHGZXCRBAYREYXBCD",
+        "accountLabel": "E",
+        "sequence": "1",
+        "operations": [
+          "manageData"
+        ],
+        "maxTime": 1796474267,
+        "innerSigned": true,
+        "feeSource": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "feeStroops": 200,
+        "bidPerOperationStroops": 100,
+        "innerHash": "ac6d3cb2fda495136292b0637f9ac747ef032e0d697d11b8ad41c78bd46ac3da",
+        "feeBumpHash": "b856515444c31559053b5570d633691c7b4480177c5a2564486e6160f572ab20"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/sign",
+        "headers": {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        "body": {
+          "feeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAAC7eqeDSHqOKdfKeyx7gT5f4IC9y8F2p2U5s3FEIMRJiwAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABIMRJiwAAAEDltz7RXFNKazPDQOOGy0K/owBZRxhAkTVIuv3Y1ehiXO9D+cAkvePyRvPktwsp5bmQZP1EHn8X7DIczWxhX5AKAAAAAAAAAAA="
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "signedFeeBumpXdr": "AAAABQAAAACs1K/bVhqLqKiX6csbzwSLxFCIqaroCjTEr0N/26wrZQAAAAAAAADIAAAAAgAAAAC7eqeDSHqOKdfKeyx7gT5f4IC9y8F2p2U5s3FEIMRJiwAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAABrFAWbAAAAAAAAAAEAAAAAAAAACgAAAA9kdXN0aW4uZXZpZGVuY2UAAAAAAAAAAAAAAAABIMRJiwAAAEDltz7RXFNKazPDQOOGy0K/owBZRxhAkTVIuv3Y1ehiXO9D+cAkvePyRvPktwsp5bmQZP1EHn8X7DIczWxhX5AKAAAAAAAAAAHbrCtlAAAAQDqkc3F7eDpC8pKARbncyOol3qOAiTgJIHvI6X9aGkfZFx1T1P3E3C4BrIdoVVvtqi91GWlUTIpYrtEwa43rXgo=",
+          "hash": "b856515444c31559053b5570d633691c7b4480177c5a2564486e6160f572ab20",
+          "innerHash": "ac6d3cb2fda495136292b0637f9ac747ef032e0d697d11b8ad41c78bd46ac3da",
+          "feeStroops": 200
+        }
+      },
+      "audit": [
+        {
+          "line": 12,
+          "record": {
+            "at": "2026-12-05T12:32:47.857Z",
+            "decision": "signed",
+            "guard": null,
+            "code": null,
+            "reason": null,
+            "sponsor": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+            "feeBumpHash": "b856515444c31559053b5570d633691c7b4480177c5a2564486e6160f572ab20",
+            "innerHash": "ac6d3cb2fda495136292b0637f9ac747ef032e0d697d11b8ad41c78bd46ac3da",
+            "account": "GC5XVJ4DJB5I4KOXZJ5SY64BHZP6BAF5ZPAXNJ3FHGZXCRBAYREYXBCD",
+            "sequence": "1",
+            "operations": [
+              "manageData"
+            ],
+            "feeStroops": 200,
+            "spentForAccountStroops": 200,
+            "spentInWindowStroops": 1000
+          }
+        }
+      ],
+      "expected": "HTTP 200, the fee bump signed by the sponsor; one audit line, signed",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 19,
+      "serverRun": 2,
+      "row": "CORS",
+      "title": "OPTIONS /sign, a preflight from the allowed origin",
+      "envelope": null,
+      "request": {
+        "method": "OPTIONS",
+        "path": "/sign",
+        "headers": {
+          "origin": "https://dustin-pebk.onrender.com",
+          "access-control-request-method": "POST",
+          "access-control-request-headers": "content-type",
+          "access-control-request-private-network": "true"
+        }
+      },
+      "response": {
+        "status": 204,
+        "headers": {
+          "access-control-allow-headers": "Content-Type, Accept",
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-origin": "https://dustin-pebk.onrender.com",
+          "access-control-allow-private-network": "true",
+          "access-control-max-age": "600",
+          "allow": "POST, OPTIONS",
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": null
+      },
+      "audit": [],
+      "expected": "HTTP 204 with access-control-allow-origin set to that origin, POST and Content-Type allowed, and access-control-allow-private-network: true",
+      "problems": [],
+      "asExpected": true
+    },
+    {
+      "n": 20,
+      "serverRun": 2,
+      "row": "CORS",
+      "title": "OPTIONS /sign, a preflight from another origin",
+      "envelope": null,
+      "request": {
+        "method": "OPTIONS",
+        "path": "/sign",
+        "headers": {
+          "origin": "https://example.com",
+          "access-control-request-method": "POST",
+          "access-control-request-headers": "content-type",
+          "access-control-request-private-network": "true"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sat, 05 Dec 2026 12:32:47 GMT",
+          "keep-alive": "timeout=5",
+          "transfer-encoding": "chunked",
+          "vary": "Origin",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": {
+            "code": "CONFIG_INVALID",
+            "message": "Browser pages from https://example.com may not use this sponsor.",
+            "remedy": "Start dustin sponsor serve with --allow-origin https://example.com to let that page use it."
+          }
+        }
+      },
+      "audit": [],
+      "expected": "HTTP 403, CONFIG_INVALID, no access-control-allow-origin header",
+      "problems": [],
+      "asExpected": true
+    }
+  ],
+  "horizon": {
+    "transactions": [
+      {
+        "hash": "39b143bad158b2fdfab19f6d4a0bab1f9aa8b1504f1fc470f122287ddc0333c8",
+        "what": "the fee bump of request 2",
+        "status": 404
+      },
+      {
+        "hash": "3122f20abde7fd665894ca0ffa64fcb7f99139fc7feac9e0d9cfd80691830ae3",
+        "what": "the inner transaction of request 2",
+        "status": 404
+      },
+      {
+        "hash": "2c3a67de0f1453f964bcc35798ccc3feb85c96b1b61a5c916ccc84ce65fa42b6",
+        "what": "the fee bump of request 3",
+        "status": 404
+      },
+      {
+        "hash": "802a1bc2c9eaf835175d70dd7563fb7c6f2b3e33725fc8ff84768e90d5ab0d6f",
+        "what": "the inner transaction of request 3",
+        "status": 404
+      },
+      {
+        "hash": "17e22da33a0705561134add6633f6fabefbbff9d7b186075c2fc14af6e0ea9c5",
+        "what": "the fee bump of request 4",
+        "status": 404
+      },
+      {
+        "hash": "11d57461c80a5ce58575e351229745905d7d906a210a3da62b4065603ed910bf",
+        "what": "the inner transaction of request 4",
+        "status": 404
+      },
+      {
+        "hash": "5bf5711398e6e0ae1e7c2706184bb820846faf87be8141e998d89dc4072c743f",
+        "what": "the fee bump of request 5",
+        "status": 404
+      },
+      {
+        "hash": "80f2104aa07065726c1e300cb2db3eb526d07791b86fc305e1938f167f58d7b0",
+        "what": "the inner transaction of request 5",
+        "status": 404
+      },
+      {
+        "hash": "d1022fad3b0281c4687d186be143cd83c161cae7a18d912cf95f149a9063d58c",
+        "what": "the fee bump of request 6",
+        "status": 404
+      },
+      {
+        "hash": "a7c0deeca01909aebc5892ef25e6f3a326d3a2f91d2b5daae74f2fef3fb6ab3b",
+        "what": "the inner transaction of request 6",
+        "status": 404
+      },
+      {
+        "hash": "ab6fba7282ff13d02573f67242ff2d9f1acf86c5f75708d26f3efd52fc72d547",
+        "what": "the fee bump of request 7",
+        "status": 404
+      },
+      {
+        "hash": "d9983cf3375346b2c149539981c228ef4140467061884974df313221011e479c",
+        "what": "the inner transaction of request 7",
+        "status": 404
+      },
+      {
+        "hash": "b5bea18db20d758f6b6cc374667a79209a416d180488ebf3aba7aad04f81ff12",
+        "what": "the fee bump of request 8",
+        "status": 404
+      },
+      {
+        "hash": "a51dce28b316e8b9c2ac2dc68897188a3b141e4de610bdf1caaab4d585886ffc",
+        "what": "the inner transaction of request 8",
+        "status": 404
+      },
+      {
+        "hash": "6b7389001dd0475f4be0d3851e00a1a13be754a146b9680c9d708079c24090f7",
+        "what": "the fee bump of request 9",
+        "status": 404
+      },
+      {
+        "hash": "27a0e40a835388bdbe2639e4c20b7130775dbc25221194743cd9d4d23213b6e5",
+        "what": "the inner transaction of request 9",
+        "status": 404
+      },
+      {
+        "hash": "c46a1d6f28fa6ddf6affb1deb82c817e9976ad64bdb639775845d1b3d17758a1",
+        "what": "the fee bump of request 10",
+        "status": 404
+      },
+      {
+        "hash": "32ba321b7cc4099873ea369e8447857cf59811cb4ad5cede90fbf94bedb4e055",
+        "what": "the inner transaction of request 10",
+        "status": 404
+      },
+      {
+        "hash": "99f299b2f5ca137b0243b472f9e58a8af8091202f5a6d134f1b7c8f98b2ef4e2",
+        "what": "the fee bump of request 11",
+        "status": 404
+      },
+      {
+        "hash": "59edc7a1eae218f24cd3e7a76bb80fe0b6ce6d22deac2947c54f48b2dd870643",
+        "what": "the inner transaction of request 11",
+        "status": 404
+      },
+      {
+        "hash": "b856515444c31559053b5570d633691c7b4480177c5a2564486e6160f572ab20",
+        "what": "the fee bump of request 18",
+        "status": 404
+      },
+      {
+        "hash": "ac6d3cb2fda495136292b0637f9ac747ef032e0d697d11b8ad41c78bd46ac3da",
+        "what": "the inner transaction of request 18",
+        "status": 404
+      }
+    ],
+    "accounts": [
+      {
+        "label": "sponsor",
+        "account": "GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO",
+        "status": 404
+      },
+      {
+        "label": "A",
+        "account": "GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI",
+        "status": 404
+      },
+      {
+        "label": "P",
+        "account": "GALQI7364KJERJJHQGZ2P2ALXLY45U5EUYF53WXVZHXFZSNEDZVSJK5R",
+        "status": 404
+      },
+      {
+        "label": "Q",
+        "account": "GDDFUAT42YE4IIKSCE4X3RR4VQBEGZDXD5LB4VZDSQC4U3VLDLZZQGRU",
+        "status": 404
+      },
+      {
+        "label": "X",
+        "account": "GAP5IJCYO5WFBHOM6IEGZAZEQT7YPROMNQOCKQA6ICMAHCAZVWDG66GY",
+        "status": 404
+      },
+      {
+        "label": "U",
+        "account": "GCEOLI5C64OKRNVVMX2UT45JBAZ22X64G5TDPRS77IDYATWIQWL6HBK4",
+        "status": 404
+      },
+      {
+        "label": "F",
+        "account": "GDKP6X56D7XZCJDY4N3PRAQFSBISOYKEAPNFH4JWBFHDUXZNVNZW5N3T",
+        "status": 404
+      },
+      {
+        "label": "B",
+        "account": "GDJK5P7QDIPNO4WPXHM4Q6HOTGJFJLYIBQFJYZ6B3SZWE4IEYOXXMWGT",
+        "status": 404
+      },
+      {
+        "label": "C",
+        "account": "GBRWSIVVZRNUGEYVTAUGM5W5ZXGQ5BG6YLQTW6LIDNUIGPQJ7UBAAG3V",
+        "status": 404
+      },
+      {
+        "label": "D",
+        "account": "GBV5T3URP2SDUU6WFBKMVKO2QIGBJRFKPQRDECAZ3EUYL3A7IONBDAHD",
+        "status": 404
+      },
+      {
+        "label": "E",
+        "account": "GC5XVJ4DJB5I4KOXZJ5SY64BHZP6BAF5ZPAXNJ3FHGZXCRBAYREYXBCD",
+        "status": 404
+      }
+    ]
+  }
+}

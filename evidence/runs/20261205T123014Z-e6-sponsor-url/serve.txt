@@ -1,0 +1,23 @@
+$ dustin sponsor serve --port 0 --audit-log audit-log.jsonl --kill-switch-file sponsor-off
+Dustin sponsor server  (testnet only; Ctrl-C stops it)
+  listening    http://127.0.0.1:52627   GET /info, POST /sign
+  sponsor      GAA3DVYMNT22NKM42TNDD3SSVVYW4LLIJPCTFMF3FUTLSVSG2QSQEC4G
+               the secret key in DUSTIN_SPONSOR_SECRET (from the environment); the key never leaves this process
+  limits       at most 10,000 stroops per operation and 1,000,000 stroops (0.1000000 XLM) per fee bump
+               2,000,000 stroops (0.2000000 XLM) per closing account, 100,000,000 stroops (10.0000000 XLM) in all, per 24 hours
+  spent        0 stroops in the current window
+  pages        none: no browser page may use it (add --allow-origin <origin>)
+  audit log    audit-log.jsonl (0 earlier records read back)
+  kill switch  sponsor-off: while this file exists every request is refused (SPONSOR_DISABLED)
+  signs        cancel-offer, sell-balance-for-xlm, return-or-send-balance, remove-trustline, remove-data-entry, merge-account
+
+Use it from this machine:
+  dustin close <account> --to <destination> --execute --sponsor-url http://127.0.0.1:52627
+  dustin submit <bundle> --sponsor-url http://127.0.0.1:52627
+Each decision is printed on standard error, one line each.
+dustin sponsor: 2026-12-05T12:31:10.767Z signed   GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4 seq 26156501156495365, fee 99,000 stroops, fee bump eb60313d3c98da3492c1c206ccf30ac134b88a5fc13961f5f359ef38f07d32a8; window: 99,000 stroops for the account, 99,000 in all
+dustin sponsor: 2026-12-05T12:31:14.348Z signed   GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4 seq 26156501156495366, fee 29,700 stroops, fee bump 3cd228c899a1fe48ebd272704ef1242c96c696af4a3592f14ff8905151059ff7; window: 128,700 stroops for the account, 128,700 in all
+dustin sponsor: 2026-12-05T12:31:20.128Z signed   GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4 seq 26156501156495367, fee 19,800 stroops, fee bump 88b9acbbb4e7e987821c95b67ba869c3af560e9e23b18c7e9adbe78d5d54af56; window: 148,500 stroops for the account, 148,500 in all
+dustin: SIGINT received: the sponsor server stops; requests in flight finish first. Send it again to exit at once.
+Sponsor server stopped.
+[exit code 0]

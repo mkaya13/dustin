@@ -1,3 +1,0 @@
-2026-12-05T11:21:23.011Z: signed, fee bump e029320a...49332073, bid 0.0099000 XLM
-2026-12-05T11:21:29.025Z: signed, fee bump 52f16beb...2e9bf393, bid 0.0029700 XLM
-2026-12-05T11:21:34.644Z: signed, fee bump e918bbaa...dfbd5cca, bid 0.0019800 XLM
