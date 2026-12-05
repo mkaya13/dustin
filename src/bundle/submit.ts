@@ -742,12 +742,101 @@ class BundleRun {
     );
   }
 
+  /** A bundle transaction applied in a fee bump of this run: a merge makes the run a close. */
+  private landed(entry: SigningBundleTransaction, resultXdr: string): void {
+    if (!carriesMerge(entry)) return;
+    this.mergeApplied = true;
+    const merged = mergeAmountFromResultXdr(resultXdr);
+    if (merged !== null) this.report.recovery.mergedXlm = formatStroops(merged);
+    this.publish();
+  }
+
+  /**
+   * A bundle transaction whose sequence number the account has used, looked up by its inner hash
+   * (the hash any fee bump around it is found by). Applied in a fee bump of this run, its record is
+   * settled from Horizon's, the fee and the merged amount included; applied in another fee bump, it
+   * applied elsewhere (E6 review). Included and failed, it stops the run (TRANSACTION_FAILED, with
+   * its result codes, and this run's record settled when the fee bump was its own). A lookup that
+   * failed, or found nothing, is left to the caller.
+   */
+  private async lookUpUsed(
+    entry: SigningBundleTransaction,
+    label: string,
+  ): Promise<
+    | { kind: "applied" }
+    | { kind: "failed"; stop: Stopping }
+    | { kind: "missing" }
+    | { kind: "error"; detail: string }
+  > {
+    const lookup = await lookupTransaction(this.input.submitter, entry.hash);
+    if (lookup.kind === "missing") return { kind: "missing" };
+    if (lookup.kind === "error") return { kind: "error", detail: lookup.detail };
+    const found = lookup.record;
+    const feeBump = feeBumpHashOf(found);
+    const own =
+      feeBump === null ? undefined : this.report.transactions.find((t) => t.hash === feeBump);
+    if (own) {
+      const settled = outcomeFromRecord(own.hash, found);
+      recordOutcome(own, settled);
+      this.publish();
+      if (settled.kind === "applied") {
+        this.emit({
+          type: "tx:confirmed",
+          index: entry.index,
+          hash: own.hash,
+          ledger: settled.ledger,
+          feeChargedStroops: settled.feeChargedStroops,
+        });
+        this.landed(entry, settled.resultXdr);
+        return { kind: "applied" };
+      }
+      this.emit({
+        type: "tx:failed",
+        index: entry.index,
+        hash: own.hash,
+        result: settled.kind,
+        detail: own.explanation ?? "",
+      });
+    } else if (found.successful) {
+      this.appliedElsewhere(appliedEarlier(entry, found, this.input.config.explorerBaseUrl));
+      if (carriesMerge(entry)) this.mergeApplied = true;
+      this.publish();
+      return { kind: "applied" };
+    }
+    const failed = outcomeFromRecord(feeBump ?? entry.hash, found);
+    const codes = failed.kind === "failed" ? failed.codes : {};
+    return {
+      kind: "failed",
+      stop: {
+        code: "TRANSACTION_FAILED",
+        stage: this.stage,
+        detail: `${capital(label)} was included in ledger ${found.ledger}${own ? ` in this run's fee bump ${own.hash}` : feeBump !== null ? ` in the fee bump ${feeBump}` : ""} and failed (${failedWords(found, entry.hash)}); none of it applied, so the rest of the bundle, planned on top of it, was not submitted.`,
+        remedy: EXPORT_AGAIN,
+        txIndex: entry.index,
+        ...(feeBump !== null ? { hash: feeBump } : {}),
+        ...(Object.keys(codes).length > 0 ? { resultCodes: codes } : {}),
+      },
+    };
+  }
+
+  /** The stop for a lookup by inner hash that failed: nothing is decided without it (E6 review). */
+  private lookupStop(entry: SigningBundleTransaction, label: string, detail: string): Stopping {
+    return {
+      code: "HORIZON_UNAVAILABLE",
+      stage: this.stage,
+      detail: `The account has used the sequence number of ${label}, but looking the transaction up by its hash (${entry.hash}) failed (${detail}), so whether it applied is not known and nothing more was submitted.`,
+      remedy:
+        "Submit the same bundle again in a moment: it looks the transaction up again, skips it if it applied and stops if it did not.",
+      txIndex: entry.index,
+    };
+  }
+
   /** Submits one bundle transaction; null once it applied, else the stop. */
   private async submitOne(
     entry: SigningBundleTransaction,
     inner: Transaction,
   ): Promise<Stopping | null> {
-    const { bundle, reader, submitter, config } = this.input;
+    const { bundle, reader } = this.input;
     const n = entry.index + 1;
     const label = `transaction ${n} (${entry.phase})`;
     const halted = this.interruption(`before ${label} was submitted`, entry.index);
@@ -758,15 +847,12 @@ class BundleRun {
     const { account } = read;
     if (!account || BigInt(account.sequence) + 1n !== BigInt(entry.sequence)) {
       // The account moved on without this run: someone may have submitted the same signed
-      // transaction in a fee bump of their own, which applies it all the same.
+      // transaction in a fee bump of their own, which applies it all the same, or fails it.
       if (account === null || BigInt(account.sequence) >= BigInt(entry.sequence)) {
-        const lookup = await lookupTransaction(submitter, entry.hash);
-        if (lookup.kind === "found" && lookup.record.successful) {
-          this.appliedElsewhere(appliedEarlier(entry, lookup.record, config.explorerBaseUrl));
-          if (carriesMerge(entry)) this.mergeApplied = true;
-          this.publish();
-          return null;
-        }
+        const used = await this.lookUpUsed(entry, label);
+        if (used.kind === "applied") return null;
+        if (used.kind === "failed") return used.stop;
+        if (used.kind === "error") return this.lookupStop(entry, label, used.detail);
       }
       return {
         code: account ? "BUNDLE_STALE" : "ACCOUNT_MISSING",
@@ -1015,12 +1101,7 @@ class BundleRun {
           ledger: outcome.ledger,
           feeChargedStroops: outcome.feeChargedStroops,
         });
-        if (carriesMerge(entry)) {
-          this.mergeApplied = true;
-          const merged = mergeAmountFromResultXdr(outcome.resultXdr);
-          if (merged !== null) this.report.recovery.mergedXlm = formatStroops(merged);
-          this.publish();
-        }
+        this.landed(entry, outcome.resultXdr);
         return null;
       }
       this.emit({
@@ -1082,14 +1163,11 @@ class BundleRun {
         case "resequence":
         case "source-missing": {
           // Someone else may have submitted the same signed transaction, which applies it all the
-          // same: look it up by its inner hash before calling the bundle stale.
-          const lookup = await lookupTransaction(this.input.submitter, entry.hash);
-          if (lookup.kind === "found" && lookup.record.successful) {
-            this.appliedElsewhere(appliedEarlier(entry, lookup.record, config.explorerBaseUrl));
-            if (carriesMerge(entry)) this.mergeApplied = true;
-            this.publish();
-            return null;
-          }
+          // same, or fails it: look it up by its inner hash before calling the bundle stale.
+          const used = await this.lookUpUsed(entry, label);
+          if (used.kind === "applied") return null;
+          if (used.kind === "failed") return used.stop;
+          if (used.kind === "error") return this.lookupStop(entry, label, used.detail);
           return rejection.action === "resequence"
             ? stop(
                 "BUNDLE_STALE",
@@ -1126,26 +1204,14 @@ class BundleRun {
     outcome: Extract<SubmitOutcome, { kind: "unknown" }>,
     label: string,
   ): Promise<Stopping | null> {
-    const { submitter, config, bundle } = this.input;
+    const { bundle } = this.input;
     if (outcome.sequenceUsed) {
       // Horizon did not find the fee bump, but the account used its number: the inner transaction
-      // may have applied in this or another fee bump, which a lookup by inner hash settles.
-      const lookup = await lookupTransaction(submitter, entry.hash);
-      if (lookup.kind === "found") {
-        if (lookup.record.successful) {
-          this.appliedElsewhere(appliedEarlier(entry, lookup.record, config.explorerBaseUrl));
-          if (carriesMerge(entry)) this.mergeApplied = true;
-          this.publish();
-          return null;
-        }
-        return {
-          code: "TRANSACTION_FAILED",
-          stage: "submit",
-          detail: `${capital(label)} was included in ledger ${lookup.record.ledger} and failed (${failedWords(lookup.record, entry.hash)}); none of it applied, so the rest of the bundle was not submitted.`,
-          remedy: EXPORT_AGAIN,
-          txIndex: entry.index,
-        };
-      }
+      // may have applied in this or another fee bump, which a lookup by inner hash settles. A
+      // lookup that fails leaves the outcome unknown, as below.
+      const used = await this.lookUpUsed(entry, label);
+      if (used.kind === "applied") return null;
+      if (used.kind === "failed") return used.stop;
     }
     if (outcome.mayStillApply || outcome.lookupError || outcome.readError || outcome.sequenceUsed) {
       return {

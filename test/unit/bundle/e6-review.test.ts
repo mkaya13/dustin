@@ -1,6 +1,8 @@
+import { Keypair } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import type { BundleEvent, SigningBundle } from "../../../src/bundle/model.js";
 import { ExitCode, exitCodeForBundleReport } from "../../../src/cli/exit-codes.js";
+import { horizonSubmitter } from "../../../src/execute/submit.js";
 import { horizonJson, type FetchLike } from "../../../src/reader/horizon-json.js";
 import { horizonReader } from "../../../src/reader/ledger-reader.js";
 import { TESTNET_HORIZON } from "../../helpers/recorded-horizon.js";
@@ -9,6 +11,21 @@ import { asFile, bundleWorld, signByHand, type BundleWorld } from "./bundle-worl
 // The closing review of Epic 6 (E6 review) on `submitSigningBundle`: what the run does when Horizon
 // lags behind it, when a lookup fails or finds a failure, when its own fee bump is the one found,
 // and when the time bound runs out while it waits. Rows W-05b to W-05e of docs/test-matrix.md.
+
+/**
+ * `result_xdr` of a fee bump that failed on testnet: its changeTrust removed a trustline that still
+ * held a balance (day-1 experiment 13, docs/research/day1-experiments-2026-09-26.json).
+ */
+const FAILED_RESULT =
+  "AAAAAAAAAMj////zhfbLV2B8mAlqHfycU/Ovo4XZS7qgiTRnSRSJF/JjAcQAAAAAAAAAAP////8AAAABAAAAAAAAAAb////9AAAAAAAAAAA=";
+const FAILED_CODES = {
+  transaction: "tx_fee_bump_inner_failed",
+  innerTransaction: "tx_failed",
+  operations: ["op_invalid_limit"],
+};
+/** `result_xdr` of a fee bump whose merge applied (day-1, ledger 4874044): 3.0000007 XLM merged. */
+const MERGE_RESULT =
+  "AAAAAAAAASwAAAABcvugOt2ri2+SadyJqn10hq1DifXsFY37khyOXuW1HZQAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAYAAAAAAAAAAAAAAAgAAAAAAAAAAAHJw4cAAAAAAAAAAA==";
 
 /** A three-transaction bundle (cleanup, convert, merge), signed by the account's own key. */
 async function signedBundle(w: BundleWorld): Promise<SigningBundle> {
@@ -162,5 +179,202 @@ describe("W-05b dustin submit waits out a Horizon behind its own transactions (E
     expect(lag.served()).toBe(1);
     expect(report.stop).toMatchObject({ code: "INTERRUPTED", txIndex: 1 });
     expect(w.ledger.submissions).toHaveLength(1);
+  });
+});
+
+/**
+ * Another client uses the sequence number of the bundle's first transaction while the run reads the
+ * account before submitting it ("read") or posts its fee bump ("post"); Horizon answers the lookup
+ * of that transaction by its inner hash with `answer`.
+ */
+function usedByAnother(
+  w: BundleWorld,
+  bundle: SigningBundle,
+  when: "read" | "post",
+  answer: () => Response,
+) {
+  const inner = bundle.transactions[0]!.hash;
+  let reads = 0;
+  let posts = 0;
+  const useNumber = () => {
+    const account = w.ledger.accounts.get(w.id)!;
+    account.sequence = (BigInt(account.sequence) + 1n).toString();
+  };
+  const fetch: FetchLike = (url, init) => {
+    const method = init?.method ?? "GET";
+    // The run's second read of the account is its own, right before the transaction.
+    if (method === "GET" && url.endsWith(`/accounts/${w.id}`) && ++reads === 2 && when === "read")
+      useNumber();
+    if (method === "POST" && ++posts === 1 && when === "post") useNumber();
+    if (method === "GET" && url.endsWith(`/transactions/${inner}`))
+      return Promise.resolve(answer());
+    return w.fetch(url, init);
+  };
+  return {
+    reader: horizonReader(horizonJson(TESTNET_HORIZON, { fetch, retries: 0 })),
+    submitter: horizonSubmitter(TESTNET_HORIZON, { fetch }),
+  };
+}
+
+const unavailable = () => new Response(JSON.stringify({ status: 503 }), { status: 503 });
+const OTHER_FEE_BUMP = "ab".repeat(32);
+/** Horizon's record of the transaction, included and failed in another client's fee bump. */
+const failedElsewhere = (w: BundleWorld, bundle: SigningBundle) => () =>
+  new Response(
+    JSON.stringify({
+      id: OTHER_FEE_BUMP,
+      hash: OTHER_FEE_BUMP,
+      ledger: 4_874_055,
+      successful: false,
+      fee_charged: "200",
+      result_xdr: FAILED_RESULT,
+      fee_account: Keypair.random().publicKey(),
+      source_account: w.id,
+      fee_bump_transaction: { hash: OTHER_FEE_BUMP },
+      inner_transaction: { hash: bundle.transactions[0]!.hash },
+    }),
+  );
+
+describe("W-05c a used sequence number is settled by the lookup of its transaction (E6 review)", () => {
+  it("W-05c: a lookup that fails stops the run with HORIZON_UNAVAILABLE instead of calling the bundle stale (exit 6 before a post)", async () => {
+    const w = bundleWorld();
+    const bundle = asFile(signByHand(await w.exported(), w.account));
+    const horizon = usedByAnother(w, bundle, "read", unavailable);
+    const report = await w.submit(bundle, horizon);
+    expect(report.status).toBe("aborted");
+    expect(report.stop).toMatchObject({ code: "HORIZON_UNAVAILABLE", stage: "submit", txIndex: 0 });
+    expect(report.stop?.detail).toContain("looking the transaction up by its hash");
+    expect(report.stop?.detail).toContain("failed (HTTP 503)");
+    expect(report.stop?.remedy).toContain("Submit the same bundle again");
+    expect(exitCodeForBundleReport(report)).toBe(ExitCode.HORIZON_UNREACHABLE);
+    expect(w.ledger.submissions).toHaveLength(0);
+  });
+
+  it("W-05c: a transaction found included and failed in another fee bump stops the run with TRANSACTION_FAILED, its fee bump and result codes", async () => {
+    const w = bundleWorld();
+    const bundle = asFile(signByHand(await w.exported(), w.account));
+    const horizon = usedByAnother(w, bundle, "read", failedElsewhere(w, bundle));
+    const report = await w.submit(bundle, horizon);
+    // This run posted nothing, so nothing of it was submitted (exit 3).
+    expect(report.status).toBe("aborted");
+    expect(report.stop).toMatchObject({
+      code: "TRANSACTION_FAILED",
+      txIndex: 0,
+      hash: OTHER_FEE_BUMP,
+      resultCodes: FAILED_CODES,
+    });
+    expect(report.stop?.detail).toContain(`in the fee bump ${OTHER_FEE_BUMP} and failed`);
+    expect(exitCodeForBundleReport(report)).toBe(ExitCode.NOTHING_EXECUTED);
+    expect(report.appliedEarlier).toHaveLength(0);
+    expect(w.ledger.submissions).toHaveLength(0);
+  });
+
+  it("W-05c: after a tx_bad_seq refusal the same lookup decides: HORIZON_UNAVAILABLE when it fails, TRANSACTION_FAILED when it finds a failure (exit 5)", async () => {
+    for (const [answer, code] of [
+      [unavailable, "HORIZON_UNAVAILABLE"],
+      ["failed", "TRANSACTION_FAILED"],
+    ] as const) {
+      const w = bundleWorld();
+      const bundle = asFile(signByHand(await w.exported(), w.account));
+      const horizon = usedByAnother(
+        w,
+        bundle,
+        "post",
+        answer === "failed" ? failedElsewhere(w, bundle) : answer,
+      );
+      const report = await w.submit(bundle, horizon);
+      expect(report.status, code).toBe("failed");
+      expect(report.stop).toMatchObject({ code, txIndex: 0 });
+      expect(report.transactions).toHaveLength(1);
+      expect(report.transactions[0]).toMatchObject({
+        result: "rejected",
+        resultCodes: { innerTransaction: "tx_bad_seq" },
+      });
+      if (code === "TRANSACTION_FAILED") {
+        expect(report.stop).toMatchObject({ hash: OTHER_FEE_BUMP, resultCodes: FAILED_CODES });
+      }
+      expect(exitCodeForBundleReport(report)).toBe(ExitCode.STOPPED);
+    }
+  });
+});
+
+/**
+ * A fee bump of the run that Horizon never finds by its own hash (a 504 on the post, then an
+ * instance behind the one that took it), while the lookup by inner hash names it, with `result`
+ * as its result_xdr. The bundle is valid for 60 s, so the wait ends once a ledger closed past it.
+ */
+function ownFeeBumpUnseen(w: BundleWorld, bundle: SigningBundle, result: string) {
+  const inner = bundle.transactions[0]!.hash;
+  const fetch: FetchLike = (url, init) => {
+    const hash = /\/transactions\/([0-9a-f]{64})$/.exec(url)?.[1];
+    if ((init?.method ?? "GET") === "GET" && hash !== undefined) {
+      if (w.ledger.transactions.has(hash)) {
+        return Promise.resolve(new Response(JSON.stringify({ status: 404 }), { status: 404 }));
+      }
+      if (hash === inner) {
+        for (const record of w.ledger.transactions.values()) record.result_xdr = result;
+      }
+    }
+    return w.fetch(url, init);
+  };
+  w.ledger.faults.push("504-applied");
+  return {
+    reader: horizonReader(horizonJson(TESTNET_HORIZON, { fetch, retries: 0 })),
+    submitter: horizonSubmitter(TESTNET_HORIZON, { fetch }),
+  };
+}
+
+describe("W-05d a fee bump of the run found by inner hash settles the run's own record (E6 review)", () => {
+  it("W-05d: applied: the record is the run's, with its fee and the merged amount, not a transaction applied elsewhere", async () => {
+    const w = bundleWorld();
+    const bundle = asFile(signByHand(await w.exported({ validForSeconds: 60 }), w.account));
+    const horizon = ownFeeBumpUnseen(w, bundle, MERGE_RESULT);
+    const events: BundleEvent[] = [];
+    const report = await w.submit(bundle, { ...horizon, onEvent: (e) => events.push(e) });
+    expect(report.stop).toBeNull();
+    expect(report.status).toBe("closed");
+    expect(report.appliedEarlier).toHaveLength(0);
+    expect(report.transactions).toHaveLength(1);
+    const own = report.transactions[0]!;
+    expect(own.result).toBe("applied");
+    expect(own.feeChargedStroops).toBe(600);
+    expect(own.sequenceUsed).toBeUndefined();
+    expect(report.recovery.feesPaidBySponsorStroops).toBe(600);
+    expect(report.recovery.mergedXlm).toBe("3.0000007");
+    expect(events.map((e) => e.type)).toEqual([
+      "preflight",
+      "tx:building",
+      "tx:submitted",
+      "tx:failed",
+      "tx:confirmed",
+      "verified",
+      "done",
+    ]);
+    expect(exitCodeForBundleReport(report)).toBe(ExitCode.OK);
+  });
+
+  it("W-05d: failed: the run's record is settled failed with its fee, and the stop names that fee bump and its result codes", async () => {
+    const w = bundleWorld();
+    const bundle = asFile(signByHand(await w.exported({ validForSeconds: 60 }), w.account));
+    // The offer the transaction cancels is gone: it fails on the ledger.
+    w.ledger.offers.set(w.id, []);
+    const horizon = ownFeeBumpUnseen(w, bundle, FAILED_RESULT);
+    const report = await w.submit(bundle, horizon);
+    expect(report.status).toBe("failed");
+    const own = report.transactions[0]!;
+    expect(own).toMatchObject({
+      result: "failed",
+      feeChargedStroops: 600,
+      resultCodes: FAILED_CODES,
+    });
+    expect(report.stop).toMatchObject({
+      code: "TRANSACTION_FAILED",
+      txIndex: 0,
+      hash: own.hash,
+      resultCodes: FAILED_CODES,
+    });
+    expect(report.stop?.detail).toContain(`in this run's fee bump ${own.hash}`);
+    expect(report.recovery.feesPaidBySponsorStroops).toBe(600);
+    expect(exitCodeForBundleReport(report)).toBe(ExitCode.STOPPED);
   });
 });
