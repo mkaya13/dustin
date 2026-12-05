@@ -38,6 +38,8 @@ The SOW is the contract. Where a document below proposes something the SOW does 
 | `instaward-2/README.md`, `instaward-2/sow.md` | The second Instaward (submitted 2026-11-05): the hub with decisions I2-01 to I2-10, and the SOW without personal data (wallet signing, sponsor limits and 0.2.0, pilot and customer discovery) | story E6-S5 |
 | `sponsor-policy.md` | The sponsor policy on one page, for readers who do not read code: what the fee sponsor pays for and refuses, the caps and budgets with their defaults, the kill switch, the audit log, the refusals, the protocol | story E6-S5 |
 | `sponsor-key-custody.md` | The design, not built, for production custody of the sponsor key: HSM or cloud KMS signing behind the `Signer` interface, a small hot sponsor topped up by a cold account, key rotation, alerting on the audit log, the kill switch runbook | story E6-S5 |
+| `pilot/README.md`, `pilot/feedback-form.md`, `pilot/support.md` | The pilot kit: the guide (a messy account in one command, your own sponsor key with `dustin sponsor serve`, the close from the CLI or from the page with a wallet, the explorer check that your sponsor paid), the written feedback questions, and how the builder supports a pilot | story E6-S5 |
+| `discovery/README.md`, `discovery/targets.md` | Customer discovery: the same 17 questions every time, the call procedure (consent, notes, anonymisation, full notes to the chapter lead), and ten candidate teams from public sources, not contacted | story E6-S5 |
 
 ## Canonical decisions
 
