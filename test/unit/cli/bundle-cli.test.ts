@@ -257,6 +257,49 @@ describe("W-05 signed bundle submitted", () => {
     expect(w.ledger.submissions).toHaveLength(0);
   });
 
+  it("W-05: a declined confirmation's remedy fits the command: submit takes --yes as it is, close only with --execute (E6 review)", async () => {
+    const w = bundleWorld();
+    const { file } = await exported(w);
+    signFile(w, file);
+    const runs = [
+      // A wrong answer, no terminal to ask on, and a question that could not be asked.
+      await submit(w, file, [], { answer: "nope" }),
+      await submit(w, file, [], { answer: undefined }),
+      await submit(w, file, [], {
+        answer: undefined,
+        prompt: () => Promise.resolve({ unasked: "standard output is not a terminal" }),
+      }),
+    ];
+    for (const r of runs) {
+      expect(r.code, r.err).toBe(3);
+      expect(flat(r.err)).toContain("CONFIRMATION_DECLINED");
+      expect(flat(r.err)).toContain("Nothing was submitted.");
+      expect(flat(r.err)).toContain("add --yes to submit without the question");
+      expect(r.err).not.toContain("--execute");
+    }
+    expect(w.ledger.submissions).toHaveLength(0);
+
+    const close = await dustin(["close", w.id, "--to", w.destination, "--execute"], {
+      fetch: w.fetch,
+      env: { DUSTIN_ACCOUNT_SECRET: w.account.secret(), ...sponsorOnly(w) },
+      answer: "nope",
+    });
+    expect(close.code).toBe(3);
+    expect(flat(close.err)).toContain("Nothing was executed.");
+    expect(flat(close.err)).toContain(
+      "add --yes for a non-interactive run (it works only with --execute)",
+    );
+    expect(w.ledger.submissions).toHaveLength(0);
+  });
+
+  it("W-05: close --help says --sponsor may name the sponsor server's account with --sponsor-url (E6 review)", async () => {
+    const r = await dustin(["close", "--help"]);
+    expect(r.code).toBe(0);
+    expect(flat(r.out)).toContain(
+      "with --execute, it must own DUSTIN_SPONSOR_SECRET or, with --sponsor-url, be that server's sponsor",
+    );
+  });
+
   it("W-05: the sponsor must be the one the bundle names (WRONG_SIGNER, exit 2); without a secret, MISSING_SPONSOR_SECRET names dustin submit", async () => {
     const w = bundleWorld();
     const { file } = await exported(w, "--sponsor", w.issuer);

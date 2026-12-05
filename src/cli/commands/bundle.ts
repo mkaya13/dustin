@@ -418,7 +418,7 @@ async function submitGuarded(
         );
       }
     } else {
-      await guard.suspended(() => confirm(bundle.destination, ctx.prompt));
+      await guard.suspended(() => confirm(bundle.destination, ctx.prompt, "submit"));
     }
     guard.check();
   }

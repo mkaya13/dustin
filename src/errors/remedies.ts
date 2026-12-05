@@ -13,7 +13,7 @@ export const DEFAULT_REMEDIES: Partial<Readonly<Record<DustinErrorCode, string>>
   MISSING_SPONSOR_SECRET:
     "Set DUSTIN_SPONSOR_SECRET in the environment or in .env, or run close --execute in a terminal without --json to type it at a hidden prompt; never pass a secret on the command line.",
   CONFIRMATION_DECLINED:
-    "Run the command in a terminal and type the last 4 characters of the destination, or add --yes for a non-interactive run (it works only with --execute).",
+    "Run the command in a terminal and type the last 4 characters of the destination, or add --yes for a non-interactive run (dustin close takes it only with --execute, dustin submit as it is).",
   CONFIRMATION_REQUIRED:
     "Show the plan to the account holder first; then add --yes (CLI) or pass confirm: true (SDK).",
   EXECUTION_INTERRUPTED:
