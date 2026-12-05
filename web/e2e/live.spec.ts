@@ -521,9 +521,24 @@ interface SponsorProcess {
   dir: string;
   child: ChildProcessWithoutNullStreams;
   output: string[];
+  /** Settles once the process has ended and its output has been read to the end. */
+  closed: Promise<void>;
+  /** The stop, once one was asked for: the test's own and the afterAll hook's are the same. */
+  stopping?: Promise<string>;
 }
 
-/** Starts `dustin sponsor serve` on a free port with the key in its environment only. */
+/** How long the sponsor process may take to end after SIGINT, and again after SIGKILL. */
+const STOP_WAIT_MS = 10_000;
+
+/** The run's temporary directory is not this repository's business: shown as <run>. */
+const shownOutput = (output: readonly string[], dir: string): string =>
+  output.join("\n").split(dir).join("<run>");
+
+/**
+ * Starts `dustin sponsor serve` on a free port with the key in its environment only. A start that
+ * fails (the process ends, or prints no address within 30 s) ends the process and removes its
+ * temporary directory before it throws.
+ */
 async function startSponsorProcess(secret: string): Promise<SponsorProcess> {
   // The real path, so that the process's own view of it is the one replaced in serve.txt.
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "dustin-page-sponsor-")));
@@ -545,59 +560,144 @@ async function startSponsorProcess(secret: string): Promise<SponsorProcess> {
     if (value !== undefined && !name.startsWith("DUSTIN_")) env[name] = value;
   }
   env.DUSTIN_SPONSOR_SECRET = secret;
-  const child = spawn(process.execPath, [CLI, ...args], { cwd: dir, env });
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
-  child.stdout.on("data", (chunk: string) => output.push(chunk.trimEnd()));
-  child.stderr.on("data", (chunk: string) => output.push(`(standard error) ${chunk.trimEnd()}`));
-  const url = await new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("the sponsor process did not start")), 30_000);
-    const look = () => {
-      const found = /listening\s+(http:\/\/127\.0\.0\.1:\d+)/.exec(output.join("\n"));
-      if (found?.[1]) {
-        clearTimeout(timer);
-        resolve(found[1]);
+  let started: Pick<SponsorProcess, "child" | "closed"> | null = null;
+  try {
+    const child = spawn(process.execPath, [CLI, ...args], { cwd: dir, env });
+    const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
+    started = { child, closed };
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => output.push(chunk.trimEnd()));
+    child.stderr.on("data", (chunk: string) => output.push(`(standard error) ${chunk.trimEnd()}`));
+    // Without a listener, an error of the child (a failed spawn or kill) would end the worker.
+    child.on("error", (error) => output.push(`(child process error: ${error.message})`));
+    const url = await listeningUrl(child, output, dir);
+    return { url, dir, child, output, closed };
+  } catch (error) {
+    if (started) await endProcess(started.child, started.closed, output);
+    rmSync(dir, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+/** The address the process prints once it listens; refused if it ends first, or after 30 s. */
+function listeningUrl(
+  child: ChildProcessWithoutNullStreams,
+  output: readonly string[],
+  dir: string,
+): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(
+      () => fail(`the sponsor process did not start within 30 s:\n${shownOutput(output, dir)}`),
+      30_000,
+    );
+    function finish(): void {
+      clearTimeout(timer);
+      child.stdout.off("data", look);
+      child.stderr.off("data", look);
+      child.off("exit", onExit);
+      child.off("error", onError);
+    }
+    function fail(message: string): void {
+      finish();
+      reject(new Error(message));
+    }
+    function look(): void {
+      const url = /listening\s+(http:\/\/127\.0\.0\.1:\d+)/.exec(output.join("\n"))?.[1];
+      if (url) {
+        finish();
+        resolve(url);
       }
-    };
+    }
+    function onExit(code: number | null, signal: NodeJS.Signals | null): void {
+      fail(`the sponsor process ended (${String(code ?? signal)}):\n${shownOutput(output, dir)}`);
+    }
+    function onError(error: Error): void {
+      fail(`the sponsor process could not start: ${error.message}`);
+    }
     child.stdout.on("data", look);
     child.stderr.on("data", look);
-    child.on("exit", (code, signal) => {
-      clearTimeout(timer);
-      reject(
-        new Error(`the sponsor process ended (${String(code ?? signal)}):\n${output.join("\n")}`),
-      );
-    });
+    child.on("exit", onExit);
+    child.on("error", onError);
   });
-  return { url, dir, child, output };
 }
 
 /** Whether the process has ended: with a code, or by a signal (then its exit code stays null). */
 const ended = (child: ChildProcessWithoutNullStreams): boolean =>
   child.exitCode !== null || child.signalCode !== null;
 
-/** Stops the process with SIGINT (it stops cleanly) once; its output, for serve.txt. */
-async function stopSponsorProcess(sponsor: SponsorProcess): Promise<string> {
-  if (!ended(sponsor.child)) {
-    const exited = new Promise<string>((resolve) =>
-      sponsor.child.once("exit", (code, signal) =>
-        resolve(code !== null ? `(the process exited with code ${code})` : `(ended by ${signal})`),
-      ),
-    );
-    sponsor.output.push("(the test sends SIGINT)");
-    sponsor.child.kill("SIGINT");
-    sponsor.output.push(await exited);
+/** Whether `closed` settles within `ms`. */
+function settlesWithin(closed: Promise<void>, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms);
+    void closed.then(() => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+  });
+}
+
+/**
+ * Ends the process: SIGINT, on which it stops cleanly, then SIGKILL if it is still running
+ * STOP_WAIT_MS later. Each step, and how the process ended, is a line of `output`.
+ */
+async function endProcess(
+  child: ChildProcessWithoutNullStreams,
+  closed: Promise<void>,
+  output: string[],
+): Promise<void> {
+  if (!ended(child)) {
+    output.push("(the test sends SIGINT)");
+    child.kill("SIGINT");
+    if (!(await settlesWithin(closed, STOP_WAIT_MS))) {
+      output.push(`(still running ${STOP_WAIT_MS / 1000} s later: the test sends SIGKILL)`);
+      child.kill("SIGKILL");
+    }
   }
-  // The run's temporary directory is not this repository's business: shown as <run>.
-  return `${sponsor.output.join("\n").split(sponsor.dir).join("<run>")}\n`;
+  if (!(await settlesWithin(closed, STOP_WAIT_MS))) {
+    output.push("(the process did not end)");
+    return;
+  }
+  output.push(
+    child.exitCode !== null
+      ? `(the process exited with code ${child.exitCode})`
+      : `(ended by ${child.signalCode})`,
+  );
+}
+
+/** Stops the process (endProcess()), once however often it is asked; its output, for serve.txt. */
+function stopSponsorProcess(sponsor: SponsorProcess): Promise<string> {
+  sponsor.stopping ??= endProcess(sponsor.child, sponsor.closed, sponsor.output).then(
+    () => `${shownOutput(sponsor.output, sponsor.dir)}\n`,
+  );
+  return sponsor.stopping;
+}
+
+/**
+ * Stops the process and removes its temporary directory, whatever happened before: the test's
+ * finally and the afterAll hook call it, so that neither a failed test nor a timeout leaves the
+ * process running with the sponsor's key, or its directory behind.
+ */
+async function cleanUpSponsorProcess(sponsor: SponsorProcess): Promise<void> {
+  try {
+    await stopSponsorProcess(sponsor);
+  } finally {
+    rmSync(sponsor.dir, { recursive: true, force: true });
+  }
 }
 
 test.describe("the reader's sponsor process", () => {
   let built: Built | null = null;
+  /** The test's sponsor process once it started; afterAll ends it even when the test failed. */
+  let started: SponsorProcess | null = null;
   // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this pattern
   test.beforeAll(async ({}, testInfo) => {
     if (!LIVE || testInfo.project.name !== "desktop") return;
     testInfo.setTimeout(10 * 60_000);
     built = await buildFixture();
+  });
+  test.afterAll(async () => {
+    if (started) await cleanUpSponsorProcess(started);
   });
 
   test("closes a fresh messy fixture from the page with dustin sponsor serve paying the fees", async ({
@@ -611,6 +711,7 @@ test.describe("the reader's sponsor process", () => {
     const holder = Keypair.fromSecret(fixture.keys.secrets.fixture);
 
     const sponsor = await startSponsorProcess(fixture.keys.secrets.sponsor);
+    started = sponsor;
     try {
       const traffic = await watchTraffic(page, [new URL(sponsor.url).origin]);
       const wallet = await installVarial(page, { address: a.fixture, keypair: holder });
@@ -664,8 +765,7 @@ test.describe("the reader's sponsor process", () => {
         if (tx.attempts > 0) expect(signed).toContain(tx.hash);
       }
     } finally {
-      await stopSponsorProcess(sponsor);
-      rmSync(sponsor.dir, { recursive: true, force: true });
+      await cleanUpSponsorProcess(sponsor);
     }
   });
 });
