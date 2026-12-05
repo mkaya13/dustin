@@ -14,7 +14,7 @@
 # Budget by SOW deliverable: D1 60 h, D2 80 h, D3 40 h, D4 20 h (total 200 h).
 
 generated: "2026-09-25"
-last_updated: "2026-10-12"
+last_updated: "2026-12-05"
 project: dustin
 project_key: dustin
 tracking_system: file-system
@@ -67,6 +67,15 @@ development_status:
   # Post-sprint, outside the SOW and the 200 h ledger (docs/README.md canonical decision 1, ADR-0007).
   epic-5: done
   5-1-web-demo-plan-only: done
+  # The second Instaward (submitted 2026-11-05; docs/instaward-2/README.md is the hub), its own 200 h budget.
+  epic-6: in-progress
+  6-1-wallet-signer: review
+  6-2-sponsor-policy-service: review
+  6-3-cli-sponsor-and-bundle: review
+  6-4-web-execute-path: review
+  6-5-docs-pilot-discovery-release: review
+  6-6-live-evidence: in-progress
+  6-7-release-candidate-and-review: in-progress
 
 epics:
   - key: epic-0
@@ -99,6 +108,11 @@ epics:
     title: Plan-only web demo (post-sprint, outside the SOW)
     week: post-sprint
     estimate_hours: 0 # outside the 200 h ledger
+  - key: epic-6
+    id: E6
+    title: "The second Instaward: wallet signing, sponsor limits, a first pilot"
+    week: second-instaward
+    estimate_hours: 200 # the second SOW's own budget, by deliverable: D1 70 h, D2 70 h, D3 40 h, documentation 20 h
 
 stories:
   - key: 0-1-package-scaffold
@@ -357,6 +371,56 @@ stories:
     status: done
     estimate_hours: 0 # outside the 200 h ledger
     deliverable: none
+  # The second Instaward budgets by deliverable (docs/instaward-2/sow.md section 4.2), not by story.
+  - key: 6-1-wallet-signer
+    id: E6-S1
+    title: "walletSigner(): a SEP-43 wallet signs the inner transactions"
+    epic: E6
+    week: second-instaward
+    status: review
+    deliverable: D1
+  - key: 6-2-sponsor-policy-service
+    id: E6-S2
+    title: The policy-guarded sponsor service, its protocol and the closing side's client
+    epic: E6
+    week: second-instaward
+    status: review
+    deliverable: D2
+  - key: 6-3-cli-sponsor-and-bundle
+    id: E6-S3
+    title: dustin sponsor serve and info, close --sponsor-url, the signing bundle and dustin submit
+    epic: E6
+    week: second-instaward
+    status: review
+    deliverable: D1, D2
+  - key: 6-4-web-execute-path
+    id: E6-S4
+    title: The page's execute path with a wallet and a fee sponsor
+    epic: E6
+    week: second-instaward
+    status: review
+    deliverable: D1
+  - key: 6-5-docs-pilot-discovery-release
+    id: E6-S5
+    title: The sponsor policy page, the pilot and discovery kits, the release workflow with npm provenance
+    epic: E6
+    week: second-instaward
+    status: review
+    deliverable: D2, D3
+  - key: 6-6-live-evidence
+    id: E6-S6
+    title: The live runs on the testnet and the evidence package
+    epic: E6
+    week: second-instaward
+    status: in-progress
+    deliverable: D1, D2, D3
+  - key: 6-7-release-candidate-and-review
+    id: E6-S7
+    title: The 0.2.0 release candidate and the closing review
+    epic: E6
+    week: second-instaward
+    status: in-progress
+    deliverable: D2
 
 # One entry per working session, newest last (the progress log has the full account).
 sessions:
