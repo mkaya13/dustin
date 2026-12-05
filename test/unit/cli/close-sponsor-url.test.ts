@@ -113,7 +113,7 @@ describe("close --sponsor-url", () => {
     expect(v.ledger.submissions).toHaveLength(0);
   });
 
-  it("close --sponsor-url: a sponsor switched off, unreachable or on another network submits nothing (exit 3); a URL with credentials is refused (exit 2)", async () => {
+  it("close --sponsor-url: a sponsor switched off or unreachable submits nothing (exit 3); one of another network (MAINNET_REFUSED) or a URL with credentials (CONFIG_INVALID) is refused (exit 2)", async () => {
     const w = zeroSpendableWorld();
     const off = inProcessSponsor(w.sponsor, { killSwitch: () => true });
     const disabled = await closeRemote(w, off.deps);
