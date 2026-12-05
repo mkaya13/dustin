@@ -1,0 +1,17 @@
+$ dustin fixture create --profile messy --dir .fixture --json
+(standard output is saved as fixture-manifest.json; standard error follows)
+Secret keys saved to .fixture/messy-20261205T112829Z-1f4e31/keys.json (mode 600, testnet only, never commit)
+Funding the fee sponsor GAZ57ILQMWKL4POCMBDJ4SCOYWG4UXLIH7IDGONG2NLYL6VDHZHWPIWP from Friendbot
+Fee bid 29377 stroops per operation (the sponsor is charged the ledger's clearing fee)
+Building fixture GC3QRGAVXPL6OX7MIBYBMWAF55QPHBN544B57TRJZ4CNUWHHJAS7JKSQ
+  create-accounts        ok  ledger 6089294  3118a7e4e32bd8cc993656e9634b9a2b64b7fa776455ab5302aca7773cd279c8
+  trustlines             ok  ledger 6089295  1e0958b1380b6a23a55f2a20f6031a0b17234f72369abbcb53fff36a53b0ed07
+  sponsored-trustline    ok  ledger 6089296  7c7512999b1370660078acaefbb799c3f5bd43f6273e1edeb2b3aa6bdb366c16
+  dust-payments          ok  ledger 6089297  6f11b7f02b4998cca60448c78e796e556695c9b14a15381f7e21548415ab2405
+  market-maker-bid       ok  ledger 6089298  20cf288aad18ed2caef77c7cacc6e165267c9500a97354d46f098419db67fdcb
+  offers-and-data        ok  ledger 6089299  82f0cb6428cf76d386b877dc4bb86ee21cb65b7df83a9090d8f77772abf63bba
+  drain-to-minimum       ok  ledger 6089300  43345ea883b50a3c1a2afa9d0c9a73f15806181720be2bc112e29f0d069cced8
+Drained: balance 4.0000000 = minimum 4.0000000, spendable 0
+Strict-send path for DUSTA: 0.0000007 -> 0.0000007 XLM
+Unbumped transaction from the fixture rejected with tx_insufficient_balance
+[exit code 0]
