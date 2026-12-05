@@ -18,6 +18,10 @@ interface Script {
   network?: () => Promise<{ network: string; networkPassphrase: string }>;
 }
 
+/** A wallet's answer of the wrong shape, typed as the interface promises. */
+const odd = (answer: unknown) => () =>
+  Promise.resolve(answer as { network: string; networkPassphrase: string });
+
 function fakeWallet(script: Script): WalletModule & { asked: string[] } {
   const asked: string[] = [];
   return {
@@ -113,6 +117,15 @@ describe("connectWallet", () => {
       code: "MAINNET_REFUSED",
       message: /set to the network FUTURENET, not the Stellar testnet/,
     });
+    // An answer that names no network is refused in the same words, never accepted.
+    for (const answer of [undefined, null, "TESTNET", {}]) {
+      await expect(
+        connectWallet(fakeWallet({ address: answers(account), network: odd(answer) }), account),
+      ).rejects.toMatchObject({
+        code: "MAINNET_REFUSED",
+        message: /set to a network it does not name, not the Stellar testnet/,
+      });
+    }
   });
 
   it("names a decline (SEP-43 code -4) WALLET_REJECTED, at the address or at the network", async () => {

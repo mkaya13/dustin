@@ -104,7 +104,9 @@ export async function connectWallet(
   }
   let network: { network?: unknown; networkPassphrase?: unknown };
   try {
-    network = await module.getNetwork();
+    const answer: unknown = await module.getNetwork();
+    // A wallet whose answer is not an object names no network, and is refused below as such.
+    network = typeof answer === "object" && answer !== null ? answer : {};
   } catch (error) {
     if (sep43Of(error).code === SEP43_UNSUPPORTED) return { address, network: "unreported" };
     throw walletFailure(name, "say which network it is on", error);
