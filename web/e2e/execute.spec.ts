@@ -399,6 +399,41 @@ test("your sponsor process: a sponsor switched off, or on another network, is re
   await expect(closeButton(page)).toBeDisabled();
 });
 
+test("your sponsor process: a sponsor whose details could not be shown is not kept, and Close stays off", async ({
+  page,
+}) => {
+  await serveNetworks(page, {
+    horizon: { recorded },
+    sponsorProcess: () => Promise.resolve({ status: 200, body: sponsorInfo() }),
+  });
+  await installVarial(page, { address: messy.fixture });
+  await planExample(page);
+  await openPanel(page);
+  await page.getByLabel("Your sponsor process.").check();
+  // A fault injected into this one element: showing the sponsor's details fails after the sponsor
+  // answered and the plan was made with it. Emptying the element still works.
+  await page.locator("#sponsor-details").evaluate((element) => {
+    const replace = element.replaceChildren.bind(element);
+    element.replaceChildren = (...nodes: Array<Node | string>) => {
+      if (nodes.length > 0) throw new Error("The sponsor's details could not be shown.");
+      replace();
+    };
+  });
+  await page.getByRole("button", { name: "Connect to the sponsor process" }).click();
+  await expect(sponsorStatus(page).getByRole("alert")).toContainText(
+    "The sponsor's details could not be shown.",
+  );
+  await connectVarial(page);
+  await page
+    .getByLabel("Type the last 4 characters of the destination to confirm")
+    .fill(messy.destination.slice(-4));
+  // The panel kept neither the sponsor nor its plan: the gate still asks for step 1.
+  await expect(page.locator("#close-why")).toHaveText(
+    "Step 1 first: choose and connect a fee sponsor.",
+  );
+  await expect(closeButton(page)).toBeDisabled();
+});
+
 test("your sponsor process: the budget is what is left of its day when that is less, a plan over it cannot run, and a spent day or a cap below the minimum bid is refused", async ({
   page,
 }) => {
