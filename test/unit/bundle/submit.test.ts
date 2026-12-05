@@ -365,4 +365,23 @@ describe("W-05 signed bundle submitted", () => {
     expect(parseSigningBundle(JSON.stringify(bundle))).toEqual(asFile(bundle));
     expect(() => parseSigningBundle("not json")).toThrow(DustinError);
   });
+
+  it("W-05: a maxTime later than a date can hold is refused (BUNDLE_INVALID), not thrown as a RangeError (E6 review)", async () => {
+    const w = bundleWorld();
+    const bundle = asFile(signByHand(await w.exported(), w.account));
+    for (const maxTime of [8_640_000_000_001, Number.MAX_SAFE_INTEGER]) {
+      const huge = { ...bundle, maxTime };
+      let parsed: unknown = null;
+      try {
+        parseSigningBundle(huge);
+      } catch (error) {
+        parsed = error;
+      }
+      expect(parsed, String(maxTime)).toBeInstanceOf(DustinError);
+      expect((parsed as DustinError).code).toBe("BUNDLE_INVALID");
+      expect((parsed as DustinError).message).toContain('"maxTime"');
+      expect((await errorOf(w.submit(huge))).code).toBe("BUNDLE_INVALID");
+    }
+    expect(w.ledger.submissions).toHaveLength(0);
+  });
 });

@@ -34,6 +34,11 @@ const PHASES: ReadonlySet<string> = new Set<TransactionPhase>(["cleanup", "conve
 const STATUSES: ReadonlySet<string> = new Set<PlanStatus>(["closable", "partial", "blocked"]);
 /** More transactions than any plan has: a plan of 1,000 steps needs at most 10 or so. */
 const MAX_TRANSACTIONS = 1000;
+/**
+ * The latest time a date can hold, in Unix seconds: 8.64e15 ms (ECMA-262, "Time Values and Time
+ * Range"). `validUntil` is `maxTime` as a date, so a later `maxTime` is no bundle Dustin wrote.
+ */
+const MAX_DATE_SECONDS = 8_640_000_000_000;
 
 const REMEDY =
   "Pass the bundle that dustin close --export-unsigned (or exportSigningBundle) wrote, with each signed transaction added in its signedXdr and nothing else changed; when in doubt, export a new one.";
@@ -124,7 +129,13 @@ export function parseSigningBundle(input: unknown): SigningBundle {
     throw invalid('The signing bundle\'s "createdAt" is not a date.');
   }
   const maxTime = value.maxTime;
-  if (typeof maxTime !== "number" || !Number.isSafeInteger(maxTime) || maxTime <= 0) {
+  if (
+    typeof maxTime !== "number" ||
+    !Number.isSafeInteger(maxTime) ||
+    maxTime <= 0 ||
+    maxTime > MAX_DATE_SECONDS
+  ) {
+    // Checked before the date is built: a later time would make it throw a RangeError (E6 review).
     throw invalid('The signing bundle\'s "maxTime" is not a time in Unix seconds.');
   }
   if (value.validUntil !== new Date(maxTime * 1000).toISOString()) {

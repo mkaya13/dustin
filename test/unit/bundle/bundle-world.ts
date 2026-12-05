@@ -94,7 +94,7 @@ export function bundleWorld(options: { market?: boolean; unauthorized?: boolean 
   const fetch = innerHashLookups(world.ledger, withLedgerClock(world.ledger.fetch, clock));
   const reader = horizonReader(horizonJson(TESTNET_HORIZON, { fetch, retries: 0 }));
   const submitter = horizonSubmitter(TESTNET_HORIZON, { fetch });
-  const plan = (extra: { feeSponsor?: string | null } = {}) =>
+  const plan = (extra: { feeSponsor?: string | null; memo?: string } = {}) =>
     planClose(
       {
         account: world.id,
@@ -102,10 +102,13 @@ export function bundleWorld(options: { market?: boolean; unauthorized?: boolean 
         ...(extra.feeSponsor === null
           ? {}
           : { feeSponsor: extra.feeSponsor ?? world.sponsor.publicKey() }),
+        ...(extra.memo !== undefined ? { memo: extra.memo } : {}),
       },
       { reader },
     );
-  const exported = async (extra: { feeSponsor?: string | null; validForSeconds?: number } = {}) =>
+  const exported = async (
+    extra: { feeSponsor?: string | null; memo?: string; validForSeconds?: number } = {},
+  ) =>
     exportSigningBundle(await plan(extra), {
       reader,
       now: clock.now,
