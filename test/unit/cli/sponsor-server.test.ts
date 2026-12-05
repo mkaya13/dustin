@@ -1,10 +1,14 @@
 import {
+  chmodSync,
   existsSync,
   fstatSync,
   fsyncSync,
   ftruncateSync,
+  mkdirSync,
   readFileSync,
+  rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
   writeSync,
 } from "node:fs";
@@ -18,7 +22,12 @@ import {
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
 import { afterEach, describe, expect, it } from "vitest";
-import { openAuditLog, readAuditLog, type AuditLogFs } from "../../../src/cli/commands/sponsor.js";
+import {
+  killSwitchOn,
+  openAuditLog,
+  readAuditLog,
+  type AuditLogFs,
+} from "../../../src/cli/commands/sponsor.js";
 import {
   handleSponsorRequest,
   startSponsorServer,
@@ -515,6 +524,86 @@ describe("S-HTTP sponsor server", () => {
       `kill switch ${off}: while this file exists every request is refused`,
     );
     expect(existsSync(off)).toBe(true);
+  });
+
+  it("G-06: the kill switch file is off only while nothing is at its path; a check that fails (a path through a file, a loop of links, a directory it may not read) throws, which the service counts as on", () => {
+    const dir = emptyDir();
+    const off = join(dir, "sponsor-off");
+    expect(killSwitchOn(off)).toBe(false);
+    writeFileSync(off, "");
+    expect(killSwitchOn(off)).toBe(true);
+    mkdirSync(join(dir, "a-directory"));
+    expect(killSwitchOn(join(dir, "a-directory"))).toBe(true);
+    // existsSync reads each of these as "no file", which switched the sponsor on.
+    const throughAFile = join(off, "sponsor-off");
+    expect(existsSync(throughAFile)).toBe(false);
+    expect(() => killSwitchOn(throughAFile)).toThrow("ENOTDIR");
+    const loop = join(dir, "loop");
+    symlinkSync(loop, loop);
+    expect(existsSync(loop)).toBe(false);
+    expect(() => killSwitchOn(loop)).toThrow("ELOOP");
+    // A link to nothing is no file: off, as before.
+    const dangling = join(dir, "dangling");
+    symlinkSync(join(dir, "nothing"), dangling);
+    expect(killSwitchOn(dangling)).toBe(false);
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "G-06: a kill switch file in a directory the server may not read counts as on",
+    () => {
+      const dir = join(emptyDir(), "locked");
+      mkdirSync(dir);
+      chmodSync(dir, 0o000);
+      try {
+        expect(existsSync(join(dir, "sponsor-off"))).toBe(false);
+        expect(() => killSwitchOn(join(dir, "sponsor-off"))).toThrow("EACCES");
+      } finally {
+        chmodSync(dir, 0o700);
+      }
+    },
+  );
+
+  it("G-06: when sponsor serve cannot check its kill switch file, the sponsor is off (503, /info enabled false), says why once on standard error, and works again once the file can be checked", async () => {
+    const dir = emptyDir();
+    const blocker = join(dir, "state");
+    writeFileSync(blocker, "");
+    const off = join(blocker, "sponsor-off");
+    const s = await serve(["--kill-switch-file", off]);
+    const sign = () =>
+      rawRequest(`${s.url}/sign`, {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({
+          feeBumpXdr: closeFeeBump(Keypair.random(), sponsorKey.publicKey()).toXDR(),
+        }),
+      });
+    for (let i = 0; i < 2; i++) {
+      const refused = await sign();
+      expect(refused.status).toBe(503);
+      expect(bodyOf(refused.body).error).toMatchObject({
+        code: "SPONSOR_DISABLED",
+        guard: "kill-switch",
+      });
+    }
+    const info = (await (await loopbackFetch(`${s.url}/info`)).json()) as SponsorInfo;
+    expect(info.enabled).toBe(false);
+    // The path becomes a directory: nothing at the switch's path, so the sponsor is on again.
+    rmSync(blocker);
+    mkdirSync(blocker);
+    expect((await sign()).status).toBe(200);
+    const r = await s.stop();
+    expect(r.code).toBe(0);
+    expect(flat(r.out)).toContain(
+      `kill switch ${off}: while this file exists every request is refused (SPONSOR_DISABLED); it cannot be checked now, which counts as on, so the sponsor is OFF`,
+    );
+    const notes = r.err
+      .split("\n")
+      .filter(
+        (line) => line.includes("the kill switch file") && line.includes("cannot be checked"),
+      );
+    expect(notes).toEqual([
+      `dustin sponsor: the kill switch file ${off} cannot be checked (ENOTDIR: not a directory, stat '${off}'), which counts as on: every request is refused (SPONSOR_DISABLED) until it can be checked`,
+    ]);
   });
 
   it("S-HTTP: refused flags exit 2: a host other machines reach without --allow-remote, inexact origins, bad ports and limits", async () => {

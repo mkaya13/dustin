@@ -1,6 +1,5 @@
 import {
   closeSync,
-  existsSync,
   fstatSync,
   fsyncSync,
   ftruncateSync,
@@ -174,6 +173,22 @@ export function readAuditLog(path: string): SponsorAuditRecord[] {
     records.push(value as SponsorAuditRecord);
   });
   return records;
+}
+
+/**
+ * Whether the kill switch file is on (G-06): on while anything is at `path`. Only a path with
+ * nothing there (ENOENT) is off. Any other error of the check (a directory it may not read, a path
+ * through a file, a loop of links) throws, and the service counts a kill switch that throws as on,
+ * so a switch that cannot be checked fails closed (`existsSync` would read it as off).
+ */
+export function killSwitchOn(path: string): boolean {
+  try {
+    statSync(path);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
 }
 
 /** The audit log a running server appends to: one line per decision, on disk before the answer. */
@@ -361,13 +376,31 @@ export async function sponsorServe(
   const killFile = options.killSwitchFile;
   const signals = signalWaiter(ctx);
   const stderrLine = (line: string) => ctx.io.stderr(`${redact(`dustin sponsor: ${line}`)}\n`);
+  // The last error of the kill switch check, said once on standard error until the check works.
+  const kill = { error: null as string | null };
+  const killSwitch = (file: string) => (): boolean => {
+    try {
+      const on = killSwitchOn(file);
+      kill.error = null;
+      return on;
+    } catch (error) {
+      const text = textOf(error);
+      if (text !== kill.error) {
+        kill.error = text;
+        stderrLine(
+          `the kill switch file ${file} cannot be checked (${text}), which counts as on: every request is refused (SPONSOR_DISABLED) until it can be checked`,
+        );
+      }
+      throw error;
+    }
+  };
   let server: Awaited<ReturnType<typeof startSponsorServer>> | null = null;
   try {
     const service = sponsorServiceFactory(ctx.sponsor)({
       signer: secret.feeSponsor,
       networkPassphrase: config.networkPassphrase,
       limits,
-      ...(killFile !== undefined ? { killSwitch: () => existsSync(killFile) } : {}),
+      ...(killFile !== undefined ? { killSwitch: killSwitch(killFile) } : {}),
       audit: (record) => {
         if (log) {
           try {
@@ -408,6 +441,7 @@ export async function sponsorServe(
         auditLog: log?.path ?? null,
         earlier: earlier.length,
         killFile: killFile ?? null,
+        killUnchecked: kill.error !== null,
       }),
     );
     const name = await signals.first;
@@ -472,6 +506,8 @@ function startupText(
     auditLog: string | null;
     earlier: number;
     killFile: string | null;
+    /** The kill switch file could not be checked at start, which counts as on. */
+    killUnchecked: boolean;
   },
 ): string {
   const l = info.limits;
@@ -491,7 +527,7 @@ function startupText(
       ? `  audit log    ${facts.auditLog} (${grouped(facts.earlier)} earlier ${facts.earlier === 1 ? "record" : "records"} read back)`
       : "  audit log    none: decisions are printed here only, and the budgets start from zero at every restart (add --audit-log <file>)",
     facts.killFile !== null
-      ? `  kill switch  ${facts.killFile}: while this file exists every request is refused (SPONSOR_DISABLED)${info.enabled ? "" : "; it exists now, so the sponsor is OFF"}`
+      ? `  kill switch  ${facts.killFile}: while this file exists every request is refused (SPONSOR_DISABLED)${info.enabled ? "" : facts.killUnchecked ? "; it cannot be checked now, which counts as on, so the sponsor is OFF" : "; it exists now, so the sponsor is OFF"}`
       : "  kill switch  none (add --kill-switch-file <file>; then creating that file switches the sponsor off)",
     `  signs        ${info.allowedOperations.join(", ")}`,
     "",
