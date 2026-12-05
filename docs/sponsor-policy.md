@@ -8,7 +8,7 @@ A key that pays fees is a target. Without rules, anyone could ask it to pay for 
 - The design record is [ADR-0008](adr/ADR-0008-split-signer-and-sponsor-policy.md).
 - Testnet only.
 
-> State on 2026-12-05: 0.2.0 is being built. The rules and defaults below are the shared contract (`src/sponsor/protocol.ts`, and `DEFAULT_SPONSOR_LIMITS` in `src/sponsor/service.ts`). How `dustin sponsor serve` sets them is not final.
+> State on 2026-12-05: 0.2.0 is built on the release branch and not yet published. The rules and defaults below are the shared contract (`src/sponsor/protocol.ts`, and `DEFAULT_SPONSOR_LIMITS` in `src/sponsor/service.ts`). `dustin sponsor serve` sets the four numbers with `--max-base-fee`, `--max-fee-per-tx`, `--per-close-budget` and `--per-day-budget`; the window stays 24 hours.
 
 ## Three words first
 
@@ -85,7 +85,7 @@ Turn it on when something looks wrong:
 
 How to control it:
 
-- **With `dustin sponsor serve`:** `<pending: the kill switch control of dustin sponsor serve (story E6-S3)>`.
+- **With `dustin sponsor serve`:** start it with `--kill-switch-file <file>`. While that file exists, every request is refused with `SPONSOR_DISABLED` and `GET /info` says `"enabled": false`; create the file (`touch <file>`) to switch the sponsor off and delete it to switch it back on, with no restart.
 - **When the sponsor runs inside your own code:** pass a `killSwitch` function; the service asks it before each request.
 
 The runbook for using it is in the [custody design](sponsor-key-custody.md#6-the-kill-switch-runbook).
@@ -110,7 +110,7 @@ It holds only public data, never a secret key.
 
 **It fails closed.** If the sponsor cannot write a line, for example because the disk is full, it does not answer with the signature it made: it withholds it, takes the bid back out of the budgets and refuses the request with the guard `audit-log`. The sponsor pays for nothing it has not recorded.
 
-Where `dustin sponsor serve` writes it: `<pending: the audit log file of dustin sponsor serve (story E6-S3)>`.
+Where `dustin sponsor serve` writes it: in the file given with `--audit-log <file>`, one JSON line per decision, flushed to disk before the answer goes out and read back when the server starts. Without the flag the decisions go to standard error only, and the budgets start from zero at each start. The server also prints one line per decision on standard error.
 
 ## How a refusal looks
 

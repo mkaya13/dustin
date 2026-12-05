@@ -137,7 +137,7 @@ A reconciliation job runs these comparisons on a schedule, for example every 10 
 
 When: any alert of the first three rows, a suspected leak, an unexplained spend, or a report of a policy bug.
 
-1. **Switch it on.** With `dustin sponsor serve`: `<pending: the kill switch control of dustin sponsor serve (story E6-S3)>`. In your own code, the `killSwitch` function the service asks before each request should read a flag you can flip without a restart.
+1. **Switch it on.** With `dustin sponsor serve`, start it with `--kill-switch-file <file>`. While that file exists, every request is refused with `SPONSOR_DISABLED` and `GET /info` says `"enabled": false`; create the file (`touch <file>`) to switch the sponsor off and delete it to switch it back on, with no restart. In your own code, the `killSwitch` function the service asks before each request should read a flag you can flip without a restart.
 2. **Check that it holds.** `GET /info` answers `"enabled": false`, and a `POST /sign` answers HTTP 503 with `SPONSOR_DISABLED`.
 3. **Contain.** The switch stops new signatures, not the ones already handed out: a fee bump signed before the switch can still be submitted until its time bounds end. If the key may be compromised, also do both of these:
    - the cold key sweeps the hot balance into the cold account, after which no fee bump of the hot account can pay;

@@ -9,7 +9,7 @@ For the builder. This runbook covers four things for SOW Deliverable 1:
 
 The wallet is Varial, the new name of Freighter ([Stellar docs](https://developers.stellar.org/docs/build/guides/freighter)), or another wallet the page offers through the Stellar Wallets Kit (decision I2-07 of the [hub](../instaward-2/README.md#decisions)).
 
-> **State on 2026-12-05: nothing is recorded yet.** The page's execute path is being built (story E6-S4). Every label of the page quoted below is marked as not final; check it against the shipped page before the take.
+> **State on 2026-12-05: nothing is recorded yet.** The page's execute path is built on the release branch (story E6-S4), and the labels quoted below are the built page's; it reaches the hosted page when the builder deploys that branch. The same close, driven by a test with an emulated Varial instead of the real extension, ran on the testnet on 2026-12-05 ([story E6-S4](../stories/6-4-web-execute-path.md)); it shows the page works, and it is not this recording.
 
 ## Before the day
 
@@ -47,7 +47,7 @@ Open the page, enter the account and the destination, and press Plan. For a mess
 
 ## 4. Pick the demo sponsor
 
-In the execute panel, choose the demo sponsor. It runs in a worker of the page, with a throwaway key funded by Friendbot, under the same policy as `dustin sponsor serve` (decision I2-06). The panel's wording is `<pending: the labels of the page's execute panel (story E6-S4)>`.
+Under the plan, press **Close this account from your wallet**. In **1. A fee sponsor**, keep **Demo sponsor in this tab.** and press **Start the demo sponsor**. It runs in a worker of the page, with a throwaway key funded by Friendbot, under the same policy as `dustin sponsor serve` (decision I2-06); the panel then shows its address, that it is on, and its limits.
 
 Note the demo sponsor's address the panel shows. It is the fee account every transaction must name.
 
@@ -61,10 +61,10 @@ If you reject a request by mistake, the page stops with `WALLET_REJECTED` ([erro
 
 ## 6. Capture the hashes and Horizon's records
 
-Copy the receipt's hashes, and the receipt itself if the page exports one (`<pending: how the page keeps or exports its receipt (story E6-S4)>`). Then store Horizon's records before the reset, in a run directory of the evidence package (its layout is story E6-S6's):
+Copy the receipt before you leave the page: the page stores nothing. Under **Receipt**, open **Report JSON** and save its text as `report.json` in the run directory below, and open **The demo sponsor's audit log** and save its lines as `audit-log.txt`. Then store Horizon's records before the reset, in a run directory of the evidence package ([its layout](../../evidence/runs/README.md#layout)):
 
 ```bash
-D="evidence/instaward-2/runs/$(date -u +%Y%m%dT%H%M%SZ)-wallet-close" && mkdir -p "$D"
+D="evidence/runs/$(date -u +%Y%m%dT%H%M%SZ)-e6-wallet-close" && mkdir -p "$D"
 curl -s https://horizon-testnet.stellar.org/transactions/<hash 1> > "$D/tx-1.json"   # and so on, one file per hash, in order
 curl -s https://horizon-testnet.stellar.org/accounts/<account> > "$D/account-after.json"   # Horizon's 404 after the close
 grep -h -E '"(fee_account|source_account|successful)"' "$D"/tx-*.json   # fee_account: the demo sponsor; source_account: the fixture account

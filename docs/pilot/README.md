@@ -12,12 +12,16 @@ The SOW aims for 10 accounts, so steps 1, 4 and 5 can be repeated as often as yo
 
 Everything here happens on the Stellar **testnet**. Never use a mainnet key anywhere in this guide. Everything you create disappears at the testnet reset of **2026-12-16** ([Stellar networks](https://developers.stellar.org/docs/networks)).
 
-> **State on 2026-12-05.** Step 1 works today with the published 0.1.0. Steps 2 to 4 need 0.2.0, which is being built and is not on npm yet. The commands marked *not final* are still being built: `dustin sponsor serve` and `--sponsor-url` in story E6-S3, the page's execute panel in story E6-S4. Check `--help` for the shipped flags before you start; the builder updates this guide when they land.
+> **State on 2026-12-05.** Step 1 works today with the published 0.1.0. Steps 2 to 4 need 0.2.0: `dustin sponsor serve`, `--sponsor-url`, the signing bundle (story E6-S3) and the page's execute panel (E6-S4) are built on the release branch, and 0.2.0 is not on npm yet. The page's panel reaches <https://dustin-pebk.onrender.com> when the builder deploys the release branch.
 
 ## Before you start
 
 - **Node.js 22.12 or newer**, with npm.
-- **Dustin 0.2.0.** In the commands below, `dustin` means `npx @mkaya13/stellar-dustin@0.2.0`; with the alias below you can type `dustin` directly. Until 0.2.0 is on npm: `<pending: how the pilot developer gets the 0.2.0 release candidate>`.
+- **Dustin 0.2.0.** In the commands below, `dustin` means `npx @mkaya13/stellar-dustin@0.2.0`; with the alias below you can type `dustin` directly. Until 0.2.0 is on npm, the builder gives you a release candidate in one of two ways, and says which:
+  - a tarball made with `npm pack` from the release branch: `alias dustin='npx --yes --package ./mkaya13-stellar-dustin-0.2.0.tgz dustin'`, with the file in your working directory;
+  - or a release candidate on npm under the dist-tag `next` ([release runbook](../runbooks/release-0.2.0.md)): `alias dustin='npx --yes @mkaya13/stellar-dustin@next'`.
+
+  Once 0.2.0 is published:
 
   ```bash
   alias dustin='npx --yes @mkaya13/stellar-dustin@0.2.0'
@@ -70,19 +74,36 @@ The secret stays in the Stellar CLI's key store. You read it into the sponsor's 
 
 **Check that it is funded:** open `https://stellar.expert/explorer/testnet/account/<your sponsor's G... address>`, or read its balance from `https://horizon-testnet.stellar.org/accounts/<your sponsor's G... address>`. Friendbot gives 10,000 testnet XLM; ten closes cost a tiny fraction of that ([the policy](../sponsor-policy.md#the-checks-in-order)).
 
-## 3. Run your sponsor: `dustin sponsor serve` (not final)
+## 3. Run your sponsor: `dustin sponsor serve`
 
 In a first terminal:
 
 ```bash
 export DUSTIN_SPONSOR_SECRET="$(stellar keys secret pilot-sponsor)"   # your sponsor's secret, never on the command line
-dustin sponsor serve                                                   # not final: check dustin sponsor serve --help
+dustin sponsor serve --allow-origin https://dustin-pebk.onrender.com --audit-log sponsor-audit.jsonl --kill-switch-file sponsor-off
 ```
 
-- **What it prints when it starts:** `<pending: the start-up lines of dustin sponsor serve (story E6-S3)>`.
-- **Where it listens:** on your machine only (127.0.0.1). The examples below use `http://127.0.0.1:8787`; use the address it prints.
-- **The page:** it answers browser pages only from the origins you allow. For the page path (step 4b), allow `https://dustin-pebk.onrender.com`: `<pending: the flag of dustin sponsor serve that allows an origin (story E6-S3)>`.
-- **The kill switch and the audit log:** `<pending: how dustin sponsor serve sets them (story E6-S3)>`.
+- **What it prints when it starts** (your sponsor's address in place of `G<SPONSOR>`):
+
+  ```text
+  Dustin sponsor server  (testnet only; Ctrl-C stops it)
+    listening    http://127.0.0.1:8787   GET /info, POST /sign
+    sponsor      G<SPONSOR>
+                 the secret key in DUSTIN_SPONSOR_SECRET (from the environment); the key never leaves this process
+    limits       at most 10,000 stroops per operation and 1,000,000 stroops (0.1000000 XLM) per fee bump
+                 2,000,000 stroops (0.2000000 XLM) per closing account, 100,000,000 stroops (10.0000000 XLM) in all, per 24 hours
+    spent        0 stroops in the current window
+    pages        https://dustin-pebk.onrender.com
+    audit log    sponsor-audit.jsonl (0 earlier records read back)
+    kill switch  sponsor-off: while this file exists every request is refused (SPONSOR_DISABLED)
+    signs        cancel-offer, sell-balance-for-xlm, return-or-send-balance, remove-trustline, remove-data-entry, merge-account
+  ```
+
+  After that, it prints one line per decision, signed or refused, on standard error.
+- **Where it listens:** on your machine only (127.0.0.1), port 8787. If another program holds that port, add `--port 8788` (or `--port 0` for any free one) and use the address it prints in place of `http://127.0.0.1:8787` below.
+- **The page:** it answers browser pages only from the exact origins you allow with `--allow-origin`, as above for the hosted page (step 4b). Repeat the flag for another origin. The CLI path needs none.
+- **The kill switch:** while the file named by `--kill-switch-file` exists, every request is refused with `SPONSOR_DISABLED`. `touch sponsor-off` switches the sponsor off, `rm sponsor-off` switches it back on, with no restart.
+- **The audit log:** `--audit-log` appends one JSON line per decision, written to disk before the answer goes out, and reads the file back when the server starts, so the budgets survive a restart. Keep the file: it lists every hash your sponsor signed. Without the flag, the decisions go to standard error only and the budgets start from zero at each start.
 - **Its rules:** the policy's defaults. At most 0.1 XLM per transaction, 0.2 XLM per closing account and 10 XLM in all per 24 hours ([sponsor policy](../sponsor-policy.md)).
 - **Keep it running** for the whole session; Ctrl-C stops it.
 
@@ -112,27 +133,38 @@ What happens:
 3. The account's key signs each transaction on your machine, and your sponsor process signs each fee bump under its policy.
 4. The CLI submits them in order and prints the receipt with every hash. `close-<id>.json` keeps the full report.
 
-- `--sponsor-url` is the contract name of the flag (story E6-S3); its details are *not final*.
+- With `--sponsor-url`, the CLI reads only `DUSTIN_ACCOUNT_SECRET`, plans with the server's sponsor as the fee payer and bids within its limits.
 - Do not set `DUSTIN_SPONSOR_SECRET` in this terminal: the sponsor is the process at the URL.
 
-**Another way (not final):** sign with a tool of your own, such as a hardware wallet's tool, Stellar Lab or the Stellar CLI.
+**Another way:** sign with a tool of your own, such as a hardware wallet's tool, Stellar Lab or the Stellar CLI.
 
-1. `dustin close <account> --to <destination> --export-unsigned bundle.json` writes the unsigned transactions.
-2. You sign each one with your tool.
-3. `dustin submit bundle.json --sponsor-url http://127.0.0.1:8787` wraps each in your sponsor's fee bump and submits them in order.
+1. `dustin close <account> --to <destination> --export-unsigned bundle.json` writes the unsigned transactions. It reads no secret. They stay valid for one hour by the ledger's clock (`--valid-for`, up to 86,400 seconds).
+2. Sign each transaction's `xdr` with the account's key, on the testnet, and put the signed envelope in the same transaction's `signedXdr`, changing nothing else. With the Stellar CLI, the key in an environment variable rather than on the command line:
 
-See `dustin submit --help` for how the signed transactions go back into the bundle.
+   ```bash
+   export STELLAR_SIGN_WITH_KEY="$(node -p "require('./.fixture/<id>/keys.json').secrets.fixture")"
+   node -e '
+   const fs = require("fs"), { execFileSync } = require("child_process");
+   const bundle = JSON.parse(fs.readFileSync("bundle.json", "utf8"));
+   for (const tx of bundle.transactions)
+     tx.signedXdr = execFileSync("stellar", ["tx", "sign", "--network", "testnet"], { input: tx.xdr }).toString().trim();
+   fs.writeFileSync("bundle.json", JSON.stringify(bundle, null, 2) + "\n");'
+   unset STELLAR_SIGN_WITH_KEY
+   ```
 
-## 4b. Close from the hosted page, with a wallet (not final)
+3. `dustin submit bundle.json --sponsor-url http://127.0.0.1:8787` checks each signed transaction against the bundle and the account, wraps each in your sponsor's fee bump and submits them in order. Run again after a stop, it continues where it stopped.
+
+## 4b. Close from the hosted page, with a wallet
 
 1. In a throwaway browser profile, create a new wallet in Varial (or another wallet the page offers), switch it to **Testnet**, and import the fixture account's secret key. `node -p "require('./.fixture/<id>/keys.json').secrets.fixture"` prints it. Clear the terminal afterwards. This key is a testnet key that is about to be merged away. Never import a key that holds anything real.
 2. Start your sponsor allowing the page's origin (step 3).
 3. Open <https://dustin-pebk.onrender.com>, enter the account and the destination, press Plan and read the plan.
-4. In the execute panel, choose your own sponsor process and enter `http://127.0.0.1:8787`. The panel's wording is `<pending: the labels of the page's execute panel (story E6-S4)>`.
+4. Under the plan, press **Close this account from your wallet**. In **1. A fee sponsor**, choose **Your sponsor process.**, keep `http://127.0.0.1:8787` in **Sponsor process URL** (or the address your sponsor printed) and press **Connect to the sponsor process**. The panel shows your sponsor's address, whether it is on, and its limits; check that the address is yours.
    - Chrome 142 and later ask whether the page may reach apps on your device ([Local Network Access](https://developer.chrome.com/blog/local-network-access)): allow it for this page.
    - If your browser blocks the request outright, use the CLI path instead ([`support.md`](support.md)).
-5. Connect the wallet and approve each transaction when it asks: one prompt per transaction, three for a messy fixture. The page shows each hash as it lands.
-6. Keep the hashes. The page's receipt: `<pending: how the page keeps or exports its receipt (story E6-S4)>`.
+5. In **2. The wallet that holds the account**, press **Connect Varial (formerly Freighter)**, or your wallet's button. The page checks that the wallet holds the planned account and is set to the testnet.
+6. In **3. Confirm and close**, type the last 4 characters of the destination and press **Close the account**. Approve each transaction when the wallet asks: one prompt per transaction, three for a messy fixture. The page shows each hash as it lands; **Stop the close** stops at the next safe point.
+7. Keep the receipt: the page stores nothing, so it is gone once you leave. Under **Receipt**, open **Report JSON** and copy it into a file such as `close-<id>.json`; **As the CLI prints it** holds the same receipt as text.
 
 ## 5. Check on the explorer that your sponsor paid
 
