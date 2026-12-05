@@ -42,6 +42,8 @@ interface RequestOptions {
   ops?: xdr.Operation[];
   baseFee?: number;
   sign?: boolean;
+  /** The inner transaction's upper time bound in seconds; default 120 s after the clock. */
+  maxTime?: number;
 }
 
 /**
@@ -65,7 +67,7 @@ function setup(options: Partial<SponsorServiceOptions> = {}) {
     const builder = new TransactionBuilder(new Account(from.publicKey(), o.sequence ?? "100"), {
       fee: "0",
       networkPassphrase: TESTNET,
-      timebounds: { minTime: 0, maxTime: Math.floor(clock.t / 1000) + 120 },
+      timebounds: { minTime: 0, maxTime: o.maxTime ?? Math.floor(clock.t / 1000) + 120 },
     });
     const ops = o.ops ?? [
       Operation.manageData({ name: "note", value: null }),
@@ -140,6 +142,35 @@ describe("signing through the service", () => {
       expect(error.message).toContain(`(${guard})`);
     }
     expect((await service.info()).spentInWindowStroops).toBe(0);
+  });
+
+  it("G-02: envelopes that can never apply (their time bound reached) are refused and count nothing, so they cannot fill the budgets", async () => {
+    const { service, records, request } = setup({
+      limits: { perCloseBudgetStroops: 3000, perDayBudgetStroops: 3000 },
+    });
+    const expired = Math.floor(START / 1000);
+    for (const sequence of ["100", "101", "102"]) {
+      const error = await failure(
+        service.sign(request({ sequence, baseFee: 1000, maxTime: expired })),
+      );
+      expect(error).toMatchObject({
+        code: "SPONSOR_POLICY_REFUSED",
+        stage: "sponsor",
+        details: { guard: "operation-allow-list" },
+      });
+      expect(error.message).toContain("so it can never apply");
+    }
+    expect((await service.info()).spentInWindowStroops).toBe(0);
+    // Both budgets are still whole for a transaction that can apply.
+    await expect(service.sign(request({ baseFee: 1000 }))).resolves.toMatchObject({
+      feeStroops: 3000,
+    });
+    expect(records.map((r) => [r.decision, r.spentInWindowStroops])).toEqual([
+      ["refused", 0],
+      ["refused", 0],
+      ["refused", 0],
+      ["signed", 3000],
+    ]);
   });
 
   it("refuses a request that is not one with CONFIG_INVALID at stage sponsor", async () => {
@@ -381,9 +412,10 @@ describe("restore", () => {
 
     const restored = setup({
       restore: [...first.records, foreign],
-      now: () => START + 3_600_000,
       limits: { perCloseBudgetStroops: 6000 },
     });
+    // An hour later, on the clock its requests are built with too: they expire 120 s after it.
+    restored.clock.t = START + 3_600_000;
     expect((await restored.service.info()).spentInWindowStroops).toBe(6300);
     // The account's budget is spent by the restored signatures.
     expect(

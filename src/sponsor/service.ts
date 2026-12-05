@@ -73,7 +73,9 @@ export interface SponsorService extends SponsorTransport {
  *   or not. A kill switch that throws counts as on, and anything but `false` switches it on.
  * - The policy itself is `evaluateSponsorPolicy()` (src/sponsor/policy.ts), a pure function; the
  *   inner transaction must also expire within the budget window, so every fee a signature may cost
- *   falls in a window that counts it.
+ *   falls in a window that counts it, and must still be able to apply by this service's clock (an
+ *   upper time bound not yet reached, a lower bound not after the upper one), so no bid is counted
+ *   for an envelope that can never be charged.
  * - Concurrency: the kill switch is the only wait before the decision. After it, every check and
  *   the reservation of the bid happen without awaiting anything, so two requests that arrive
  *   together cannot both pass a budget that fits one; the bid is taken back if the signer throws.
