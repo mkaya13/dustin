@@ -363,10 +363,52 @@ describe("G-02 operation allow-list", () => {
     unbounded.sign(account);
     const forever = evaluate(bump(unbounded));
     expect(!forever.ok && forever.reason).toContain("no upper time bound");
-    // An expired transaction costs nothing: the network refuses it, so it is not the sponsor's concern.
-    expect(verdict(evaluate(bump(innerTx([removeData()], { maxTime: NOW_S - 60 }))))).toBe(
-      "signed",
+  });
+
+  it("G-02: refuses an inner transaction whose upper time bound has been reached by the sponsor's clock: it can never apply, and its bid would fill the budgets for a whole window", () => {
+    const at = (maxTime: number, nowMs = NOW_MS) =>
+      evaluateSponsorPolicy(bump(innerTx([removeData()], { maxTime })), {
+        ...context(),
+        nowMs,
+      });
+    expect(verdict(at(NOW_S + 1))).toBe("signed");
+    const reached = at(NOW_S);
+    expect(reached).toMatchObject({ ok: false, guard: "operation-allow-list" });
+    expect(!reached.ok && reached.reason).toBe(
+      `the inner transaction's upper time bound (${NOW_S}, 2026-12-05T12:00:00.000Z) has been reached by the sponsor's clock (${NOW_S}, 2026-12-05T12:00:00.000Z), so it can never apply; the sponsor signs only transactions that can still apply, since every bid counts against its budgets for the whole window (24 hours)`,
     );
+    expect(verdict(at(NOW_S - 60))).toBe("operation-allow-list");
+    expect(verdict(at(1))).toBe("operation-allow-list");
+    // The clock counts whole seconds: 999 ms into the second it is still that second.
+    expect(verdict(at(NOW_S + 1, NOW_MS + 999))).toBe("signed");
+    expect(verdict(at(NOW_S + 1, NOW_MS + 1000))).toBe("operation-allow-list");
+  });
+
+  it("G-02: refuses an inner transaction whose lower time bound is after its upper one, since it can never apply", () => {
+    /** Signed by the account, with time bounds the SDK's builder refuses to make. */
+    const bounded = (minTime: number, maxTime: number) => {
+      const tx = innerTx([removeData()], { maxTime, signers: [] });
+      // The lower bound is the uint64 after the envelope type (4 bytes), the source (4 + 32), the
+      // fee (4), the sequence number (8) and the preconditions' type (4) in the XDR.
+      const bytes = Buffer.from(tx.toXDR(), "base64");
+      bytes.writeBigUInt64BE(BigInt(minTime), 56);
+      const patched = TransactionBuilder.fromXDR(bytes.toString("base64"), TESTNET) as Transaction;
+      patched.sign(account);
+      return patched;
+    };
+    const inverted = bounded(NOW_S + 100, NOW_S + 50);
+    expect(inverted.timeBounds).toEqual({
+      minTime: String(NOW_S + 100),
+      maxTime: String(NOW_S + 50),
+    });
+    const decision = evaluate(bump(inverted));
+    expect(decision).toMatchObject({ ok: false, guard: "operation-allow-list" });
+    expect(!decision.ok && decision.reason).toContain(
+      `the inner transaction's lower time bound (${NOW_S + 100}, 2026-12-05T12:01:40.000Z) is after its upper time bound (${NOW_S + 50}, 2026-12-05T12:00:50.000Z), so it can never apply`,
+    );
+    // A lower bound up to the upper one leaves a second to apply in; one in the future is fine.
+    expect(verdict(evaluate(bump(bounded(NOW_S + 50, NOW_S + 50))))).toBe("signed");
+    expect(verdict(evaluate(bump(bounded(NOW_S + 60, NOW_S + 120))))).toBe("signed");
   });
 });
 

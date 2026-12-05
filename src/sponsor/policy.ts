@@ -110,15 +110,19 @@ export function evaluateSponsorPolicy(
 /**
  * G-02, the operation allow-list with the envelope's own shape. The envelope must be a fee bump
  * whose fee source is this sponsor, around an inner transaction from a classic account that is not
- * the sponsor, with at least one operation and an upper time bound within the budget window; every
- * operation acts for the inner source (no source of its own, or the inner source) and has one of
- * the six shapes of a close (`shapeOf`); a balance leaves only together with the removal of its
- * trustline later in the same transaction, and a merge comes last.
+ * the sponsor, with at least one operation and time bounds it can still apply within, its upper
+ * bound inside the budget window; every operation acts for the inner source (no source of its own,
+ * or the inner source) and has one of the six shapes of a close (`shapeOf`); a balance leaves only
+ * together with the removal of its trustline later in the same transaction, and a merge comes last.
  *
  * The expiry rule is this module's reading of the budgets: a fee bump can be charged until its inner
  * transaction's upper time bound passes, so a bound within one window of the signature keeps every
- * fee the sponsor may pay inside the window that counts it. Dustin's inner transactions expire 120 s
- * after the latest ledger by default (`timeoutSeconds`, at most 3600).
+ * fee the sponsor may pay inside the window that counts it. The rule also refuses a transaction that
+ * can never apply: an upper bound that has passed by the sponsor's clock, or a lower bound after the
+ * upper one. Such an envelope costs nothing, but its bid would count against both budgets for a whole
+ * window, so anyone who reaches the sponsor could fill them with envelopes that can never be charged.
+ * Dustin's inner transactions expire 120 s after the latest ledger by default (`timeoutSeconds`, at
+ * most 3600).
  */
 export function checkOperationAllowList(
   envelope: Transaction | FeeBumpTransaction,
@@ -311,11 +315,21 @@ function checkBudgets(
 
 function expiryProblem(inner: Transaction, nowMs: number, windowSeconds: number): string | null {
   const maxTime = BigInt(inner.timeBounds?.maxTime ?? "0");
+  const minTime = BigInt(inner.timeBounds?.minTime ?? "0");
   const window = windowWords(windowSeconds);
   if (maxTime === 0n) {
     return `the inner transaction has no upper time bound, so the fee bump could be charged at any time; the sponsor signs only transactions that expire within its budget window (${window})`;
   }
-  const latest = BigInt(Math.floor(nowMs / 1000) + windowSeconds);
+  const never = `so it can never apply; the sponsor signs only transactions that can still apply, since every bid counts against its budgets for the whole window (${window})`;
+  if (minTime > maxTime) {
+    return `the inner transaction's lower time bound (${minTime}, ${isoSeconds(minTime)}) is after its upper time bound (${maxTime}, ${isoSeconds(maxTime)}), ${never}`;
+  }
+  // A bound at or before the sponsor's current second leaves no later ledger to apply it in.
+  const now = BigInt(Math.floor(nowMs / 1000));
+  if (maxTime <= now) {
+    return `the inner transaction's upper time bound (${maxTime}, ${isoSeconds(maxTime)}) has been reached by the sponsor's clock (${now}, ${isoSeconds(now)}), ${never}`;
+  }
+  const latest = now + BigInt(windowSeconds);
   if (maxTime > latest) {
     return `the inner transaction's upper time bound (${maxTime}, ${isoSeconds(maxTime)}) is more than the budget window (${window}) after now; the sponsor signs only transactions that expire within it, so every fee it may pay is counted in a window`;
   }

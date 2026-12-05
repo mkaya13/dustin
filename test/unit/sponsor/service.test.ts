@@ -42,6 +42,8 @@ interface RequestOptions {
   ops?: xdr.Operation[];
   baseFee?: number;
   sign?: boolean;
+  /** The inner transaction's upper time bound in seconds; default 120 s after the clock. */
+  maxTime?: number;
 }
 
 /**
@@ -65,7 +67,7 @@ function setup(options: Partial<SponsorServiceOptions> = {}) {
     const builder = new TransactionBuilder(new Account(from.publicKey(), o.sequence ?? "100"), {
       fee: "0",
       networkPassphrase: TESTNET,
-      timebounds: { minTime: 0, maxTime: Math.floor(clock.t / 1000) + 120 },
+      timebounds: { minTime: 0, maxTime: o.maxTime ?? Math.floor(clock.t / 1000) + 120 },
     });
     const ops = o.ops ?? [
       Operation.manageData({ name: "note", value: null }),
@@ -140,6 +142,35 @@ describe("signing through the service", () => {
       expect(error.message).toContain(`(${guard})`);
     }
     expect((await service.info()).spentInWindowStroops).toBe(0);
+  });
+
+  it("G-02: envelopes that can never apply (their time bound reached) are refused and count nothing, so they cannot fill the budgets", async () => {
+    const { service, records, request } = setup({
+      limits: { perCloseBudgetStroops: 3000, perDayBudgetStroops: 3000 },
+    });
+    const expired = Math.floor(START / 1000);
+    for (const sequence of ["100", "101", "102"]) {
+      const error = await failure(
+        service.sign(request({ sequence, baseFee: 1000, maxTime: expired })),
+      );
+      expect(error).toMatchObject({
+        code: "SPONSOR_POLICY_REFUSED",
+        stage: "sponsor",
+        details: { guard: "operation-allow-list" },
+      });
+      expect(error.message).toContain("so it can never apply");
+    }
+    expect((await service.info()).spentInWindowStroops).toBe(0);
+    // Both budgets are still whole for a transaction that can apply.
+    await expect(service.sign(request({ baseFee: 1000 }))).resolves.toMatchObject({
+      feeStroops: 3000,
+    });
+    expect(records.map((r) => [r.decision, r.spentInWindowStroops])).toEqual([
+      ["refused", 0],
+      ["refused", 0],
+      ["refused", 0],
+      ["signed", 3000],
+    ]);
   });
 
   it("refuses a request that is not one with CONFIG_INVALID at stage sponsor", async () => {
@@ -381,9 +412,10 @@ describe("restore", () => {
 
     const restored = setup({
       restore: [...first.records, foreign],
-      now: () => START + 3_600_000,
       limits: { perCloseBudgetStroops: 6000 },
     });
+    // An hour later, on the clock its requests are built with too: they expire 120 s after it.
+    restored.clock.t = START + 3_600_000;
     expect((await restored.service.info()).spentInWindowStroops).toBe(6300);
     // The account's budget is spent by the restored signatures.
     expect(
@@ -394,23 +426,26 @@ describe("restore", () => {
     expect((await later.service.info()).spentInWindowStroops).toBe(0);
   });
 
+  /** A signature of this sponsor as the service writes it. */
+  const wholeSignature = (): SponsorAuditRecord => ({
+    at: new Date(START).toISOString(),
+    decision: "signed",
+    guard: null,
+    code: null,
+    reason: null,
+    sponsor: sponsor.publicKey(),
+    feeBumpHash: "ab".repeat(32),
+    innerHash: "cd".repeat(32),
+    account: account.publicKey(),
+    sequence: "101",
+    operations: ["accountMerge"],
+    feeStroops: 300,
+    spentForAccountStroops: 300,
+    spentInWindowStroops: 300,
+  });
+
   it("refuses a damaged signed record instead of leaving its bid out of the budget", () => {
-    const signed = {
-      at: new Date(START).toISOString(),
-      decision: "signed",
-      guard: null,
-      code: null,
-      reason: null,
-      sponsor: sponsor.publicKey(),
-      feeBumpHash: "ab".repeat(32),
-      innerHash: "cd".repeat(32),
-      account: account.publicKey(),
-      sequence: "101",
-      operations: ["accountMerge"],
-      feeStroops: 300,
-      spentForAccountStroops: 300,
-      spentInWindowStroops: 300,
-    } satisfies SponsorAuditRecord;
+    const signed = wholeSignature();
     expect(() => setup({ restore: [signed] })).not.toThrow();
     const damaged: unknown[] = [
       { ...signed, at: "yesterday" },
@@ -424,8 +459,53 @@ describe("restore", () => {
         expect.objectContaining({ code: "CONFIG_INVALID", stage: "config" }),
       );
     }
-    // A refusal, even a damaged one, costs nothing and is skipped.
+    // A refusal costs nothing: its time, account and fee are not read.
     expect(() => setup({ restore: [{ ...signed, decision: "refused", at: "?" }] })).not.toThrow();
+  });
+
+  it("refuses, naming it, a record whose decision is neither signed nor refused, that names no sponsor's G... key, or that is not a record: only whole records of another sponsor are skipped", async () => {
+    const signed = wholeSignature();
+    const cases: Array<[unknown, string]> = [
+      [{ ...signed, decision: "sign" }, 'has a decision that is neither "signed" nor "refused"'],
+      [{ ...signed, decision: undefined }, 'has a decision that is neither "signed" nor "refused"'],
+      [{ ...signed, sponsor: "GABC" }, "names no sponsor's G... key"],
+      [{ ...signed, sponsor: null }, "names no sponsor's G... key"],
+      [
+        { ...signed, decision: "refused", sponsor: account.secret() },
+        "names no sponsor's G... key",
+      ],
+      [null, "is not a JSON record"],
+      ["a line", "is not a JSON record"],
+      [[signed], "is not a JSON record"],
+      // A signature of another sponsor that is not whole: the service never writes one.
+      [
+        { ...signed, sponsor: second.publicKey(), feeStroops: "300" },
+        "is a signature without a valid time, account, sequence number or fee",
+      ],
+    ];
+    for (const [record, words] of cases) {
+      let thrown: unknown;
+      try {
+        setup({ restore: [signed, record as SponsorAuditRecord] });
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown, words).toMatchObject({ code: "CONFIG_INVALID", stage: "config" });
+      const message = (thrown as Error).message;
+      expect(message).toBe(
+        `Restored audit record 2 ${words}, so the sponsor cannot tell what it already spent.`,
+      );
+      expect(message).not.toContain(account.secret());
+    }
+    // Whole records of another sponsor, a signature and a refusal, cost this one nothing.
+    const foreign = setup({
+      restore: [
+        { ...signed, sponsor: second.publicKey() },
+        { ...signed, decision: "refused", sponsor: second.publicKey(), at: "?" },
+      ],
+    });
+    expect((await foreign.service.info()).spentInWindowStroops).toBe(0);
+    expect((await setup({ restore: [signed] }).service.info()).spentInWindowStroops).toBe(300);
   });
 });
 
@@ -530,6 +610,41 @@ describe("info() and construction", () => {
       perDayBudgetStroops: 100_000_000,
       windowSeconds: 86_400,
     });
+  });
+
+  it("refuses limits that do not fit together, naming them: a cap per operation below the network's minimum bid, a cap per fee bump below the least a fee bump bids, a per-close budget above the per-day budget", () => {
+    const signer = keypairSigner(sponsor);
+    const cases: Array<[Partial<SponsorLimits>, string]> = [
+      [
+        { maxBaseFeeStroops: 99 },
+        "The sponsor limit maxBaseFeeStroops (99 stroops) is below 100 stroops, the network's minimum bid per operation, so the sponsor would refuse every fee bump.",
+      ],
+      [
+        { maxFeePerTransactionStroops: 199 },
+        "The sponsor limit maxFeePerTransactionStroops (199 stroops) is below 200 stroops, the least a fee bump bids (100 for its one operation and 100 for the fee bump itself), so the sponsor would refuse every fee bump.",
+      ],
+      [
+        { perCloseBudgetStroops: 1001, perDayBudgetStroops: 1000 },
+        "The sponsor limit perCloseBudgetStroops (1001 stroops) is above perDayBudgetStroops (1000 stroops): no close can spend more than every close together.",
+      ],
+      [
+        { perDayBudgetStroops: 1_000_000 },
+        "The sponsor limit perCloseBudgetStroops (2000000 stroops, its default) is above perDayBudgetStroops (1000000 stroops): no close can spend more than every close together.",
+      ],
+    ];
+    for (const [limits, message] of cases) {
+      expect(() => createSponsorService({ signer, limits })).toThrow(
+        expect.objectContaining({ code: "CONFIG_INVALID", stage: "config", message }),
+      );
+    }
+    // At the edges they fit: the least that signs a fee bump, a close that may spend the whole day.
+    const edge = {
+      maxBaseFeeStroops: 100,
+      maxFeePerTransactionStroops: 200,
+      perCloseBudgetStroops: 200,
+      perDayBudgetStroops: 200,
+    };
+    expect(() => createSponsorService({ signer, limits: edge })).not.toThrow();
   });
 
   it("holds no secret a serialiser could reach", async () => {

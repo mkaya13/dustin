@@ -117,7 +117,8 @@ export function sponsorSigner(transport: SponsorTransport, info: SponsorInfo): S
  *
  * The details: an info that is not the protocol, one of another protocol version included, is
  * SPONSOR_UNREACHABLE, and so is a transport failure that is not a DustinError; all are raised at
- * stage "sponsor". The info returned is a copy holding the protocol's fields only. Two limits bear
+ * stage "sponsor". The info returned is a copy holding the protocol's fields only, its network
+ * passphrase as `remoteText` gives it; the text of a transport's failure is too. Two limits bear
  * on the options of `executeClose()`: a transaction of 100 operations bid at
  * `limits.maxBaseFeeStroops` pays 101 times it, which may pass `limits.maxFeePerTransactionStroops`
  * (G-03), so `maxBaseFeeStroops` is best the smaller of the two figures
@@ -173,7 +174,10 @@ export interface HttpSponsorTransportOptions {
  * (CONFIG_INVALID, stage "config"); trailing slashes are dropped, so `<base>/info` never doubles
  * one. A refusal is honoured only for the codes a sponsor sends (SPONSOR_POLICY_REFUSED,
  * SPONSOR_DISABLED, CONFIG_INVALID, MAINNET_REFUSED), whatever the HTTP status, with its message,
- * its remedy, its guard in `details.guard` and the HTTP status in `details.httpStatus`. Each
+ * its remedy, its guard in `details.guard` and the HTTP status in `details.httpStatus`. Every text
+ * of an answer that Dustin passes on (a refusal's message and remedy, the info's network passphrase
+ * and protocol version, a signature's hashes) is `remoteText`: no control character, at most
+ * 1,000 characters. Each
  * request is abandoned after `timeoutMs` through an AbortController. A network failure, a timeout,
  * a 429 or a 5xx without a refusal body is SPONSOR_UNREACHABLE marked retryable (verdict
  * "retry-same": the same fee bump asked again counts nothing new against the sponsor's budgets);
@@ -307,12 +311,12 @@ function refusalOf(body: unknown, status: number): DustinError | null {
   return new DustinError(
     code as DustinErrorCode,
     typeof message === "string" && message.trim() !== ""
-      ? message
+      ? remoteText(message)
       : `The sponsor refused the request (${code}).`,
     {
       stage: "sponsor",
       details,
-      ...(typeof remedy === "string" && remedy.trim() !== "" ? { remedy } : {}),
+      ...(typeof remedy === "string" && remedy.trim() !== "" ? { remedy: remoteText(remedy) } : {}),
     },
   );
 }
@@ -327,13 +331,14 @@ function readInfo(raw: unknown, who: string): SponsorInfo {
     throw notProtocol("no protocol version");
   }
   if (version !== SPONSOR_PROTOCOL_VERSION) {
+    const shown = typeof version === "string" ? remoteText(version) : version;
     throw new DustinError(
       "SPONSOR_UNREACHABLE",
-      `${who} speaks sponsor protocol ${JSON.stringify(version)}; this Dustin speaks protocol ${SPONSOR_PROTOCOL_VERSION}, so nothing was asked of it.`,
+      `${who} speaks sponsor protocol ${JSON.stringify(shown)}; this Dustin speaks protocol ${SPONSOR_PROTOCOL_VERSION}, so nothing was asked of it.`,
       {
         stage: "sponsor",
         remedy: `Use a sponsor and a Dustin of the same sponsor protocol (${SPONSOR_PROTOCOL_VERSION}).`,
-        details: { protocol: version },
+        details: { protocol: shown },
       },
     );
   }
@@ -365,7 +370,9 @@ function readInfo(raw: unknown, who: string): SponsorInfo {
   return {
     protocol: SPONSOR_PROTOCOL_VERSION,
     sponsor,
-    networkPassphrase,
+    // Shown as it is by messages and `dustin sponsor info`; the testnet's own passphrase is kept
+    // whole, and no other one becomes it (a control character is replaced, not dropped).
+    networkPassphrase: remoteText(networkPassphrase),
     enabled,
     limits: copied,
     allowedOperations: [...(allowedOperations as AllowedOperationShape[])],
@@ -387,8 +394,8 @@ function readSignResult(raw: unknown, who: string): SponsorSignResult {
   }
   return {
     signedFeeBumpXdr: raw.signedFeeBumpXdr,
-    hash: raw.hash,
-    innerHash: raw.innerHash,
+    hash: remoteText(raw.hash),
+    innerHash: remoteText(raw.innerHash),
     feeStroops: raw.feeStroops,
   };
 }
@@ -437,8 +444,30 @@ function unreachable(
   });
 }
 
+/** The text of a transport's failure, as `remoteText` carries it. */
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return remoteText(error instanceof Error ? error.message : String(error));
+}
+
+/** The most characters of a sponsor's text that a message carries. */
+const MAX_REMOTE_TEXT = 1000;
+
+/**
+ * Text from a sponsor's answer as Dustin carries it into a message, an error or the info it
+ * returns: each C0 and C1 control character and DEL replaced with U+FFFD, so that a sponsor's
+ * answer cannot move a terminal's cursor, recolour or retitle it, and at most 1,000 characters,
+ * an ellipsis marking the cut.
+ */
+function remoteText(text: string): string {
+  let shown = "";
+  let count = 0;
+  for (const character of text) {
+    if (count === MAX_REMOTE_TEXT) return `${shown}…`;
+    const code = character.codePointAt(0) ?? 0;
+    shown += code < 0x20 || (code >= 0x7f && code <= 0x9f) ? "\uFFFD" : character;
+    count += 1;
+  }
+  return shown;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

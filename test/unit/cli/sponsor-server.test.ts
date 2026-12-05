@@ -1,4 +1,17 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  fstatSync,
+  fsyncSync,
+  ftruncateSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   Account,
@@ -9,6 +22,12 @@ import {
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+  killSwitchOn,
+  openAuditLog,
+  readAuditLog,
+  type AuditLogFs,
+} from "../../../src/cli/commands/sponsor.js";
 import {
   handleSponsorRequest,
   startSponsorServer,
@@ -470,12 +489,49 @@ describe("S-HTTP sponsor server", () => {
     });
     expect(bad.code).toBe(2);
     expect(bad.err).toContain("CONFIG_INVALID");
+    expect(flat(bad.err)).toContain(
+      `Line 1 of the audit log ${log} is a signature without a valid time, account, sequence number or fee`,
+    );
     // The log a .env would be is refused outright.
     const env = await dustin(["sponsor", "serve", "--audit-log", join(dir, ".env")], {
       env: { DUSTIN_SPONSOR_SECRET: sponsorKey.secret() },
     });
     expect(env.code).toBe(2);
     expect(env.err).toContain("it is a .env file");
+  });
+
+  it("S-HTTP: a line of the audit log that is not a whole record stops the start, naming the line: a decision neither signed nor refused, no sponsor's G... key, a signature without its fee; a whole record of another sponsor is read back and costs nothing", async () => {
+    const dir = emptyDir();
+    const log = join(dir, "audit.jsonl");
+    const whole = auditRecord("signed", 1);
+    const cases: Array<[Record<string, unknown>, string]> = [
+      [{ ...whole, decision: "approved" }, 'has a decision that is neither "signed" nor "refused"'],
+      [{ ...whole, sponsor: "nobody" }, "names no sponsor's G... key"],
+      [{ ...whole, decision: "refused", sponsor: null }, "names no sponsor's G... key"],
+      [
+        { ...whole, feeStroops: null },
+        "is a signature without a valid time, account, sequence number or fee",
+      ],
+    ];
+    for (const [record, words] of cases) {
+      // Line 2 is blank: the line named is the file's own.
+      writeFileSync(log, `${JSON.stringify(whole)}\n\n${JSON.stringify(record)}\n`);
+      const r = await dustin(["sponsor", "serve", "--port", "0", "--audit-log", log], {
+        env: {},
+        signals: new FakeSignals(),
+      });
+      expect(r.code, words).toBe(2);
+      expect(flat(r.err)).toContain(
+        `Line 3 of the audit log ${log} ${words}, so the sponsor cannot tell what it already spent; it does not start.`,
+      );
+      expect(r.err).not.toContain("MISSING_SPONSOR_SECRET");
+    }
+    writeFileSync(log, `${JSON.stringify({ ...whole, sponsor: Keypair.random().publicKey() })}\n`);
+    const s = await serve(["--audit-log", log]);
+    const info = (await (await loopbackFetch(`${s.url}/info`)).json()) as SponsorInfo;
+    expect(info.spentInWindowStroops).toBe(0);
+    const r = await s.stop();
+    expect(flat(r.out)).toContain(`audit log ${log} (1 earlier record read back)`);
   });
 
   it("S-HTTP: the kill switch file: while it exists /info says enabled false and every request is SPONSOR_DISABLED (503)", async () => {
@@ -507,6 +563,86 @@ describe("S-HTTP sponsor server", () => {
     expect(existsSync(off)).toBe(true);
   });
 
+  it("G-06: the kill switch file is off only while nothing is at its path; a check that fails (a path through a file, a loop of links, a directory it may not read) throws, which the service counts as on", () => {
+    const dir = emptyDir();
+    const off = join(dir, "sponsor-off");
+    expect(killSwitchOn(off)).toBe(false);
+    writeFileSync(off, "");
+    expect(killSwitchOn(off)).toBe(true);
+    mkdirSync(join(dir, "a-directory"));
+    expect(killSwitchOn(join(dir, "a-directory"))).toBe(true);
+    // existsSync reads each of these as "no file", which switched the sponsor on.
+    const throughAFile = join(off, "sponsor-off");
+    expect(existsSync(throughAFile)).toBe(false);
+    expect(() => killSwitchOn(throughAFile)).toThrow("ENOTDIR");
+    const loop = join(dir, "loop");
+    symlinkSync(loop, loop);
+    expect(existsSync(loop)).toBe(false);
+    expect(() => killSwitchOn(loop)).toThrow("ELOOP");
+    // A link to nothing is no file: off, as before.
+    const dangling = join(dir, "dangling");
+    symlinkSync(join(dir, "nothing"), dangling);
+    expect(killSwitchOn(dangling)).toBe(false);
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "G-06: a kill switch file in a directory the server may not read counts as on",
+    () => {
+      const dir = join(emptyDir(), "locked");
+      mkdirSync(dir);
+      chmodSync(dir, 0o000);
+      try {
+        expect(existsSync(join(dir, "sponsor-off"))).toBe(false);
+        expect(() => killSwitchOn(join(dir, "sponsor-off"))).toThrow("EACCES");
+      } finally {
+        chmodSync(dir, 0o700);
+      }
+    },
+  );
+
+  it("G-06: when sponsor serve cannot check its kill switch file, the sponsor is off (503, /info enabled false), says why once on standard error, and works again once the file can be checked", async () => {
+    const dir = emptyDir();
+    const blocker = join(dir, "state");
+    writeFileSync(blocker, "");
+    const off = join(blocker, "sponsor-off");
+    const s = await serve(["--kill-switch-file", off]);
+    const sign = () =>
+      rawRequest(`${s.url}/sign`, {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({
+          feeBumpXdr: closeFeeBump(Keypair.random(), sponsorKey.publicKey()).toXDR(),
+        }),
+      });
+    for (let i = 0; i < 2; i++) {
+      const refused = await sign();
+      expect(refused.status).toBe(503);
+      expect(bodyOf(refused.body).error).toMatchObject({
+        code: "SPONSOR_DISABLED",
+        guard: "kill-switch",
+      });
+    }
+    const info = (await (await loopbackFetch(`${s.url}/info`)).json()) as SponsorInfo;
+    expect(info.enabled).toBe(false);
+    // The path becomes a directory: nothing at the switch's path, so the sponsor is on again.
+    rmSync(blocker);
+    mkdirSync(blocker);
+    expect((await sign()).status).toBe(200);
+    const r = await s.stop();
+    expect(r.code).toBe(0);
+    expect(flat(r.out)).toContain(
+      `kill switch ${off}: while this file exists every request is refused (SPONSOR_DISABLED); it cannot be checked now, which counts as on, so the sponsor is OFF`,
+    );
+    const notes = r.err
+      .split("\n")
+      .filter(
+        (line) => line.includes("the kill switch file") && line.includes("cannot be checked"),
+      );
+    expect(notes).toEqual([
+      `dustin sponsor: the kill switch file ${off} cannot be checked (ENOTDIR: not a directory, stat '${off}'), which counts as on: every request is refused (SPONSOR_DISABLED) until it can be checked`,
+    ]);
+  });
+
   it("S-HTTP: refused flags exit 2: a host other machines reach without --allow-remote, inexact origins, bad ports and limits", async () => {
     const env = { DUSTIN_SPONSOR_SECRET: sponsorKey.secret() };
     const cases: Array<[string[], string]> = [
@@ -516,12 +652,35 @@ describe("S-HTTP sponsor server", () => {
       [["--port", "70000"], "--port must be a whole number from 0 to 65535"],
       [["--per-close-budget", "0"], "--per-close-budget must be a positive whole number"],
       [["--max-fee-per-tx", "1e6"], "--max-fee-per-tx must be a positive whole number"],
+      // Limits that do not fit together, the flags named.
+      [
+        ["--max-base-fee", "99"],
+        "The sponsor limit --max-base-fee (99 stroops) is below 100 stroops, the network's minimum bid per operation",
+      ],
+      [
+        ["--max-fee-per-tx", "150"],
+        "The sponsor limit --max-fee-per-tx (150 stroops) is below 200 stroops, the least a fee bump bids",
+      ],
+      [
+        ["--per-day-budget", "1000000"],
+        "The sponsor limit --per-close-budget (2000000 stroops, its default) is above --per-day-budget (1000000 stroops)",
+      ],
     ];
     for (const [args, words] of cases) {
       const r = await dustin(["sponsor", "serve", ...args], { env, signals: new FakeSignals() });
       expect(r.code, args.join(" ")).toBe(2);
       expect(flat(r.err)).toContain(words);
     }
+    // Checked before the secret is asked for.
+    const early = await dustin(["sponsor", "serve", "--per-close-budget", "200000000"], {
+      env: {},
+      signals: new FakeSignals(),
+    });
+    expect(early.code).toBe(2);
+    expect(flat(early.err)).toContain(
+      "--per-close-budget (200000000 stroops) is above --per-day-budget (100000000 stroops, its default)",
+    );
+    expect(early.err).not.toContain("MISSING_SPONSOR_SECRET");
     // With --allow-remote it starts, and says what that means.
     const remote = await serve(["--host", "0.0.0.0", "--allow-remote"]);
     const r = await remote.stop();
@@ -573,5 +732,273 @@ describe("S-HTTP sponsor server", () => {
       type: "error",
       code: "SPONSOR_UNREACHABLE",
     });
+  });
+
+  it("S-HTTP: sponsor info shows a sponsor's own text without its control characters: no escape sequence of a sponsor reaches the terminal", async () => {
+    const answering = (status: number, body: unknown) => ({
+      sponsor: {
+        transport: (url: string) =>
+          httpSponsorTransport(url, {
+            fetch: () =>
+              Promise.resolve(
+                new Response(JSON.stringify(body), {
+                  status,
+                  headers: { "content-type": "application/json" },
+                }),
+              ),
+          }),
+      },
+    });
+    const escapes = ["\u001b", "\u0007", "\u009b", "\u007f"];
+    const url = "http://127.0.0.1:8787";
+    const passphrase = "\u001b]0;owned\u0007\u001b[2JOther network\u009b31m";
+    const info = answering(200, { ...sponsorInfoOf(sponsorKey), networkPassphrase: passphrase });
+    const human = await dustin(["sponsor", "info", url], info);
+    expect(human.code, human.err).toBe(0);
+    expect(flat(human.out)).toContain(
+      "network �]0;owned��[2JOther network�31m (NOT the testnet: Dustin refuses this sponsor)",
+    );
+    const machine = await dustin(["sponsor", "info", url, "--json"], info);
+    expect((JSON.parse(machine.out) as SponsorInfo).networkPassphrase).toBe(
+      "�]0;owned��[2JOther network�31m",
+    );
+    const off = await dustin(
+      ["sponsor", "info", url],
+      answering(503, {
+        error: { code: "SPONSOR_DISABLED", message: "\u001b[2JOff.", remedy: "\u009b31mWait." },
+      }),
+    );
+    expect(off.code).toBe(3);
+    expect(off.err).toContain("�[2JOff.");
+    for (const r of [human, machine, off]) {
+      for (const escape of escapes) expect(r.out + r.err).not.toContain(escape);
+    }
+  });
+});
+
+/** An audit record of the test's sponsor, as the service writes one. */
+function auditRecord(decision: "signed" | "refused", second: number): SponsorAuditRecord {
+  const signed = decision === "signed";
+  return {
+    at: new Date(Date.UTC(2026, 11, 5, 12, 0, second)).toISOString(),
+    decision,
+    guard: signed ? null : "fee-cap",
+    code: signed ? null : "SPONSOR_POLICY_REFUSED",
+    reason: signed ? null : "its bid is above the cap",
+    sponsor: sponsorKey.publicKey(),
+    feeBumpHash: "ab".repeat(32),
+    innerHash: "cd".repeat(32),
+    account: Keypair.random().publicKey(),
+    sequence: String(100 + second),
+    operations: ["manageData", "accountMerge"],
+    feeStroops: 300,
+    spentForAccountStroops: signed ? 300 : 0,
+    spentInWindowStroops: signed ? 300 : 0,
+  };
+}
+
+const NODE_FS: AuditLogFs = {
+  write: (fd, bytes, offset, length) => writeSync(fd, bytes, offset, length),
+  fsync: (fd) => fsyncSync(fd),
+  size: (fd) => fstatSync(fd).size,
+  truncate: (fd, length) => ftruncateSync(fd, length),
+};
+
+/** An audit log in a new directory whose operations fail as `fault` says while `state.broken`. */
+function faultyLog(fault: Partial<AuditLogFs>) {
+  const path = join(emptyDir(), "audit.jsonl");
+  const state = { broken: false };
+  const log = openAuditLog(path, {
+    write: (fd, bytes, offset, length) =>
+      (state.broken && fault.write ? fault.write : NODE_FS.write)(fd, bytes, offset, length),
+    fsync: (fd) => (state.broken && fault.fsync ? fault.fsync : NODE_FS.fsync)(fd),
+    truncate: (fd, length) =>
+      (state.broken && fault.truncate ? fault.truncate : NODE_FS.truncate)(fd, length),
+  });
+  return { log, path, state };
+}
+
+/** A write that lands half of what it is given the first time, then answers `then()`. */
+function halfThen(then: () => number): AuditLogFs["write"] {
+  let calls = 0;
+  return (fd, bytes, offset, length) => {
+    calls += 1;
+    return calls === 1 ? writeSync(fd, bytes, offset, Math.ceil(length / 2)) : then();
+  };
+}
+
+const failure = (message: string, code: string) => Object.assign(new Error(message), { code });
+
+describe("G-07 the audit log of sponsor serve", () => {
+  it("G-07: a write that comes up short is continued until the whole record is written, then flushed: every record is one whole line", () => {
+    const path = join(emptyDir(), "audit.jsonl");
+    const calls: string[] = [];
+    const log = openAuditLog(path, {
+      // At most 7 bytes per write, as a disk may take.
+      write: (fd, bytes, offset, length) => {
+        const n = writeSync(fd, bytes, offset, Math.min(length, 7));
+        calls.push(`write ${n}`);
+        return n;
+      },
+      fsync: (fd) => {
+        calls.push("fsync");
+        fsyncSync(fd);
+      },
+    });
+    const records = [auditRecord("signed", 1), auditRecord("refused", 2)];
+    for (const record of records) log.append(record);
+    log.close();
+    expect(readFileSync(path, "utf8")).toBe(records.map((r) => `${JSON.stringify(r)}\n`).join(""));
+    expect(readAuditLog(path)).toEqual(records);
+    // One flush per record, after its last byte.
+    expect(calls.filter((c) => c === "fsync")).toHaveLength(2);
+    expect(calls.indexOf("fsync")).toBeGreaterThan(10);
+    expect(calls.at(-1)).toBe("fsync");
+  });
+
+  it("G-07: a write of no byte, a write or a flush that fails throws, and the log keeps no part of the record: it is cut back, and the next record is a line of its own", () => {
+    const cases: Array<[string, Partial<AuditLogFs>, string]> = [
+      [
+        "a write of no byte after half the record",
+        { write: halfThen(() => 0) },
+        "the write stopped after",
+      ],
+      [
+        "a write that fails after half the record",
+        {
+          write: halfThen(() => {
+            throw failure("ENOSPC: no space left on device, write", "ENOSPC");
+          }),
+        },
+        "ENOSPC",
+      ],
+      [
+        "a flush that fails after the whole record",
+        {
+          fsync: () => {
+            throw failure("EIO: i/o error, fsync", "EIO");
+          },
+        },
+        "EIO",
+      ],
+    ];
+    for (const [what, fault, why] of cases) {
+      const { log, path, state } = faultyLog(fault);
+      const first = auditRecord("signed", 1);
+      log.append(first);
+      const size = statSync(path).size;
+      state.broken = true;
+      expect(() => log.append(auditRecord("signed", 2)), what).toThrow(why);
+      expect(statSync(path).size, what).toBe(size);
+      state.broken = false;
+      const third = auditRecord("refused", 3);
+      log.append(third);
+      log.close();
+      expect(readAuditLog(path), what).toEqual([first, third]);
+    }
+  });
+
+  it("G-07: cutting the log back is best effort: when that fails too, the write's own error is thrown", () => {
+    const { log, path, state } = faultyLog({
+      fsync: () => {
+        throw failure("EIO: i/o error, fsync", "EIO");
+      },
+      truncate: () => {
+        throw failure("EROFS: read-only file system, ftruncate", "EROFS");
+      },
+    });
+    state.broken = true;
+    expect(() => log.append(auditRecord("signed", 1))).toThrow("EIO: i/o error, fsync");
+    log.close();
+    // The record was written whole before its flush failed: it counts again at a start, which
+    // overstates what was spent rather than understate it.
+    expect(readAuditLog(path)).toHaveLength(1);
+  });
+
+  it("G-07: when part of a record stays because the log cannot be cut back, the next record starts a line of its own, and a start refuses the part left, naming its line", () => {
+    const { log, path, state } = faultyLog({
+      write: halfThen(() => {
+        throw failure("ENOSPC: no space left on device, write", "ENOSPC");
+      }),
+      truncate: () => {
+        throw failure("EROFS: read-only file system, ftruncate", "EROFS");
+      },
+    });
+    const first = auditRecord("signed", 1);
+    log.append(first);
+    state.broken = true;
+    expect(() => log.append(auditRecord("signed", 2))).toThrow("ENOSPC");
+    state.broken = false;
+    const third = auditRecord("refused", 3);
+    log.append(third);
+    const fourth = auditRecord("signed", 4);
+    log.append(fourth);
+    log.close();
+    const lines = readFileSync(path, "utf8").split("\n");
+    expect(lines).toHaveLength(5);
+    expect(lines[0]).toBe(JSON.stringify(first));
+    expect(JSON.stringify(auditRecord("signed", 2)).startsWith(lines[1]!.slice(0, 20))).toBe(true);
+    expect(() => JSON.parse(lines[1]!) as unknown).toThrow();
+    expect(lines.slice(2)).toEqual([JSON.stringify(third), JSON.stringify(fourth), ""]);
+    expect(() => readAuditLog(path)).toThrow(`Line 2 of the audit log ${path}`);
+  });
+
+  it("G-07: when sponsor serve cannot write its audit log, it answers 403 audit-log, says why on standard error, keeps no part of the record, and signs again once it can", async () => {
+    const log = join(emptyDir(), "audit.jsonl");
+    let broken = false;
+    const s = await serve(["--audit-log", log], {
+      sponsor: {
+        auditLogFs: {
+          fsync: (fd) => {
+            if (broken) throw failure("ENOSPC: no space left on device, fsync", "ENOSPC");
+            fsyncSync(fd);
+          },
+        },
+      },
+    });
+    const account = Keypair.random();
+    const feeBumps: string[] = [];
+    const sign = (sequence: string) => {
+      const feeBumpXdr = closeFeeBump(account, sponsorKey.publicKey(), sequence).toXDR();
+      feeBumps.push(feeBumpXdr);
+      return rawRequest(`${s.url}/sign`, {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({ feeBumpXdr }),
+      });
+    };
+    broken = true;
+    const withheld = await sign("100");
+    expect(withheld.status).toBe(403);
+    expect(bodyOf(withheld.body).error).toMatchObject({
+      code: "SPONSOR_POLICY_REFUSED",
+      guard: "audit-log",
+    });
+    expect(bodyOf(withheld.body).error!.message).toContain("its signature was withheld");
+    const notOne = await rawRequest(`${s.url}/sign`, { method: "POST", headers: json, body: "{}" });
+    expect(notOne.status).toBe(403);
+    expect(readFileSync(log, "utf8")).toBe("");
+    broken = false;
+    expect((await sign("101")).status).toBe(200);
+    const r = await s.stop();
+    expect(r.code).toBe(0);
+    expect(readAuditLog(log).map((record) => [record.decision, record.sequence])).toEqual([
+      ["signed", "102"],
+    ]);
+    // One line each on standard error, the refusals' as the others: public data only.
+    const lines = r.err.split("\n").filter((line) => line.startsWith("dustin sponsor: "));
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toMatch(/^dustin sponsor: \S+ refused {2}/);
+    expect(
+      lines[0]!.endsWith(
+        `refused  ${account.publicKey()} seq 101, audit-log: the audit log ${log} could not be written (ENOSPC: no space left on device, fsync), so the signature was withheld`,
+      ),
+    ).toBe(true);
+    expect(lines[1]).toContain(
+      `refused  a request that is not a fee bump, audit-log: the audit log ${log} could not be written (ENOSPC: no space left on device, fsync); the request was refused anyway (CONFIG_INVALID: The request is not a sponsor request`,
+    );
+    expect(lines[2]).toContain(`signed   ${account.publicKey()} seq 102, fee 300 stroops`);
+    for (const form of secretForms(sponsorKey)) expect(r.out + r.err).not.toContain(form);
+    for (const feeBumpXdr of feeBumps) expect(r.err).not.toContain(feeBumpXdr);
   });
 });
