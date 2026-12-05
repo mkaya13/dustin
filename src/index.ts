@@ -70,3 +70,14 @@ export { connectSponsor, httpSponsorTransport, sponsorSigner } from "./sponsor/r
 export type { HttpSponsorTransportOptions } from "./sponsor/remote.js";
 export { SEP43_USER_REJECTED, SPONSOR_PROTOCOL_VERSION } from "./sponsor/protocol.js";
 export type * from "./sponsor/protocol.js";
+// Story E6-S2: the sponsor policy as a pure function (guards G-02, G-01, G-03, G-04, G-05), for an
+// integrator whose sponsor keeps its own window of bids; createSponsorService() wraps it.
+export { ALLOWED_OPERATION_SHAPES, evaluateSponsorPolicy } from "./sponsor/policy.js";
+export type {
+  CountedBids,
+  PolicyApproval,
+  PolicyContext,
+  PolicyDecision,
+  PolicyGuard,
+  PolicyRefusal,
+} from "./sponsor/policy.js";
