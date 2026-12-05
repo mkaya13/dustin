@@ -5,7 +5,7 @@ When Dustin closes an account, that account pays no fee. A second account, the *
 A key that pays fees is a target. Without rules, anyone could ask it to pay for transactions that have nothing to do with closing an account, or drain it with thousands of tiny closes. This page lists the rules the sponsor of Dustin 0.2.0 applies before it signs anything, with their default values. It is written for readers who do not read code.
 
 - The decision behind it is I2-04 in the [hub](instaward-2/README.md#decisions).
-- The design record is ADR-0008 in [`adr/`](adr/).
+- The design record is [ADR-0008](adr/ADR-0008-split-signer-and-sponsor-policy.md).
 - Testnet only.
 
 > State on 2026-12-05: 0.2.0 is being built. The rules and defaults below are the shared contract (`src/sponsor/protocol.ts`, and `DEFAULT_SPONSOR_LIMITS` in `src/sponsor/service.ts`). How `dustin sponsor serve` sets them is not final.
@@ -37,12 +37,15 @@ Only the steps of an account closing itself. The sponsor signs only when all thr
 
 **The pairing rule.** A token balance may leave the account only in a transaction that also removes that token's trustline, later in the same transaction. The sponsor therefore never pays to move tokens around. It pays only to empty and remove them, which is what a close does.
 
+**The expiry rule.** The account's transaction must say when it expires, and that time must be at most 24 hours (the budget window) after the moment the sponsor signs. A fee bump can be charged until its inner transaction expires, so this keeps every fee the sponsor may pay inside the window that counts it. Dustin's own transactions expire 120 seconds after they are built, and a signing bundle at most 24 hours after it is exported.
+
 **What it refuses.** Everything else. For example:
 
 - a plain payment;
 - creating an account or adding a trustline;
 - changing the account's signers or settings;
 - a transaction the account has not signed;
+- a transaction that never expires, or expires more than 24 hours after the sponsor signs;
 - any network but the testnet;
 - any request past one of the caps or budgets below.
 
@@ -53,12 +56,12 @@ The sponsor runs these checks in this order and stops at the first one that fail
 | Row | Check | Signs only when | Default | Refusal |
 |---|---|---|---|---|
 | G-06 | Kill switch | the switch is off | off | `SPONSOR_DISABLED` (HTTP 503) |
-| G-02 | Operation allow-list | the request is the fee bump of a close, as above | the six shapes | `SPONSOR_POLICY_REFUSED`, guard `operation-allow-list` (HTTP 403) |
+| G-02 | Operation allow-list | the request is the fee bump of a close, as above, and expires within the window (the expiry rule) | the six shapes | `SPONSOR_POLICY_REFUSED`, guard `operation-allow-list` (HTTP 403) |
 | G-01 | Proof of control | the inner transaction carries a valid signature of its own account's key | | guard `proof-of-control` |
 | G-03 | Fee cap | the bid per operation and the fee bump's total stay within the caps | 10,000 stroops (0.001 XLM) per operation; 1,000,000 stroops (0.1 XLM) per transaction | guard `fee-cap` |
 | G-04 | Budget per close | the bids for this closing account over the last 24 hours stay within the budget | 2,000,000 stroops (0.2 XLM) | guard `per-close-budget` |
 | G-05 | Budget per day | the bids for all accounts together over the last 24 hours stay within the budget | 100,000,000 stroops (10 XLM) | guard `per-day-budget` |
-| G-07 | Audit log | refuses nothing: records every decision before the answer goes out | | |
+| G-07 | Audit log | the decision was recorded before the answer goes out; it refuses only when it cannot record one | | guard `audit-log` (HTTP 403) |
 
 Each row is one row of the [test matrix](test-matrix.md) (G-01 to G-07).
 
@@ -103,7 +106,9 @@ It holds only public data, never a secret key.
 **Why it matters.**
 
 - **Every transaction the sponsor paid for has a line in the log.** If the ledger shows a transaction paid by the sponsor whose hash is not in the log, the key was used somewhere else.
-- **The budgets survive a restart.** The log is read back when the sponsor starts again.
+- **The budgets survive a restart.** The log is read back when the sponsor starts again, and the signatures still inside the window count again. A damaged line of a signature stops the start-up instead of being skipped, since skipping it would leave its bid out of the budget.
+
+**It fails closed.** If the sponsor cannot write a line, for example because the disk is full, it does not answer with the signature it made: it withholds it, takes the bid back out of the budgets and refuses the request with the guard `audit-log`. The sponsor pays for nothing it has not recorded.
 
 Where `dustin sponsor serve` writes it: `<pending: the audit log file of dustin sponsor serve (story E6-S3)>`.
 
@@ -145,5 +150,5 @@ dustin sponsor serve listens on 127.0.0.1 by default and answers browser pages o
 
 - [The hub of the second Instaward](instaward-2/README.md), decisions I2-03 to I2-06
 - [`errors.md`](errors.md)
-- ADR-0008 in [`adr/`](adr/)
+- [ADR-0008](adr/ADR-0008-split-signer-and-sponsor-policy.md), the split signer and the sponsor policy
 - [The pilot guide](pilot/README.md), to run a sponsor with your own key
