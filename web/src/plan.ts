@@ -66,7 +66,7 @@ const TITLES: Readonly<Record<string, string>> = {
   LEDGER_DATA_INVALID: "Horizon answered something the planner cannot use",
   // The execute panel (story E6-S4): the wallet, the sponsor and the run.
   WALLET_REJECTED: "You declined in the wallet",
-  WALLET_ERROR: "The wallet could not sign",
+  WALLET_ERROR: "The wallet reported an error",
   WALLET_SIGNATURE_INVALID: "The wallet's answer does not match the transaction",
   SPONSOR_POLICY_REFUSED: "The sponsor's policy refused the fee bump",
   SPONSOR_DISABLED: "The sponsor is switched off",

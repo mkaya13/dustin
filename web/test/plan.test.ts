@@ -112,7 +112,7 @@ describe("describeError", () => {
   it("titles the wallet and sponsor errors of the execute panel, with the SDK's remedies", () => {
     const titles: Array<[string, string]> = [
       ["WALLET_REJECTED", "You declined in the wallet"],
-      ["WALLET_ERROR", "The wallet could not sign"],
+      ["WALLET_ERROR", "The wallet reported an error"],
       ["WALLET_SIGNATURE_INVALID", "The wallet's answer does not match the transaction"],
       ["SPONSOR_POLICY_REFUSED", "The sponsor's policy refused the fee bump"],
       ["SPONSOR_DISABLED", "The sponsor is switched off"],

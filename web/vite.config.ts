@@ -101,6 +101,12 @@ export default defineConfig(({ isPreview }) => {
       // (about 540 kB, 126 kB gzipped); it loads only when the reader opens the panel.
       chunkSizeWarningLimit: 600,
     },
-    test: { include: ["test/**/*.test.ts"], environment: "node" },
+    test: {
+      include: ["test/**/*.test.ts"],
+      environment: "node",
+      // The kit's ESM modules import CommonJS builds by name (@stellar/freighter-api), which Node
+      // alone cannot resolve; inlined, Vite transforms them as it does for the page's bundle.
+      server: { deps: { inline: ["@creit.tech/stellar-wallets-kit"] } },
+    },
   };
 });
