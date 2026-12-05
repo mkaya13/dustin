@@ -8,6 +8,7 @@ import {
   type BundleEvent,
   type BundleReport,
   type SigningBundle,
+  type SigningBundleCheck,
 } from "../../bundle/model.js";
 import { checkSigningBundle, submitSigningBundle } from "../../bundle/submit.js";
 import { verifyHorizonIsTestnet, type ResolvedConfig } from "../../config/network.js";
@@ -269,12 +270,13 @@ interface SubmitSponsor {
  * `dustin submit <bundle>` (story E6-S3): the bundle a signer elsewhere completed, submitted in the
  * fee bumps of a sponsor, a sponsor server with --sponsor-url or else DUSTIN_SPONSOR_SECRET (the
  * environment, `.env`, or a hidden prompt in a terminal). The account's secret is never read.
- * Order: the file (BUNDLE_INVALID for anything that is not a bundle), the sponsor (the one the
- * bundle names, if it names one: WRONG_SIGNER), the network check, the bundle against the ledger
- * (`checkSigningBundle`: what applied earlier, what is left; BUNDLE_STALE), the summary, the typed
- * confirmation (the last 4 characters of the destination) or --yes, then `submitSigningBundle`
- * with streamed progress, the --report copies and the receipt. A bundle the ledger already has in
- * full is checked, not confirmed. Exit codes follow `exitCodeForBundleReport`; with --json the
+ * Order: the file (BUNDLE_INVALID for anything that is not a bundle), the network check, the bundle
+ * against the ledger (`checkSigningBundle`: what applied earlier, what is left; BUNDLE_STALE), the
+ * sponsor when a transaction is left (the one the bundle names, if it names one: WRONG_SIGNER),
+ * the summary, the typed confirmation (the last 4 characters of the destination) or --yes, then
+ * `submitSigningBundle` with streamed progress, the --report copies and the receipt. A bundle the
+ * ledger already has in full is checked, not confirmed, and needs no sponsor: no secret is read and
+ * no sponsor server is asked (E6 review). Exit codes follow `exitCodeForBundleReport`; with --json the
  * report is the one document on standard output once the run started, and an error before it is an
  * `error` line only.
  */
@@ -372,8 +374,6 @@ async function submitGuarded(
   const { out } = ctx;
   const bundle = readBundle(file);
   const baseFee = parseBaseFee(options.baseFee);
-  const sponsor = await submitSponsor(bundle, options, ctx, guard, baseFee);
-  guard.check();
 
   const config = ctx.config();
   await verifyHorizonIsTestnet(config.horizonUrl, ctx.fetch, ctx.horizon ?? {});
@@ -387,6 +387,12 @@ async function submitGuarded(
     reader,
     submitter,
   });
+  guard.check();
+  // The sponsor comes after the check (E6 review): a bundle the ledger has in full is checked
+  // again without one, so neither its secret nor its server has to be at hand.
+  const sponsor =
+    (check.next === null ? finishedSponsor(bundle, check) : null) ??
+    (await submitSponsor(bundle, options, ctx, guard, baseFee));
   guard.check();
   const budgetStroops = sponsor.limits?.budgetStroops ?? DEFAULT_BUDGET_STROOPS;
   out.say(
@@ -424,6 +430,7 @@ async function submitGuarded(
   }
   return runSubmission({
     bundle,
+    finished: check.next === null,
     sponsor,
     baseFee,
     config,
@@ -437,6 +444,50 @@ async function submitGuarded(
   });
 }
 
+/**
+ * The sponsor of a bundle the ledger has in full (E6 review): nothing is left to sign, so no secret
+ * is read and no sponsor server is asked. It is the sponsor the bundle names, else the account that
+ * paid for the last transaction found applied (Horizon's `fee_account`); null when neither is
+ * known, and the sponsor is resolved as for a submission. Its signer signs nothing: should the run
+ * find a transaction left after all (a Horizon behind the one that answered the check), it stops
+ * with HORIZON_UNAVAILABLE before anything is signed or posted.
+ */
+function finishedSponsor(bundle: SigningBundle, check: SigningBundleCheck): SubmitSponsor | null {
+  let key = bundle.feeSponsor;
+  if (key === null) {
+    for (const applied of check.appliedEarlier) {
+      if (applied.feeAccount !== null && applied.feeAccount !== bundle.account) {
+        key = applied.feeAccount;
+      }
+    }
+  }
+  if (key === null) return null;
+  const sponsorKey = key;
+  return {
+    key: sponsorKey,
+    via:
+      bundle.feeSponsor !== null
+        ? "the sponsor the bundle names; every transaction is on the ledger already, so nothing is signed and neither a sponsor secret nor a sponsor server is needed"
+        : "paid for the transactions found on the ledger; every transaction is there already, so nothing is signed and neither a sponsor secret nor a sponsor server is needed",
+    limits: null,
+    signer: {
+      publicKey: () => sponsorKey,
+      sign: () => {
+        throw new DustinError(
+          "HORIZON_UNAVAILABLE",
+          "Horizon had every transaction of the bundle on the ledger when it was checked, but answered later that one is left: it answers from an instance behind the ledger. Nothing was signed or submitted.",
+          {
+            stage: "submit",
+            retryable: true,
+            remedy:
+              "Submit the same bundle again in a moment: transactions already applied are found by their hash and skipped.",
+          },
+        );
+      },
+    },
+  };
+}
+
 /** The parts of the resolved configuration the library takes. */
 const libraryConfig = (config: ResolvedConfig) => ({
   horizonUrl: config.horizonUrl,
@@ -446,6 +497,8 @@ const libraryConfig = (config: ResolvedConfig) => ({
 
 interface Submission {
   bundle: SigningBundle;
+  /** True when the check found every transaction on the ledger: nothing is submitted. */
+  finished: boolean;
   sponsor: SubmitSponsor;
   baseFee: number | undefined;
   config: ResolvedConfig;
@@ -474,7 +527,9 @@ async function runSubmission(s: Submission): Promise<ExitCode> {
     forced: (name) => forcedExit(out, receipt, latest, name, document),
   });
   out.say(
-    `\nSubmitting the bundle of ${bundle.account} on testnet.\nEvery fee is paid by the sponsor ${sponsor.key}; the account pays nothing.\n`,
+    s.finished
+      ? `\nChecking the bundle of ${bundle.account} on testnet: every transaction is on the ledger already, so nothing is submitted.\n`
+      : `\nSubmitting the bundle of ${bundle.account} on testnet.\nEvery fee is paid by the sponsor ${sponsor.key}; the account pays nothing.\n`,
   );
   const progress = bundleProgress(out, bundle, bundle.account);
   const report = await submitSigningBundle(bundle, sponsor.signer, {

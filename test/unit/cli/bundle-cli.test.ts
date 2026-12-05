@@ -4,7 +4,13 @@ import { describe, expect, it } from "vitest";
 import { parseSigningBundle } from "../../../src/bundle/check.js";
 import type { BundleReport, SigningBundle } from "../../../src/bundle/model.js";
 import { bundleWorld, signByHand, type BundleWorld } from "../bundle/bundle-world.js";
-import { dustin, inProcessSponsor, ndjson, type DustinDeps } from "./bundle-cli-world.js";
+import {
+  dustin,
+  failingTransport,
+  inProcessSponsor,
+  ndjson,
+  type DustinDeps,
+} from "./bundle-cli-world.js";
 import { emptyDir, secretForms } from "./close-world.js";
 
 // Story E6-S3, decision I2-08: `dustin close --export-unsigned` writes the plan's transactions,
@@ -328,6 +334,84 @@ describe("W-05 signed bundle submitted", () => {
     expect(again.out).toContain("Every transaction of the bundle is on the ledger already");
     expect(again.out).toContain("Applied before this run");
     expect(w.ledger.submissions).toHaveLength(posted);
+  });
+
+  it("W-05f: a bundle the ledger has in full is checked without a sponsor: no secret, no sponsor server, exit 0 (E6 review)", async () => {
+    for (const named of [true, false]) {
+      const w = bundleWorld();
+      const { file } = named
+        ? await exported(w, "--sponsor", w.sponsor.publicKey())
+        : await exported(w);
+      signFile(w, file);
+      expect((await submit(w, file)).code).toBe(0);
+      const posted = w.ledger.submissions.length;
+      const urls: string[] = [];
+      const runs = [
+        // No secret anywhere, and no terminal to ask for one.
+        await submit(w, file, [], { env: {}, answer: undefined }),
+        // A sponsor server that cannot be reached is never asked.
+        await submit(w, file, ["--sponsor-url", "http://127.0.0.1:8787"], {
+          env: {},
+          sponsor: {
+            transport: (url: string) => {
+              urls.push(url);
+              return failingTransport(new Error("connection refused"));
+            },
+          },
+        }),
+      ];
+      for (const r of runs) {
+        expect(r.code, r.err).toBe(0);
+        expect(r.prompts).toHaveLength(0);
+        expect(r.out).toContain("Every transaction of the bundle is on the ledger already");
+        expect(flat(r.out)).toContain(
+          "nothing is signed and neither a sponsor secret nor a sponsor server is needed",
+        );
+        expect(flat(r.out)).toContain(
+          "every transaction is on the ledger already, so nothing is submitted.",
+        );
+        // The sponsor named is the bundle's, or the one that paid for its transactions.
+        expect(flat(r.out)).toContain(`paid by the sponsor ${w.sponsor.publicKey()} in this run`);
+        expect(r.out).toContain(
+          "CLOSED: the bundle's merge applied and the account no longer exists",
+        );
+      }
+      expect(urls).toHaveLength(0);
+      expect(w.ledger.submissions).toHaveLength(posted);
+    }
+  });
+
+  it("W-05f: should the run then find a transaction left (a Horizon behind the check), it stops before anything is signed (HORIZON_UNAVAILABLE, exit 6)", async () => {
+    const w = bundleWorld();
+    const { file } = await exported(w, "--sponsor", w.sponsor.publicKey());
+    signFile(w, file);
+    const before = structuredClone(w.ledger.accounts.get(w.id));
+    expect((await submit(w, file)).code).toBe(0);
+    const posted = w.ledger.submissions.length;
+    // The command's check reads the ledger as it is; every later read of the account comes from
+    // a Horizon that has not seen the close yet.
+    let reads = 0;
+    const behind: typeof w.fetch = (url, init) => {
+      if ((init?.method ?? "GET") === "GET" && url.endsWith(`/accounts/${w.id}`) && ++reads > 1) {
+        return Promise.resolve(new Response(JSON.stringify(before)));
+      }
+      return w.fetch(url, init);
+    };
+    const r = await submit(w, file, [], { env: {}, answer: undefined, fetch: behind });
+    expect(r.code, r.err).toBe(6);
+    expect(flat(r.out)).toContain("HORIZON_UNAVAILABLE");
+    expect(flat(r.out)).toContain("Nothing was signed or submitted.");
+    expect(w.ledger.submissions).toHaveLength(posted);
+  });
+
+  it("W-05f: a bundle with a transaction left still needs its sponsor, read after the check", async () => {
+    const w = bundleWorld();
+    const { file } = await exported(w);
+    signFile(w, file);
+    const none = await submit(w, file, [], { env: {}, answer: undefined });
+    expect(none.code).toBe(2);
+    expect(none.err).toContain("MISSING_SPONSOR_SECRET");
+    expect(w.ledger.submissions).toHaveLength(0);
   });
 
   it("W-05: a bundle the account has moved past is stale (BUNDLE_STALE, exit 3)", async () => {

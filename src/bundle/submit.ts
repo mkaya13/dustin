@@ -1,4 +1,4 @@
-import type { Transaction } from "@stellar/stellar-sdk";
+import { StrKey, type Transaction } from "@stellar/stellar-sdk";
 import { formatStroops } from "../amounts.js";
 import { DEFAULT_MAX_BASE_FEE, MIN_BASE_FEE, baseFeeFromFeeStats } from "../config/fees.js";
 import {
@@ -134,6 +134,12 @@ function feeBumpHashOf(record: TransactionRecord): string | null {
   return typeof named?.hash === "string" && /^[0-9a-f]{64}$/.test(named.hash) ? named.hash : null;
 }
 
+/** The account that paid a transaction's fee, when Horizon's record names one (`fee_account`). */
+function feeAccountOf(record: TransactionRecord): string | null {
+  const named = (record as { fee_account?: unknown }).fee_account;
+  return typeof named === "string" && StrKey.isValidEd25519PublicKey(named) ? named : null;
+}
+
 function appliedEarlier(
   entry: SigningBundleTransaction,
   record: TransactionRecord,
@@ -147,6 +153,7 @@ function appliedEarlier(
     innerHash: entry.hash,
     ledger: record.ledger,
     hash,
+    feeAccount: feeAccountOf(record),
     explorerUrl: `${explorerBaseUrl}/tx/${hash ?? entry.hash}`,
   };
 }

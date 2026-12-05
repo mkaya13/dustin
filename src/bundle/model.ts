@@ -105,6 +105,11 @@ export interface AppliedEarlier {
   ledger: number;
   /** The fee bump that carried it, when Horizon's record names one. */
   hash: string | null;
+  /**
+   * The account that paid its fee, when Horizon's record names one (`fee_account`): the sponsor
+   * of the fee bump that carried it, whoever submitted it.
+   */
+  feeAccount: string | null;
   /** The transaction on the explorer, by the hash Horizon's record carries. */
   explorerUrl: string;
 }

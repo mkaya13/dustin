@@ -254,6 +254,8 @@ describe("W-05 signed bundle submitted", () => {
     expect(check.next).toBe(1);
     expect(check.appliedEarlier.map((a) => a.index)).toEqual([0]);
     expect(check.appliedEarlier[0]!.hash).toBe(first.transactions[0]!.hash);
+    // Who paid for it, from Horizon's record (fee_account): a finished bundle names it (E6 review).
+    expect(check.appliedEarlier[0]!.feeAccount).toBe(w.sponsor.publicKey());
 
     const second = await w.submit(bundle);
     expect(second.status).toBe("closed");
