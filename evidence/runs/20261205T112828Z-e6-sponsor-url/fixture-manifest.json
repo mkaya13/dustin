@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 1,
+  "kind": "dustin-fixture",
+  "profile": "messy",
+  "id": "messy-20261205T112829Z-1f4e31",
+  "createdAt": "2026-12-05T11:28:29.495Z",
+  "network": {
+    "passphrase": "Test SDF Network ; September 2015",
+    "horizonUrl": "https://horizon-testnet.stellar.org",
+    "explorerBaseUrl": "https://stellar.expert/explorer/testnet"
+  },
+  "createdAtLedger": 6089293,
+  "recipeHash": "a00bfd18c386d2f536daf544513ee7153c433f62a68437bc3a0af11bdc4ddd9b",
+  "accounts": {
+    "sponsor": "GAZ57ILQMWKL4POCMBDJ4SCOYWG4UXLIH7IDGONG2NLYL6VDHZHWPIWP",
+    "reserveSponsor": "GDNAFBFFYGI3H6KH3LSSDM6PWB7276SWS4NSGBBMMDTLPDIR3HQFQEGO",
+    "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+    "marketMaker": "GDSN2VT4Q557S5SHLF3I636T72BL4QF54YS3DYPJUYM4GV2PLSAZRR67",
+    "destination": "GAY3R6XXBXXWLFIWSBZV4TJCYHBIHXAIUDHWCUY2IA5RRIOH2EZJNIDI",
+    "fixture": "GC3QRGAVXPL6OX7MIBYBMWAF55QPHBN544B57TRJZ4CNUWHHJAS7JKSQ"
+  },
+  "assets": [
+    {
+      "code": "DUSTA",
+      "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+      "dust": "0.0000007",
+      "expectedRung": "path_payment",
+      "sponsored": false,
+      "destinationTrusts": false
+    },
+    {
+      "code": "DUSTB",
+      "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+      "dust": "0.0000003",
+      "expectedRung": "return_to_issuer",
+      "sponsored": false,
+      "destinationTrusts": false
+    },
+    {
+      "code": "DUSTC",
+      "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+      "dust": "0.0000005",
+      "expectedRung": "return_to_issuer",
+      "sponsored": false,
+      "destinationTrusts": true
+    },
+    {
+      "code": "SPTA",
+      "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+      "dust": "0.0000001",
+      "expectedRung": "return_to_issuer",
+      "sponsored": true,
+      "destinationTrusts": false
+    }
+  ],
+  "offers": [
+    {
+      "id": "1107553",
+      "selling": "DUSTA:GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+      "buying": "native",
+      "amount": "0.0000002",
+      "price": "100.0000000"
+    },
+    {
+      "id": "1107554",
+      "selling": "DUSTC:GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+      "buying": "DUSTB:GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+      "amount": "0.0000002",
+      "price": "1.0000000"
+    }
+  ],
+  "dataEntries": [
+    "dustin.fixture"
+  ],
+  "expected": {
+    "subentryCount": 7,
+    "numSponsored": 1,
+    "baseReserve": "0.5000000",
+    "balance": "4.0000000",
+    "minimumBalance": "4.0000000",
+    "spendable": "0.0000000"
+  },
+  "transactions": [
+    {
+      "step": "create-accounts",
+      "hash": "3118a7e4e32bd8cc993656e9634b9a2b64b7fa776455ab5302aca7773cd279c8",
+      "ledger": 6089294,
+      "feeBumped": false,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/3118a7e4e32bd8cc993656e9634b9a2b64b7fa776455ab5302aca7773cd279c8"
+    },
+    {
+      "step": "trustlines",
+      "hash": "1e0958b1380b6a23a55f2a20f6031a0b17234f72369abbcb53fff36a53b0ed07",
+      "innerHash": "1f773ba4c6f04f14c8aae5a7f9d05f1b94828c6d2584464476a270444c4f41a3",
+      "ledger": 6089295,
+      "feeBumped": true,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1e0958b1380b6a23a55f2a20f6031a0b17234f72369abbcb53fff36a53b0ed07"
+    },
+    {
+      "step": "sponsored-trustline",
+      "hash": "7c7512999b1370660078acaefbb799c3f5bd43f6273e1edeb2b3aa6bdb366c16",
+      "innerHash": "8a1bfc13af1f342555efafd32615e70d700eb1fe11ae5d01a0ea3b65ca3355b9",
+      "ledger": 6089296,
+      "feeBumped": true,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/7c7512999b1370660078acaefbb799c3f5bd43f6273e1edeb2b3aa6bdb366c16"
+    },
+    {
+      "step": "dust-payments",
+      "hash": "6f11b7f02b4998cca60448c78e796e556695c9b14a15381f7e21548415ab2405",
+      "innerHash": "478610c3fd075299bc36681abf8f5c0dfa41766161c78f02ea53d69af322b099",
+      "ledger": 6089297,
+      "feeBumped": true,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/6f11b7f02b4998cca60448c78e796e556695c9b14a15381f7e21548415ab2405"
+    },
+    {
+      "step": "market-maker-bid",
+      "hash": "20cf288aad18ed2caef77c7cacc6e165267c9500a97354d46f098419db67fdcb",
+      "innerHash": "6b25bcb6e474c6fe149ed9db936f28ee29f04e97646059bf27acded2d5ee4638",
+      "ledger": 6089298,
+      "feeBumped": true,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/20cf288aad18ed2caef77c7cacc6e165267c9500a97354d46f098419db67fdcb"
+    },
+    {
+      "step": "offers-and-data",
+      "hash": "82f0cb6428cf76d386b877dc4bb86ee21cb65b7df83a9090d8f77772abf63bba",
+      "innerHash": "43bc626e479927a0905c583f14ad947526ca8aafc3d92148592ebdf76a30b200",
+      "ledger": 6089299,
+      "feeBumped": true,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/82f0cb6428cf76d386b877dc4bb86ee21cb65b7df83a9090d8f77772abf63bba"
+    },
+    {
+      "step": "drain-to-minimum",
+      "hash": "43345ea883b50a3c1a2afa9d0c9a73f15806181720be2bc112e29f0d069cced8",
+      "innerHash": "1fa988108d6aa6485befc6e6c2799310bb5af6c6ce1b0e417cdb39f65da1738d",
+      "ledger": 6089300,
+      "feeBumped": true,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/43345ea883b50a3c1a2afa9d0c9a73f15806181720be2bc112e29f0d069cced8"
+    }
+  ],
+  "zeroSpendableProof": {
+    "resultCode": "tx_insufficient_balance",
+    "sequenceUnchanged": true
+  },
+  "liquidPath": {
+    "asset": "DUSTA",
+    "sourceAmount": "0.0000007",
+    "destinationAmount": "0.0000007",
+    "path": []
+  },
+  "verification": {
+    "pass": true,
+    "checks": [
+      {
+        "id": "zero-spendable-xlm",
+        "label": "holds zero spendable XLM",
+        "appendixB": true,
+        "pass": true,
+        "observed": "balance 4.0000000, minimum 4.0000000, native selling liabilities 0.0000000, spendable 0.0000000",
+        "expected": "spendable 0.0000000"
+      },
+      {
+        "id": "trustlines-with-balance",
+        "label": "at least 3 trustlines with non-zero balances",
+        "appendixB": true,
+        "pass": true,
+        "observed": "4 (DUSTA 0.0000007, DUSTB 0.0000003, DUSTC 0.0000005, SPTA 0.0000001)",
+        "expected": "3 or more"
+      },
+      {
+        "id": "open-offer",
+        "label": "at least 1 open offer",
+        "appendixB": true,
+        "pass": true,
+        "observed": "2 (ids 1107553, 1107554)",
+        "expected": "1 or more"
+      },
+      {
+        "id": "data-entry",
+        "label": "at least 1 data entry",
+        "appendixB": true,
+        "pass": true,
+        "observed": "1 (dustin.fixture)",
+        "expected": "1 or more"
+      },
+      {
+        "id": "sponsored-trustline",
+        "label": "trustline SPTA is sponsored by the reserve sponsor",
+        "appendixB": false,
+        "pass": true,
+        "observed": "sponsor GDNAFBFFYGI3H6KH3LSSDM6PWB7276SWS4NSGBBMMDTLPDIR3HQFQEGO",
+        "expected": "sponsor GDNAFBFFYGI3H6KH3LSSDM6PWB7276SWS4NSGBBMMDTLPDIR3HQFQEGO"
+      },
+      {
+        "id": "subentry-count",
+        "label": "subentry count",
+        "appendixB": false,
+        "pass": true,
+        "observed": "7",
+        "expected": "7"
+      },
+      {
+        "id": "num-sponsored",
+        "label": "entries sponsored by another account",
+        "appendixB": false,
+        "pass": true,
+        "observed": "1",
+        "expected": "1"
+      },
+      {
+        "id": "not-sponsoring",
+        "label": "sponsors nothing (a sponsoring account cannot be merged)",
+        "appendixB": false,
+        "pass": true,
+        "observed": "0",
+        "expected": "0"
+      },
+      {
+        "id": "no-pool-shares",
+        "label": "holds no liquidity pool shares",
+        "appendixB": false,
+        "pass": true,
+        "observed": "0",
+        "expected": "0"
+      },
+      {
+        "id": "not-immutable",
+        "label": "AUTH_IMMUTABLE is not set",
+        "appendixB": false,
+        "pass": true,
+        "observed": "false",
+        "expected": "false"
+      },
+      {
+        "id": "master-key-can-merge",
+        "label": "the master key alone meets the high threshold",
+        "appendixB": false,
+        "pass": true,
+        "observed": "master weight 1, high threshold 0",
+        "expected": "weight >= high threshold and > 0"
+      },
+      {
+        "id": "destination-exists",
+        "label": "the destination account exists",
+        "appendixB": false,
+        "pass": true,
+        "observed": "exists",
+        "expected": "account GAY3R6XXBXXWLFIWSBZV4TJCYHBIHXAIUDHWCUY2IA5RRIOH2EZJNIDI exists"
+      }
+    ]
+  }
+}

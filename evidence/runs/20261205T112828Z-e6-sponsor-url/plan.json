@@ -1,0 +1,576 @@
+{
+  "schemaVersion": 1,
+  "kind": "dustin-close-plan",
+  "network": {
+    "passphrase": "Test SDF Network ; September 2015",
+    "horizon": "https://horizon-testnet.stellar.org"
+  },
+  "account": "GC3QRGAVXPL6OX7MIBYBMWAF55QPHBN544B57TRJZ4CNUWHHJAS7JKSQ",
+  "destination": "GAY3R6XXBXXWLFIWSBZV4TJCYHBIHXAIUDHWCUY2IA5RRIOH2EZJNIDI",
+  "feeSponsor": "GAZ57ILQMWKL4POCMBDJ4SCOYWG4UXLIH7IDGONG2NLYL6VDHZHWPIWP",
+  "memo": null,
+  "options": {
+    "slippageBps": 100,
+    "maxOpsPerTransaction": 100,
+    "maxWaitLedgers": 120
+  },
+  "observed": {
+    "ledger": 6089302,
+    "closedAt": "2026-12-05T11:29:18Z"
+  },
+  "reserve": {
+    "balance": "4.0000000",
+    "baseReserve": "0.5000000",
+    "minimum": "4.0000000",
+    "spendable": "0.0000000"
+  },
+  "snapshotHash": "c3ef12b0d1151741088c2f68250e38d78f505a89e518516e868340423f062b7f",
+  "ladderOrder": "sow",
+  "status": "closable",
+  "steps": [
+    {
+      "id": "S01",
+      "kind": "cancel_offer",
+      "txIndex": 0,
+      "subject": {
+        "type": "offer",
+        "offerId": "1107553",
+        "selling": {
+          "type": "credit_alphanum12",
+          "code": "DUSTA",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "buying": {
+          "type": "native"
+        },
+        "amount": "0.0000002"
+      },
+      "reason": "Open offer 1107553 sells 0.0000002 DUSTA for XLM. Offers are subentries that block the merge, and their liabilities stop the balance from moving and the trustline from being removed; it is cancelled with amount 0.",
+      "threshold": "medium",
+      "operation": {
+        "type": "manageSellOffer",
+        "offerId": "1107553",
+        "selling": {
+          "type": "credit_alphanum12",
+          "code": "DUSTA",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "buying": {
+          "type": "native"
+        },
+        "amount": "0",
+        "price": {
+          "n": 100,
+          "d": 1
+        }
+      },
+      "feeEstimateStroops": 29422,
+      "dependsOn": []
+    },
+    {
+      "id": "S02",
+      "kind": "cancel_offer",
+      "txIndex": 0,
+      "subject": {
+        "type": "offer",
+        "offerId": "1107554",
+        "selling": {
+          "type": "credit_alphanum12",
+          "code": "DUSTC",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "buying": {
+          "type": "credit_alphanum12",
+          "code": "DUSTB",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "amount": "0.0000002"
+      },
+      "reason": "Open offer 1107554 sells 0.0000002 DUSTC for DUSTB. Offers are subentries that block the merge, and their liabilities stop the balance from moving and the trustline from being removed; it is cancelled with amount 0.",
+      "threshold": "medium",
+      "operation": {
+        "type": "manageSellOffer",
+        "offerId": "1107554",
+        "selling": {
+          "type": "credit_alphanum12",
+          "code": "DUSTC",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "buying": {
+          "type": "credit_alphanum12",
+          "code": "DUSTB",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "amount": "0",
+        "price": {
+          "n": 1,
+          "d": 1
+        }
+      },
+      "feeEstimateStroops": 29422,
+      "dependsOn": []
+    },
+    {
+      "id": "S03",
+      "kind": "dispose_balance",
+      "txIndex": 0,
+      "subject": {
+        "type": "trustline",
+        "asset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTB",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "balance": "0.0000003",
+        "sponsor": null
+      },
+      "threshold": "medium",
+      "disposal": {
+        "rung": "return_to_issuer",
+        "amount": "0.0000003",
+        "to": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+        "fallbackRungs": [],
+        "ruledOut": [
+          {
+            "rung": "path_payment",
+            "reason": "Horizon found no strict-send path to XLM for the full balance"
+          },
+          {
+            "rung": "send_to_destination",
+            "reason": "the destination holds no DUSTB trustline"
+          }
+        ]
+      },
+      "feeEstimateStroops": 29422,
+      "reason": "Horizon found no strict-send path to XLM for the full balance. Pay the 0.0000003 DUSTB back to its issuer GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS, which burns it.",
+      "operation": {
+        "type": "payment",
+        "destination": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+        "asset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTB",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "amount": "0.0000003"
+      },
+      "dependsOn": [
+        "S01",
+        "S02"
+      ]
+    },
+    {
+      "id": "S04",
+      "kind": "remove_trustline",
+      "txIndex": 0,
+      "subject": {
+        "type": "trustline",
+        "asset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTB",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "balance": "0.0000003",
+        "sponsor": null
+      },
+      "reason": "The DUSTB trustline is empty once the balance is disposed of; a trustline is a subentry that blocks the merge. Removing it (limit 0) releases its 0.5 XLM reserve to this account.",
+      "threshold": "medium",
+      "operation": {
+        "type": "changeTrust",
+        "asset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTB",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "limit": "0"
+      },
+      "reserveReleasedTo": {
+        "to": "account"
+      },
+      "feeEstimateStroops": 29422,
+      "dependsOn": [
+        "S03",
+        "S02"
+      ]
+    },
+    {
+      "id": "S05",
+      "kind": "dispose_balance",
+      "txIndex": 0,
+      "subject": {
+        "type": "trustline",
+        "asset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTC",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "balance": "0.0000005",
+        "sponsor": null
+      },
+      "threshold": "medium",
+      "disposal": {
+        "rung": "return_to_issuer",
+        "amount": "0.0000005",
+        "to": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+        "fallbackRungs": [
+          "send_to_destination"
+        ],
+        "ruledOut": [
+          {
+            "rung": "path_payment",
+            "reason": "Horizon found no strict-send path to XLM for the full balance"
+          }
+        ]
+      },
+      "feeEstimateStroops": 29422,
+      "reason": "Horizon found no strict-send path to XLM for the full balance. Pay the 0.0000005 DUSTC back to its issuer GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS, which burns it.",
+      "operation": {
+        "type": "payment",
+        "destination": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+        "asset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTC",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "amount": "0.0000005"
+      },
+      "dependsOn": [
+        "S01",
+        "S02"
+      ]
+    },
+    {
+      "id": "S06",
+      "kind": "remove_trustline",
+      "txIndex": 0,
+      "subject": {
+        "type": "trustline",
+        "asset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTC",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "balance": "0.0000005",
+        "sponsor": null
+      },
+      "reason": "The DUSTC trustline is empty once the balance is disposed of; a trustline is a subentry that blocks the merge. Removing it (limit 0) releases its 0.5 XLM reserve to this account.",
+      "threshold": "medium",
+      "operation": {
+        "type": "changeTrust",
+        "asset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTC",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "limit": "0"
+      },
+      "reserveReleasedTo": {
+        "to": "account"
+      },
+      "feeEstimateStroops": 29422,
+      "dependsOn": [
+        "S05",
+        "S02"
+      ]
+    },
+    {
+      "id": "S07",
+      "kind": "dispose_balance",
+      "txIndex": 0,
+      "subject": {
+        "type": "trustline",
+        "asset": {
+          "type": "credit_alphanum4",
+          "code": "SPTA",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "balance": "0.0000001",
+        "sponsor": "GDNAFBFFYGI3H6KH3LSSDM6PWB7276SWS4NSGBBMMDTLPDIR3HQFQEGO"
+      },
+      "threshold": "medium",
+      "disposal": {
+        "rung": "return_to_issuer",
+        "amount": "0.0000001",
+        "to": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+        "fallbackRungs": [],
+        "ruledOut": [
+          {
+            "rung": "path_payment",
+            "reason": "Horizon found no strict-send path to XLM for the full balance"
+          },
+          {
+            "rung": "send_to_destination",
+            "reason": "the destination holds no SPTA trustline"
+          }
+        ]
+      },
+      "feeEstimateStroops": 29422,
+      "reason": "Horizon found no strict-send path to XLM for the full balance. Pay the 0.0000001 SPTA back to its issuer GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS, which burns it.",
+      "operation": {
+        "type": "payment",
+        "destination": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS",
+        "asset": {
+          "type": "credit_alphanum4",
+          "code": "SPTA",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "amount": "0.0000001"
+      },
+      "dependsOn": [
+        "S01",
+        "S02"
+      ]
+    },
+    {
+      "id": "S08",
+      "kind": "remove_trustline",
+      "txIndex": 0,
+      "subject": {
+        "type": "trustline",
+        "asset": {
+          "type": "credit_alphanum4",
+          "code": "SPTA",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "balance": "0.0000001",
+        "sponsor": "GDNAFBFFYGI3H6KH3LSSDM6PWB7276SWS4NSGBBMMDTLPDIR3HQFQEGO"
+      },
+      "reason": "The SPTA trustline is empty once the balance is disposed of; a trustline is a subentry that blocks the merge. Removing it (limit 0) needs only this account's signature and returns its 0.5 XLM reserve to the reserve sponsor GDNAFBFFYGI3H6KH3LSSDM6PWB7276SWS4NSGBBMMDTLPDIR3HQFQEGO, not to this account.",
+      "threshold": "medium",
+      "operation": {
+        "type": "changeTrust",
+        "asset": {
+          "type": "credit_alphanum4",
+          "code": "SPTA",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "limit": "0"
+      },
+      "reserveReleasedTo": {
+        "to": "sponsor",
+        "sponsor": "GDNAFBFFYGI3H6KH3LSSDM6PWB7276SWS4NSGBBMMDTLPDIR3HQFQEGO"
+      },
+      "feeEstimateStroops": 29422,
+      "dependsOn": [
+        "S07"
+      ]
+    },
+    {
+      "id": "S09",
+      "kind": "remove_data",
+      "txIndex": 0,
+      "subject": {
+        "type": "data",
+        "name": "dustin.fixture"
+      },
+      "reason": "Data entry \"dustin.fixture\" is a subentry that blocks the merge; a manage-data operation without a value deletes it.",
+      "threshold": "medium",
+      "operation": {
+        "type": "manageData",
+        "name": "dustin.fixture",
+        "value": null
+      },
+      "feeEstimateStroops": 29422,
+      "dependsOn": []
+    },
+    {
+      "id": "S10",
+      "kind": "dispose_balance",
+      "txIndex": 1,
+      "subject": {
+        "type": "trustline",
+        "asset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTA",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "balance": "0.0000007",
+        "sponsor": null
+      },
+      "threshold": "medium",
+      "disposal": {
+        "rung": "path_payment",
+        "amount": "0.0000007",
+        "to": "GC3QRGAVXPL6OX7MIBYBMWAF55QPHBN544B57TRJZ4CNUWHHJAS7JKSQ",
+        "quotedXlm": "0.0000007",
+        "destMinXlm": "0.0000006",
+        "fallbackRungs": [
+          "return_to_issuer"
+        ],
+        "ruledOut": [
+          {
+            "rung": "send_to_destination",
+            "reason": "the destination holds no DUSTA trustline"
+          }
+        ]
+      },
+      "feeEstimateStroops": 29422,
+      "reason": "Sell the full 0.0000007 DUSTA for about 0.0000007 XLM (at least 0.0000006) with a strict-send path payment to this account; the XLM leaves with the merge. It runs in its own transaction so a moved market cannot roll back the rest.",
+      "operation": {
+        "type": "pathPaymentStrictSend",
+        "sendAsset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTA",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "sendAmount": "0.0000007",
+        "destination": "GC3QRGAVXPL6OX7MIBYBMWAF55QPHBN544B57TRJZ4CNUWHHJAS7JKSQ",
+        "destAsset": {
+          "type": "native"
+        },
+        "destMin": "0.0000006",
+        "path": []
+      },
+      "dependsOn": [
+        "S01",
+        "S02"
+      ]
+    },
+    {
+      "id": "S11",
+      "kind": "remove_trustline",
+      "txIndex": 1,
+      "subject": {
+        "type": "trustline",
+        "asset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTA",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "balance": "0.0000007",
+        "sponsor": null
+      },
+      "reason": "The DUSTA trustline is empty once the balance is disposed of; a trustline is a subentry that blocks the merge. Removing it (limit 0) releases its 0.5 XLM reserve to this account.",
+      "threshold": "medium",
+      "operation": {
+        "type": "changeTrust",
+        "asset": {
+          "type": "credit_alphanum12",
+          "code": "DUSTA",
+          "issuer": "GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        },
+        "limit": "0"
+      },
+      "reserveReleasedTo": {
+        "to": "account"
+      },
+      "feeEstimateStroops": 29422,
+      "dependsOn": [
+        "S10",
+        "S01"
+      ]
+    },
+    {
+      "id": "S12",
+      "kind": "merge",
+      "txIndex": 2,
+      "subject": {
+        "type": "account",
+        "destination": "GAY3R6XXBXXWLFIWSBZV4TJCYHBIHXAIUDHWCUY2IA5RRIOH2EZJNIDI"
+      },
+      "reason": "Every subentry is removed by the earlier steps; the account sponsors nothing, is not immutable and the destination exists. The merge sends the whole XLM balance to GAY3R6XXBXXWLFIWSBZV4TJCYHBIHXAIUDHWCUY2IA5RRIOH2EZJNIDI and deletes the account. It cannot be undone.",
+      "threshold": "high",
+      "operation": {
+        "type": "accountMerge",
+        "destination": "GAY3R6XXBXXWLFIWSBZV4TJCYHBIHXAIUDHWCUY2IA5RRIOH2EZJNIDI"
+      },
+      "feeEstimateStroops": 29422,
+      "dependsOn": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09",
+        "S10",
+        "S11"
+      ]
+    }
+  ],
+  "transactions": [
+    {
+      "index": 0,
+      "phase": "cleanup",
+      "stepIds": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09"
+      ],
+      "opCount": 9,
+      "innerFeeStroops": 0,
+      "feeBumpFeeStroops": 294220,
+      "reason": "Deterministic cleanup with no market dependency (offer cancellations, returns to issuers, transfers to the destination, removal of emptied trustlines and data entries), grouped into one fee-bumped transaction of at most 100 operations."
+    },
+    {
+      "index": 1,
+      "phase": "convert",
+      "stepIds": [
+        "S10",
+        "S11"
+      ],
+      "opCount": 2,
+      "innerFeeStroops": 0,
+      "feeBumpFeeStroops": 88266,
+      "reason": "Market-dependent sale of DUSTA isolated with its trustline removal, so a moved market cannot roll back the rest of the close."
+    },
+    {
+      "index": 2,
+      "phase": "merge",
+      "stepIds": [
+        "S12"
+      ],
+      "opCount": 1,
+      "innerFeeStroops": 0,
+      "feeBumpFeeStroops": 58844,
+      "reason": "The merge runs alone after a fresh preflight, because the path payments before it depend on the market and could change the plan."
+    }
+  ],
+  "unclosable": [],
+  "blockers": [],
+  "warnings": [],
+  "recovery": {
+    "xlmToDestination": "4.0000007",
+    "nativeBalance": "4.0000000",
+    "quotedProceedsXlm": "0.0000007",
+    "reservesReturnedToSponsors": [
+      {
+        "sponsor": "GDNAFBFFYGI3H6KH3LSSDM6PWB7276SWS4NSGBBMMDTLPDIR3HQFQEGO",
+        "xlm": "0.5000000",
+        "entries": [
+          "trustline SPTA:GCAJJDPJKUTXB5Z44PGKUKRNAG62Q4GOAY2CNN5W5QX53QP5URYOFLDS"
+        ]
+      }
+    ],
+    "feesPaidByAccount": "0"
+  },
+  "fees": {
+    "baseFeeStroops": 29422,
+    "basis": "fee_stats",
+    "maxBaseFeeStroops": 1000000,
+    "perTransactionStroops": [
+      294220,
+      88266,
+      58844
+    ],
+    "totalStroops": 441330,
+    "budgetStroops": 50000000,
+    "withinBudget": true,
+    "payer": "GAZ57ILQMWKL4POCMBDJ4SCOYWG4UXLIH7IDGONG2NLYL6VDHZHWPIWP"
+  },
+  "sequenceGuard": {
+    "sequenceAtMerge": "26153318585729031",
+    "earliestLedger": 6089303,
+    "ok": true,
+    "unblocksAtLedger": null,
+    "etaSeconds": null
+  },
+  "planHash": "42d6dafacb93a63a25e5054db32c4443d8e1d80c0621c8c528d79e357f5fdb6c"
+}
