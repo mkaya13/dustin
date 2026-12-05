@@ -69,7 +69,7 @@ interface ConnectedSponsorState extends Sponsorship {
   url: string | null;
 }
 
-const HORIZON_EXPLORER = DEFAULT_EXPLORER_BASE;
+const EXPLORER = DEFAULT_EXPLORER_BASE;
 
 export function mountPanel(container: HTMLElement, shown: ClosePlan, host: PanelHost): Panel {
   let sponsorKind: SponsorKind = "demo";
@@ -676,7 +676,7 @@ function renderSponsor(
       h(
         "a",
         {
-          href: `${HORIZON_EXPLORER}/account/${info.sponsor}`,
+          href: `${EXPLORER}/account/${info.sponsor}`,
           target: "_blank",
           rel: "noopener noreferrer",
         },
@@ -749,20 +749,20 @@ function renderReceipt(
       h("li", {}, [
         "Account: ",
         anchor(
-          report.links?.account.explorer ?? `${HORIZON_EXPLORER}/account/${report.account}`,
+          report.links?.account.explorer ?? `${EXPLORER}/account/${report.account}`,
           report.account,
         ),
       ]),
       h("li", {}, [
         "Destination: ",
         anchor(
-          report.links?.destination.explorer ?? `${HORIZON_EXPLORER}/account/${report.destination}`,
+          report.links?.destination.explorer ?? `${EXPLORER}/account/${report.destination}`,
           report.destination,
         ),
       ]),
       h("li", {}, [
         "Fee sponsor: ",
-        anchor(`${HORIZON_EXPLORER}/account/${report.feeSponsor}`, report.feeSponsor),
+        anchor(`${EXPLORER}/account/${report.feeSponsor}`, report.feeSponsor),
       ]),
     ]),
     report.transactions.length > 0
