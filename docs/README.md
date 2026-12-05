@@ -40,6 +40,7 @@ The SOW is the contract. Where a document below proposes something the SOW does 
 | `sponsor-key-custody.md` | The design, not built, for production custody of the sponsor key: HSM or cloud KMS signing behind the `Signer` interface, a small hot sponsor topped up by a cold account, key rotation, alerting on the audit log, the kill switch runbook | story E6-S5 |
 | `pilot/README.md`, `pilot/feedback-form.md`, `pilot/support.md` | The pilot kit: the guide (a messy account in one command, your own sponsor key with `dustin sponsor serve`, the close from the CLI or from the page with a wallet, the explorer check that your sponsor paid), the written feedback questions, and how the builder supports a pilot | story E6-S5 |
 | `discovery/README.md`, `discovery/targets.md` | Customer discovery: the same 17 questions every time, the call procedure (consent, notes, anonymisation, full notes to the chapter lead), and ten candidate teams from public sources, not contacted | story E6-S5 |
+| `customer-development-plan.md` | Segments, hypotheses with their refutation lines, the sourced public figures behind the SOW, the first round's themes mapped to what this Instaward answers, the measures, and the week-4 section left empty until the round happens | story E6-S5, Raven MCP |
 
 ## Canonical decisions
 
