@@ -733,6 +733,47 @@ describe("S-HTTP sponsor server", () => {
       code: "SPONSOR_UNREACHABLE",
     });
   });
+
+  it("S-HTTP: sponsor info shows a sponsor's own text without its control characters: no escape sequence of a sponsor reaches the terminal", async () => {
+    const answering = (status: number, body: unknown) => ({
+      sponsor: {
+        transport: (url: string) =>
+          httpSponsorTransport(url, {
+            fetch: () =>
+              Promise.resolve(
+                new Response(JSON.stringify(body), {
+                  status,
+                  headers: { "content-type": "application/json" },
+                }),
+              ),
+          }),
+      },
+    });
+    const escapes = ["\u001b", "\u0007", "\u009b", "\u007f"];
+    const url = "http://127.0.0.1:8787";
+    const passphrase = "\u001b]0;owned\u0007\u001b[2JOther network\u009b31m";
+    const info = answering(200, { ...sponsorInfoOf(sponsorKey), networkPassphrase: passphrase });
+    const human = await dustin(["sponsor", "info", url], info);
+    expect(human.code, human.err).toBe(0);
+    expect(flat(human.out)).toContain(
+      "network �]0;owned��[2JOther network�31m (NOT the testnet: Dustin refuses this sponsor)",
+    );
+    const machine = await dustin(["sponsor", "info", url, "--json"], info);
+    expect((JSON.parse(machine.out) as SponsorInfo).networkPassphrase).toBe(
+      "�]0;owned��[2JOther network�31m",
+    );
+    const off = await dustin(
+      ["sponsor", "info", url],
+      answering(503, {
+        error: { code: "SPONSOR_DISABLED", message: "\u001b[2JOff.", remedy: "\u009b31mWait." },
+      }),
+    );
+    expect(off.code).toBe(3);
+    expect(off.err).toContain("�[2JOff.");
+    for (const r of [human, machine, off]) {
+      for (const escape of escapes) expect(r.out + r.err).not.toContain(escape);
+    }
+  });
 });
 
 /** An audit record of the test's sponsor, as the service writes one. */

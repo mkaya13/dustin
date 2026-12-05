@@ -579,6 +579,85 @@ describe("httpSponsorTransport", () => {
     }
   });
 
+  it("carries a sponsor's text into its messages, errors and info without control characters, and at most 1,000 characters of it", async () => {
+    const controls = (text: string) =>
+      [...text].filter((c) => {
+        const code = c.codePointAt(0)!;
+        return code < 0x20 || (code >= 0x7f && code <= 0x9f);
+      });
+    // A title change (OSC ... BEL), a screen clear, a C1 CSI, DEL and a line break.
+    const hostile = "Refused.\u001b]0;owned\u0007\u001b[2J\u009b31m\u007f\n";
+    const clean = "Refused.�]0;owned��[2J�31m��";
+    const refusing = (body: Record<string, unknown>, status = 403) =>
+      httpSponsorTransport(BASE, { fetch: replying(() => json(status, { error: body })) });
+    const refused = await failure(
+      refusing({
+        code: "SPONSOR_POLICY_REFUSED",
+        message: hostile,
+        remedy: hostile,
+        guard: "fee-cap",
+      }).sign({ feeBumpXdr: "AAAA" }),
+    );
+    expect(refused).toMatchObject({
+      code: "SPONSOR_POLICY_REFUSED",
+      message: clean,
+      remedy: clean,
+      details: { guard: "fee-cap", httpStatus: 403 },
+    });
+    // Cut after 1,000 characters (an emoji is one), an ellipsis marking the cut.
+    const long = await failure(
+      refusing({ code: "SPONSOR_DISABLED", message: `${"🙂".repeat(1000)}x` }, 503).info(),
+    );
+    expect(long.message).toBe(`${"🙂".repeat(1000)}…`);
+    const exact = await failure(
+      refusing({ code: "SPONSOR_DISABLED", message: "é".repeat(1000) }, 503).info(),
+    );
+    expect(exact.message).toBe("é".repeat(1000));
+
+    // The info: its network passphrase, shown by messages and `dustin sponsor info`.
+    const withInfo = (fields: Record<string, unknown>) =>
+      httpSponsorTransport(BASE, { fetch: replying(() => json(200, { ...INFO, ...fields })) });
+    const info = await withInfo({ networkPassphrase: `\u001b[31m${TESTNET}` }).info();
+    expect(info.networkPassphrase).toBe(`�[31m${TESTNET}`);
+    const mainnet = await failure(
+      connectSponsor(withInfo({ networkPassphrase: `\u001b[31m${TESTNET}` })),
+    );
+    expect(mainnet.code).toBe("MAINNET_REFUSED");
+    expect(mainnet.message).toContain(`signs for another network ("�[31m${TESTNET}")`);
+    // Replaced, never dropped: no other passphrase becomes the testnet's.
+    const hidden = TESTNET.replace(" ", "\u0000 ");
+    expect(await failure(connectSponsor(withInfo({ networkPassphrase: hidden })))).toMatchObject({
+      code: "MAINNET_REFUSED",
+    });
+    expect((await connectSponsor(withInfo({}))).info.networkPassphrase).toBe(TESTNET);
+    const version = await failure(withInfo({ protocol: "2\u001b[2J" }).info());
+    expect(version.message).toContain('speaks sponsor protocol "2�[2J"');
+    expect(version.details).toMatchObject({ protocol: "2�[2J" });
+
+    // A signature's hashes, and a transport's own failure.
+    const signed = await httpSponsorTransport(BASE, {
+      fetch: replying(() =>
+        json(200, {
+          signedFeeBumpXdr: "AAAA",
+          hash: "\u001b[1m",
+          innerHash: "\u009b1m",
+          feeStroops: 300,
+        }),
+      ),
+    }).sign({ feeBumpXdr: "AAAA" });
+    expect(signed).toMatchObject({ hash: "�[1m", innerHash: "�1m" });
+    const broken = await failure(
+      connectSponsor({
+        info: () => Promise.reject(new Error("\u001b[31mdown")),
+        sign: () => Promise.reject(new Error("never asked")),
+      }),
+    );
+    expect(broken.message).toBe("The sponsor's transport failed (�[31mdown).");
+    for (const error of [refused, long, mainnet, version, broken]) {
+      expect(controls(`${error.message}${error.remedy ?? ""}`)).toEqual([]);
+    }
+  });
+
   it("carries a refusal of the service through HTTP with its guard and its message", async () => {
     const { service } = setupService();
     const { signer } = await connectSponsor(
