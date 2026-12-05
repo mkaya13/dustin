@@ -133,8 +133,8 @@ async function connectSponsorProcess(page: Page, url: string): Promise<void> {
   });
 }
 
-/** Connects the emulated wallet, types the confirmation and runs the close; its status line. */
-async function connectWalletAndClose(page: Page, destination: string): Promise<string> {
+/** Connects the emulated wallet and types the confirmation: the panel is ready to close. */
+async function connectWalletAndConfirm(page: Page, destination: string): Promise<void> {
   const connect = page.getByRole("button", { name: "Connect Varial (formerly Freighter)" });
   await expect(connect).toBeEnabled({ timeout: 10_000 });
   await connect.click();
@@ -142,6 +142,11 @@ async function connectWalletAndClose(page: Page, destination: string): Promise<s
   await page
     .getByLabel("Type the last 4 characters of the destination to confirm")
     .fill(destination.slice(-4));
+  await expect(page.getByRole("button", { name: "Close the account", exact: true })).toBeEnabled();
+}
+
+/** Presses "Close the account" and waits for the outcome; the status line. */
+async function runClose(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Close the account", exact: true }).click();
   const status = page.locator("#run-status");
   await expect(status).toContainText(/^(CLOSED|FAILED|ABORTED|PARTIAL):/, { timeout: 15 * 60_000 });
@@ -289,7 +294,7 @@ const PURPOSE: Record<string, string> = {
 };
 
 /** Writes the run directory of a closed run (DUSTIN_EVIDENCE=1 only); its path, or null. */
-function recordRun(story: Story): string | null {
+async function recordRun(story: Story): Promise<string | null> {
   if (!WRITE_EVIDENCE) return null;
   const { report } = story.receipt;
   const a = story.built.manifest.accounts;
@@ -304,7 +309,7 @@ function recordRun(story: Story): string | null {
     "",
     story.what,
     "",
-    `Written by \`web/e2e/live.spec.ts\` with \`DUSTIN_TESTNET=1 DUSTIN_EVIDENCE=1\`, on the release candidate 0.2.0 at commit \`${commitOf()}\`. Public data only: public keys, hashes, envelopes and Horizon JSON. The fixture's secret keys stayed in the test's memory; every file here was scanned for secret seeds and for those keys before it was written.`,
+    `Written by \`web/e2e/live.spec.ts\` with \`DUSTIN_TESTNET=1 DUSTIN_EVIDENCE=1\`, on the release candidate 0.2.0 at commit \`${commitOf()}\`. Public data only: public keys, hashes, envelopes and Horizon JSON. The fixture's secret keys stayed in the test's memory; every file here was scanned before it was written, for a secret seed by either rule of the SDK's \`redact()\` and for each of those keys.`,
     "",
     "## What the reviewer should see",
     "",
@@ -382,7 +387,7 @@ function recordRun(story: Story): string | null {
     ...(story.extra ?? []),
     ...story.screenshots,
   ];
-  const dir = writeRun(story.label, files, Object.values(story.built.keys.secrets), at);
+  const dir = await writeRun(story.label, files, Object.values(story.built.keys.secrets), at);
   console.log(`[live] evidence written to ${dir}`);
   return dir;
 }
@@ -471,19 +476,20 @@ test.describe("the demo sponsor", () => {
     const wallet = await installVarial(page, { address: a.fixture, keypair: holder });
     const planText = await planOnPage(page, a.fixture, a.destination);
     await connectDemoSponsor(page);
+    await connectWalletAndConfirm(page, a.destination);
     const ready = await shot(page, "page-ready.png").catch(() => null);
-    await connectWalletAndClose(page, a.destination);
+    await runClose(page);
     const receipt = await readReceipt(page);
     const ledger = await readLedger(receipt.report);
     printSummary("demo sponsor", receipt.report, ledger);
     const screenshots = [...(ready ? [ready] : []), await shot(page, "page-receipt.png")];
-    recordRun({
+    await recordRun({
       label: "e6-page-demo",
       title: "The page's execute path: a close with the demo sponsor",
       what: `A fresh messy fixture closed from the page: ${WHERE}. The wallet is an emulated Varial extension: the test answers the extension's own messages and signs each inner transaction with the fixture account's key in the test's process; the page carries no test hook. The fee sponsor is the page's demo sponsor: a throwaway key made in a worker of the page, funded by Friendbot, signing each fee bump under the sponsor policy (decision I2-06).`,
       checks: [
         "The page planned the close (`plan.txt`), started the demo sponsor, connected the wallet, took the typed confirmation and ran the close; the receipt says CLOSED (`page-receipt.png`, `receipt.txt`).",
-        "The wallet signed each inner transaction (`wallet-signatures.json`, the inner hashes of `report.json`), and the demo sponsor signed each fee bump: its audit log lists one signature per transaction (`audit-log.txt`).",
+        "The wallet signed each inner transaction (`wallet-signatures.json`, the inner hashes of `report.json`), and the demo sponsor signed each fee bump: its audit log has a `signed` line for every fee bump of the report (`audit-log.txt`).",
       ],
       built: fixture,
       receipt,
@@ -600,8 +606,9 @@ test.describe("the reader's sponsor process", () => {
       const wallet = await installVarial(page, { address: a.fixture, keypair: holder });
       const planText = await planOnPage(page, a.fixture, a.destination);
       await connectSponsorProcess(page, sponsor.url);
+      await connectWalletAndConfirm(page, a.destination);
       const ready = await shot(page, "page-ready.png").catch(() => null);
-      await connectWalletAndClose(page, a.destination);
+      await runClose(page);
       const receipt = await readReceipt(page);
       const ledger = await readLedger(receipt.report);
       printSummary("sponsor process", receipt.report, ledger);
@@ -614,7 +621,7 @@ test.describe("the reader's sponsor process", () => {
         .filter((record) => record.decision === "signed")
         .map((record) => record.feeBumpHash);
       const screenshots = [...(ready ? [ready] : []), await shot(page, "page-receipt.png")];
-      recordRun({
+      await recordRun({
         label: "e6-page-serve",
         title: "The page's execute path: a close with the reader's sponsor process",
         what: `A fresh messy fixture closed from the page: ${WHERE}. The fee sponsor is the one the pilot guide's step 4b uses: \`dustin sponsor serve\`, started by the test on a free loopback port with the fixture's fee sponsor key in its environment only and this page's origin allowed (\`--allow-origin ${PAGE_ORIGIN}\`). The page reached it across origins, so the browser's CORS checks ran against the server's own answers. The wallet is an emulated Varial extension: the test answers the extension's own messages and signs each inner transaction with the fixture account's key in the test's process; the page carries no test hook.`,
@@ -629,7 +636,12 @@ test.describe("the reader's sponsor process", () => {
         traffic,
         planText,
         screenshots,
-        rows: [["Sponsor process", "`dustin sponsor serve` 0.2.0 on 127.0.0.1, a free port"]],
+        rows: [
+          [
+            "Sponsor process",
+            `\`dustin sponsor serve\` of this commit's build (\`dist/cli/main.js\`) at ${sponsor.url}, a free loopback port`,
+          ],
+        ],
         extra: [
           { name: "audit-log.jsonl", content: audit },
           { name: "serve.txt", content: serve },
@@ -700,7 +712,8 @@ test.describe("a change after the plan", () => {
     const paymentHash = submitted.hash;
     const setupRecord = await horizonGet(`/transactions/${paymentHash}`);
 
-    const stoppedLine = await connectWalletAndClose(page, a.destination);
+    await connectWalletAndConfirm(page, a.destination);
+    const stoppedLine = await runClose(page);
     const stopped = await readReceipt(page);
     const stoppedShot = await shot(page, "page-stopped.png");
     const signedBeforeReplan = wallet.signed.length;
@@ -712,11 +725,12 @@ test.describe("a change after the plan", () => {
     await expect(page.locator("#result .status-word")).toHaveText("CLOSABLE");
     const planAgainText = await page.locator("#result").innerText();
     await connectDemoSponsor(page);
-    await connectWalletAndClose(page, a.destination);
+    await connectWalletAndConfirm(page, a.destination);
+    await runClose(page);
     const receipt = await readReceipt(page);
     const ledger = await readLedger(receipt.report);
     printSummary("after a change", receipt.report, ledger);
-    recordRun({
+    await recordRun({
       label: "e6-page-drift",
       title:
         "The page's execute path: the account changed after the plan, the close stopped before signing, then closed",

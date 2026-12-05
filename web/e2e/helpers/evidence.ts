@@ -8,9 +8,12 @@ import { StrKey } from "@stellar/stellar-sdk";
  * The evidence of a live close from the page (story E6-S6), written only with DUSTIN_EVIDENCE=1
  * beside DUSTIN_TESTNET=1: one directory evidence/runs/<UTC stamp>-<label>/ per close, in the
  * layout of evidence/runs/README.md (summary.md, the report, Horizon's record of every transaction,
- * the account's 404). Before anything is written, every file is scanned: no secret seed (the CI
- * rule, an S and 55 base32 characters standing alone) and none of the run's own secrets as StrKey,
- * raw hex or raw base64; one hit and nothing is written.
+ * the account's 404). Before anything is written, every file is scanned as the other writers scan
+ * (evidence/runs/README.md, "No secrets"): for a secret seed by either rule of containsSecretSeed,
+ * through the SDK's exported redact() as scripts/evidence-cli.mjs does (a standalone seed-shaped
+ * string, or a checksum-valid seed glued to other characters: so a key the test never held, such as
+ * the demo sponsor's in the page's worker, is caught too), and for each of the run's own secret
+ * keys as StrKey, raw hex, base64 and base64url; one hit and nothing is written.
  */
 
 export const WRITE_EVIDENCE = process.env.DUSTIN_EVIDENCE === "1";
@@ -18,8 +21,6 @@ export const HORIZON = "https://horizon-testnet.stellar.org";
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url));
-// The CI rule (.github/workflows/ci.yml): an S and 55 base32 characters, bounded on both sides.
-const SEED = /(?<![A-Z2-7])S[A-Z2-7]{55}(?![A-Z2-7])/;
 const LABEL = /^[a-z0-9][a-z0-9-]*$/;
 
 export interface EvidenceFile {
@@ -48,24 +49,26 @@ export function commitOf(): string {
 
 function secretForms(secret: string): string[] {
   const raw = Buffer.from(StrKey.decodeEd25519SecretSeed(secret));
-  return [secret, raw.toString("hex"), raw.toString("base64")];
+  return [secret, raw.toString("hex"), raw.toString("base64"), raw.toString("base64url")];
 }
 
 /**
  * Scans the files, then writes them to evidence/runs/<stamp>-<label>/ and returns that path from
- * the repository's root. Throws, writing nothing, when a file holds a secret.
+ * the repository's root. Throws, writing nothing, when a file holds a secret. The SDK is the built
+ * one (`npm run build` at the root), as for the fixture builder.
  */
-export function writeRun(
+export async function writeRun(
   label: string,
   files: readonly EvidenceFile[],
   secrets: readonly string[],
   now: Date = new Date(),
-): string {
+): Promise<string> {
   if (!LABEL.test(label)) throw new Error(`The label ${label} cannot name a run directory.`);
+  const { redact } = await import("../../../dist/index.js");
   const forms = secrets.flatMap(secretForms);
   for (const file of files) {
     const text = typeof file.content === "string" ? file.content : file.content.toString("latin1");
-    if (SEED.test(text) || forms.some((form) => text.includes(form))) {
+    if (redact(text) !== text || forms.some((form) => text.includes(form))) {
       throw new Error(`${file.name} holds a secret; nothing of the run was written.`);
     }
   }
