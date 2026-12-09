@@ -9,20 +9,33 @@ What a summary records, and what it leaves out:
 - **The full notes are not committed.** They go to the chapter lead directly.
 - **The list of candidate teams** ([`targets.md`](../../docs/discovery/targets.md)) is never linked to a call here.
 
-**State on 2026-12-05: no call of this Instaward has been held. No entries yet.**
+**State on 2026-12-09: five conversations are summarised below (C-01 to C-05). None of them was a call with the fixed questions.**
 
-The first round of 2026-11, five conversations held before this Instaward's calls, is summarised as themes in the [customer development plan](../../docs/customer-development-plan.md#the-first-round-2026-11-themes). Its notes are not in the repository.
+What the five entries are, and what they are not:
+
+- **They are** the five conversations the builder held in 2026-11 about Dustin 0.1.0 and the plan-only page. Their notes, with first names, are in the Customer Development Plan the builder submitted to the chapter lead; only the summaries below are in the repository.
+- **They are not** the calls the SOW planned: the people were individuals, not teams of the four segments, and the conversations were held before the [fixed question list](../../docs/discovery/README.md#the-questions) was written, so the answers are grouped by what was said, not by question.
+- **No team of the [candidate list](../../docs/discovery/targets.md) was called.** That part of Deliverable 3 was not done.
+
+The same five conversations are counted as themes in the [customer development plan](../../docs/customer-development-plan.md#the-first-round-2026-11-themes).
 
 ## Calls
 
-| Call | Week | Segment | Consent (notes / summary here / quotes) | Themes, by question group | Follow-up |
+| Call | When | Segment | What they described | What they said about Dustin | What they asked for |
 |---|---|---|---|---|---|
+| C-01 | 2026-11, before the sprint's calls | other: an individual, not a team of the four segments | Users open many testnet accounts and abandon them, then ask support why their XLM is locked | An npm package can be embedded in an existing flow; plan steps that state their reason would lower the support load | Mainnet support; plan output that can be translated |
+| C-02 | 2026-11, before the sprint's calls | other: an individual, not a team of the four segments | Test accounts pile up; the XLM taken from Friendbot is wasted and the test environment gets cluttered | The CLI fits as a cleanup step at the end of a test | A batch mode that closes many accounts in one run; a run without the typed confirmation, for CI |
+| C-03 | 2026-11, before the sprint's calls | other: an individual, not a team of the four segments | Could not close an account: trustlines, open offers and the minimum balance were not clear | The reasons in the plan taught how the ledger works while cleaning up | A visual explanation of the steps on the page; simpler wording for beginners |
+| C-04 | 2026-11, before the sprint's calls | other: an individual, not a team of the four segments | Any tool that touches a secret key is a risk | A page that never asks for a secret and plans read-only first is the right design; wants to see how the sponsor's key is protected | An independent security audit; signed npm releases; documentation for sponsor key management |
+| C-05 | 2026-11, before the sprint's calls | other: an individual, not a team of the four segments | Dead testnet accounts pile up, and developers have no ready-made tool for them | A small but real problem; the sponsor paying, so that the closed account pays no fee, is a good idea | A mainnet roadmap; a list of the wallets that use it; usage metrics |
 
-No entries yet.
+Consent, for all five: each person gave their feedback to the builder for the Customer Development Plan. The three questions of the [call procedure](../../docs/discovery/README.md#the-call-procedure) were not asked in that form, so the summaries above carry no quotation and nothing that identifies a person.
+
+What each request met in this Instaward is in the [customer development plan](../../docs/customer-development-plan.md#the-first-round-2026-11-themes).
 
 ## The template of one summary
 
-Copy it below this section for each call, then delete the guidance in angle brackets.
+For a call held with the fixed questions. Copy it below this section for each call, then delete the guidance in angle brackets.
 
 ```markdown
 ### C-0n

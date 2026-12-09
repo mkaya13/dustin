@@ -1,8 +1,8 @@
 # Stellar Instawards: Statement of Work (second Instaward, submitted)
 
-> Status: **Submitted on 2026-11-05**. Requested budget: **$5,000**. Acceptance: `<pending: the date the chapter lead's acceptance was received>`.
+> Status: **Accepted** (submitted on 2026-11-05; the acceptance date is not recorded in this public copy; held by the builder and the chapter lead). Awarded budget: **$5,000**.
 > Personal names and contact details are left out of this public copy, as the repository rules require. The signed SOW held by the ambassador chapter is authoritative.
-> Actual sprint window: funds received `<pending: the date funds were received>`, final delivery deadline `<pending: the final delivery deadline>`. Until both are recorded, the suggested dates in section 1 apply.
+> Actual sprint window: the date the funds were received and the final delivery deadline are not recorded in this public copy; held by the builder and the chapter lead. The suggested dates in section 1 are the only ones this copy states.
 > Program: Stellar Instawards, through the Stellar Türkiye ambassador chapter. The first Instaward's accepted SOW is [`SUCCESSFUL_SOW.md`](../../SUCCESSFUL_SOW.md). The hub for this Instaward's work is [`README.md`](README.md), and its evidence package is [`evidence/instaward-2/README.md`](../../evidence/instaward-2/README.md).
 
 ## 1. Project & Team Information
@@ -154,7 +154,7 @@ After this Instaward, the most likely next step is:
 - ☐ Seek other ecosystem support
 - ☐ Other: ____________________
 
-As ticked in the signed SOW: `<pending: the next step ticked in the signed SOW>`.
+The box ticked in the signed SOW is not recorded in this public copy.
 
 ## 8. Instawards Constraints Acknowledgement
 
@@ -176,16 +176,16 @@ Once finalized, this Statement of Work will be submitted by the Ambassador Chapt
 
 ### Sprint calendar
 
-These dates are counted from the suggested start date of section 1. The actual calendar replaces them once the dates are recorded. Work on this Instaward started on 2026-12-05, on the branch `instaward-2` ([hub](README.md#dates)).
+These dates are counted from the suggested start date of section 1. The work did not follow these weeks: it started on 2026-12-05, on the branch `instaward-2` ([hub](README.md#dates)), and the last column says when each week's work was actually done.
 
 | Sprint week | Suggested dates | SOW planned work | Actual dates |
 |---|---|---|---|
-| Day 1 | 2026-11-10 | Sprint clock starts | `<pending: the date funds were received>` |
-| Week 1 | 2026-11-10 to 2026-11-16 | Signer split, SEP-43 signing, unsigned-XDR export; ten teams listed, question list, first two calls | `<pending: actual week 1>` |
-| Week 2 | 2026-11-17 to 2026-11-23 | The execute path on the page; three more calls; pilot candidates picked | `<pending: actual week 2>` |
-| Week 3 | 2026-11-24 to 2026-11-30 | Sponsor limits, one matrix row per guard; pilot kit sent | `<pending: actual week 3>` |
-| Week 4 | 2026-12-01 to 2026-12-07 | Pilot runs, feedback log, guide fixed, 0.2.0 with provenance, video, evidence package, Customer Development Plan | `<pending: actual week 4>` |
-| Buffer | 2026-12-08 to 2026-12-09 | Buffer before the testnet reset of 2026-12-16 | `<pending: the final delivery deadline>` |
+| Day 1 | 2026-11-10 | Sprint clock starts | Not recorded in this copy |
+| Week 1 | 2026-11-10 to 2026-11-16 | Signer split, SEP-43 signing, unsigned-XDR export; ten teams listed, question list, first two calls | The code on 2026-12-05. The ten teams and the question list written on 2026-12-05; no call held |
+| Week 2 | 2026-11-17 to 2026-11-23 | The execute path on the page; three more calls; pilot candidates picked | The code on 2026-12-05. No call held, no candidate picked |
+| Week 3 | 2026-11-24 to 2026-11-30 | Sponsor limits, one matrix row per guard; pilot kit sent | The code and the kit on 2026-12-05. The kit was not sent |
+| Week 4 | 2026-12-01 to 2026-12-07 | Pilot runs, feedback log, guide fixed, 0.2.0 with provenance, video, evidence package, Customer Development Plan | The evidence package and the Customer Development Plan on 2026-12-09. No pilot ran. The release and the video are the builder's, [tracked in the evidence package](../../evidence/instaward-2/README.md#pending-the-builders-actions) |
+| Buffer | 2026-12-08 to 2026-12-09 | Buffer before the testnet reset of 2026-12-16 | 2026-12-09 to the reset of 2026-12-16 |
 
 ### Tracker
 

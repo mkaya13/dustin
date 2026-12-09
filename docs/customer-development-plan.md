@@ -3,7 +3,7 @@
 Who might use Dustin, what we believe about them, what is already known from public sources, and what this Instaward's conversations and pilot are meant to test (SOW Deliverable 3, [`instaward-2/sow.md`](instaward-2/sow.md)).
 
 - Written on 2026-12-05, before any call or pilot of this round.
-- The last section is filled in during week 4, from the [call notes](../evidence/pilot/call-notes.md) and the [feedback log](../evidence/pilot/feedback-log.md).
+- The last section was filled in on 2026-12-09, from the [call notes](../evidence/pilot/call-notes.md) and the [feedback log](../evidence/pilot/feedback-log.md).
 - The tools of the round are [the questions and the call procedure](discovery/README.md), [the candidate teams](discovery/targets.md) and [the pilot guide](pilot/README.md).
 
 ## Segments
@@ -83,16 +83,46 @@ Five conversations held by the builder in 2026-11, before this Instaward's calls
 
 ## What this round taught us (week 4)
 
-No entries yet. This section is written in week 4 from the call notes and the feedback log, and from nothing else.
+Written on 2026-12-09 from the [call notes](../evidence/pilot/call-notes.md) and the [feedback log](../evidence/pilot/feedback-log.md), and from nothing else.
+
+**What the round was, against what it planned.** The plan was five calls with teams, on fixed questions, and a pilot by an outside developer. What happened is less:
+
+| Measure | Target | Result on 2026-12-09 |
+|---|---|---|
+| Teams talked to with the fixed questions | at least 5 | 0. Five individuals gave feedback in 2026-11, before the questions were written (C-01 to C-05) |
+| Segments covered | 4 | 0 of the four: none of the five spoke for a wallet, an onboarding SDK, an anchor or a bootcamp organiser |
+| Developers outside the project who ran Dustin with their own sponsor key | at least 1 | 0 |
+| Accounts closed with a pilot's own sponsor as `fee_account` | aiming for 10 | 0 |
+| Written feedback from a pilot | at least 1 | 0 |
+| Recorded sessions with an outside developer | 1 | 2, both on 0.1.0 and the plan-only page ([links](../evidence/pilot/README.md#the-recorded-demo-sessions)) |
+
+So no hypothesis below was tested the way its "wrong if" line asks. What follows is what five conversations suggest, and no more.
 
 ### Hypotheses held or refuted
 
-No entries yet.
+| # | Verdict | What the notes say |
+|---|---|---|
+| H1, key handling blocks adoption | Not tested; one voice for it | C-04 called any tool that touches a secret key a risk and named the page's refusal to ask for one as the right design. No team was asked questions 7 and 9, and no pilot developer chose a path |
+| H2, no fee-paying key without limits | Not tested; one voice for it | C-04 asked how the sponsor's key is protected and for documentation of its management. Nobody who sponsors fees was asked |
+| H3, leftover accounts are a recurring cost | Not tested against its threshold | C-01, C-02 and C-05 described abandoned accounts piling up, and C-01 named the support questions they cause. All three spoke of testnet accounts, where nothing of value is locked, and none spoke for a team |
+| H4, an outside developer can close an account from the guide alone | Not tested | No pilot ran. The builder's rehearsal shows that the guide's commands work, which is not the same claim |
+| H5, someone would pay for a part of it | Not tested | Nobody was asked question 14, and nobody raised payment unasked |
+| H6, bootcamp organisers want a scripted teardown | Not tested | No organiser was asked. C-02's wish for a cleanup step at the end of a test run points the same way, from a different seat |
+
+Nothing was refuted, and nothing held.
 
 ### What surprised us
 
-No entries yet.
+- **Nobody asked for wallet signing.** The two things this Instaward built, signing in the wallet and the sponsor's limits, answer one person's concern (C-04). The other four asked for things outside its scope.
+- **Mainnet came up twice in five conversations** (C-01, C-05), unprompted, as the first request. Testnet-only reads as a demo to the people asked.
+- **The requests were about running it at scale:** a batch mode and a run without prompts (C-02), usage metrics and a list of users (C-05). These are an operator's needs, not a single user's.
+- **The plan's reasons taught someone the ledger** (C-03). The plan output works as documentation for a beginner, which nobody designed it for.
+- **Every problem described was a testnet problem.** A testnet reset removes it without any tool. Whether the same people would describe a mainnet cost was not asked.
 
 ### What changes next
 
-No entries yet.
+- **Hold the round that was planned.** The fixed questions and the ten candidate teams are written and unused. Nothing else on this list should be built on five conversations alone.
+- **Run the pilot on 0.2.0.** The guide, the feedback form and the support page are ready; the testnet reset of 2026-12-16 means a pilot after that day starts from new fixtures, which one command builds.
+- **A batch mode is the most concrete request not yet met** (C-02), and it is hypothesis H6's product. It waits for one organiser or operator to confirm it.
+- **Mainnet stays behind its [readiness gate](next-steps/mainnet-readiness.md).** Two requests do not change what must be true first, but they say what a wallet will ask before anything else.
+- **No hosted relay.** Nobody asked for one, and the SOW's rule stands: it is not built before someone does.

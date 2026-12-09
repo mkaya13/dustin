@@ -1,0 +1,49 @@
+Secret keys saved to .fixture/messy-20261209T120902Z-7a1227/keys.json (mode 600, testnet only, never commit)
+Funding the fee sponsor GD6HF6PS3XAAPD2LR7BXODNQXNXIH72JZAM46CI57ARH2ZWTP7OROT5C from Friendbot
+Fee bid 29764 stroops per operation (the sponsor is charged the ledger's clearing fee)
+Building fixture GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P
+  create-accounts        ok  ledger 6158900  f2ff375b77f7fec05e6a07d84189091e20ef5225a44e3888230deb712ededa96
+  trustlines             ok  ledger 6158901  39ea359f709471c4434399bdd84340cd1c6e4dbccab2adcb723cd1a743cba6cc
+  sponsored-trustline    ok  ledger 6158902  04d0787087f0c2a1dd42499e77aeb9d1d63df5f2e4fbc51b0014879f6468a254
+  dust-payments          ok  ledger 6158903  984b22fa57bb1a8ab96b0479e0477040c4539346017a493b7114b0068227cd15
+  market-maker-bid       ok  ledger 6158904  cb397181fe44c666341162d0e8606cb218f9813251ee30822c9e48e3ecb5be94
+  offers-and-data        ok  ledger 6158905  4532d841faaaf7d2132bcc2d2b4a43c9ccbbbbda2b9394e7a32f273ceb104b4f
+  drain-to-minimum       ok  ledger 6158906  2e65a65c6dda7e24a48fa5e1b64db7a892b7c63482a4dd1f7368741df8bfbdd6
+Drained: balance 4.0000000 = minimum 4.0000000, spendable 0
+Strict-send path for DUSTA: 0.0000007 -> 0.0000007 XLM
+Unbumped transaction from the fixture rejected with tx_insufficient_balance
+Fixture messy-20261209T120902Z-7a1227 (profile messy) on testnet
+  account      GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P
+  destination  GAWWWWCY64I5W3BKWLULH4XNCGD6L2GWC5ME2KUT2VX72IGAGTCDUKJK
+  fee sponsor  GD6HF6PS3XAAPD2LR7BXODNQXNXIH72JZAM46CI57ARH2ZWTP7OROT5C
+  explorer     https://stellar.expert/explorer/testnet/account/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P
+  balance 4.0000000 XLM = minimum 4.0000000, spendable 0.0000000
+  manifest     .fixture/messy-20261209T120902Z-7a1227/manifest.json
+  secret keys  .fixture/messy-20261209T120902Z-7a1227/keys.json (mode 600, testnet only, never commit)
+
+PASS  [Appendix B] holds zero spendable XLM
+      observed: balance 4.0000000, minimum 4.0000000, native selling liabilities 0.0000000, spendable 0.0000000
+PASS  [Appendix B] at least 3 trustlines with non-zero balances
+      observed: 4 (DUSTA 0.0000007, DUSTB 0.0000003, DUSTC 0.0000005, SPTA 0.0000001)
+PASS  [Appendix B] at least 1 open offer
+      observed: 2 (ids 1154113, 1154114)
+PASS  [Appendix B] at least 1 data entry
+      observed: 1 (dustin.fixture)
+PASS  trustline SPTA is sponsored by the reserve sponsor
+      observed: sponsor GDY3IQ36RSRUUUHG4CIFZ7OH2JZULSGAAZSXVWVEZXNEC7CACURYIOMV
+PASS  subentry count
+      observed: 7
+PASS  entries sponsored by another account
+      observed: 1
+PASS  sponsors nothing (a sponsoring account cannot be merged)
+      observed: 0
+PASS  holds no liquidity pool shares
+      observed: 0
+PASS  AUTH_IMMUTABLE is not set
+      observed: false
+PASS  the master key alone meets the high threshold
+      observed: master weight 1, high threshold 0
+PASS  the destination account exists
+      observed: exists
+
+Fixture verified: every check passed.

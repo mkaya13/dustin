@@ -628,7 +628,7 @@ sessions:
       (docs/reviews/2026-12-05-instaward-2-review.md): five layers, 71 findings and 2 from the live
       runs, 46 fixed, 6 deferred into the user documentation, 2 dismissed; merging and the gates found
       2 more, fixed (X1 the clock allowance of G-02, X2 follow-redirects 1.16.3). The six live runs
-      made again on the final code (80e222e). Gates: root 140 files and 1,444 tests, the package check
+      made again on the final code (d3f77d2). Gates: root 140 files and 1,444 tests, the package check
       (26 files), the audit; web 112 unit tests, Playwright 58 passed. E6-S1 to E6-S5 done; E6-S6 and
       E6-S7 in progress on the builder's actions.
     blocked_on_builder:

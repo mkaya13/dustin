@@ -54,7 +54,7 @@ The second Instaward's deliverable D1 for the page ([`../instaward-2/README.md`]
 - [x] Task 4: the wallet modules and the address and network checks (AC: 4)
 - [x] Task 5: the close's logic: the gate, the progress rows, the run (AC: 3, 5, 6)
 - [x] Task 6: the panel, its stylesheet, the page's wiring, the policy, the offline Playwright tests (AC: 1-8)
-- [x] Task 7: the merge of E6-S1 and E6-S2 (instaward-2 at `c884ba7`), and what it changed here: the fee cap, the audit-log guard, the capability probe removed (AC: 3, 6, 9)
+- [x] Task 7: the merge of E6-S1 and E6-S2 (instaward-2 at `3474dbb`), and what it changed here: the fee cap, the audit-log guard, the capability probe removed (AC: 3, 6, 9)
 - [x] Task 8: the live test, run once on the testnet (AC: 9)
 - [x] Task 9: ADR-0009, `docs/web-demo.md`, this story (AC: 10)
 
@@ -91,7 +91,7 @@ dev-story workflow (AI developer agent)
 - Node 24 has no `ErrorEvent`; the worker transport reads an error event's `message` by its shape.
 - Vitest could not import the kit's ES modules, which import `@stellar/freighter-api`'s CommonJS build by name: the kit is inlined (`test.server.deps.inline`).
 - The kit's Bitget module's id is `BitgetWallet`.
-- With the SDK's sponsor still a stub, the first Playwright tests of a close were written to skip on `NOT_IMPLEMENTED`; after the merge of E6-S1 and E6-S2 (`d9e8f4a`) the probe and every skip were removed, and all run.
+- With the SDK's sponsor still a stub, the first Playwright tests of a close were written to skip on `NOT_IMPLEMENTED`; after the merge of E6-S1 and E6-S2 (`d16d9de`) the probe and every skip were removed, and all run.
 - After the merge: the worker grew from 74 kB to 308 kB (the real sponsor service and the transaction code it parses with); `executeClose()`'s `maxBaseFeeStroops` became the smaller of the sponsor's two caps; the `audit-log` guard got its words.
 - Playwright resolves imports through `web/tsconfig.json`'s `paths`, which pointed `@stellar/stellar-sdk` at a `.d.ts` file ("Stripping types is currently unsupported for files under node_modules"); the entry now names the root's package directory, which TypeScript reads through its `types` and Playwright through its `main`.
 - On the phone project, the run's status line carried a whole 56-character address and widened the page, and a click on the receipt landed on other elements: the panel breaks long words (`overflow-wrap: anywhere`).

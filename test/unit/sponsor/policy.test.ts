@@ -701,7 +701,8 @@ describe("G-02 operation allow-list: every close Dustin builds passes", () => {
       }
     }
     expect(transactions).toBeGreaterThan(1000);
-  });
+    // 1,200 plans, each verified: about 3 s alone, past the default 5 s when the whole suite runs on few cores
+  }, 30_000);
 
   it("G-02: the fixtures and the generated plans together use all six shapes", () => {
     expect([...seen].sort()).toEqual([...ALLOWED_OPERATION_SHAPES].sort());

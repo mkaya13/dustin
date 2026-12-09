@@ -14,7 +14,7 @@ How the builder supports a pilot developer through the [pilot guide](README.md),
 
 ## Before the pilot
 
-- Send the guide and the [feedback form](feedback-form.md), and say which Dustin version to use (`<pending: the 0.2.0 version or release candidate the pilot uses>`).
+- Send the guide and the [feedback form](feedback-form.md), and say which Dustin version to use: 0.2.0 from npm once it is published, and until then the tarball made with `npm pack` from the release branch ([pilot guide](README.md#before-you-start)).
 - Offer a short call to start, and check the prerequisites together:
   - Node 22.12 or newer;
   - a new, empty working directory outside any git repository;

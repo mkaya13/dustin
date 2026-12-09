@@ -102,4 +102,4 @@ One demo session is recorded and shared as an unlisted video link.
 
 - **Consent first:** before recording, ask everyone who will be seen or heard, in the call itself, and note the answer in the summary.
 - **If anyone says no:** record only the screen and the builder's voice.
-- **Where the link goes:** [`evidence/pilot/README.md`](../../evidence/pilot/README.md#the-recorded-demo-session).
+- **Where the link goes:** [`evidence/pilot/README.md`](../../evidence/pilot/README.md#the-recorded-demo-sessions).
