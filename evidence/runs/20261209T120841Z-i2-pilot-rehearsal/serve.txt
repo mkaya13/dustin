@@ -1,0 +1,24 @@
+Dustin sponsor server  (testnet only; Ctrl-C stops it)
+  listening    http://127.0.0.1:8787   GET /info, POST /sign
+  sponsor      GBZRDKWZWI7SLHNTO7VPH6WYS7PJJW6YAUMILDW2LXN6PONVEC2DDGTO
+               the secret key in DUSTIN_SPONSOR_SECRET (from the environment); the key never leaves this process
+  limits       at most 10,000 stroops per operation and 1,000,000 stroops (0.1000000 XLM) per fee bump
+               2,000,000 stroops (0.2000000 XLM) per closing account, 100,000,000 stroops (10.0000000 XLM) in all, per 24 hours
+  spent        0 stroops in the current window
+  pages        https://dustin-pebk.onrender.com
+  audit log    sponsor-audit.jsonl (0 earlier records read back)
+  kill switch  sponsor-off: while this file exists every request is refused (SPONSOR_DISABLED)
+  signs        cancel-offer, sell-balance-for-xlm, return-or-send-balance, remove-trustline, remove-data-entry, merge-account
+
+Use it from this machine:
+  dustin close <account> --to <destination> --execute --sponsor-url http://127.0.0.1:8787
+  dustin submit <bundle> --sponsor-url http://127.0.0.1:8787
+Each decision is printed on standard error, one line each.
+dustin sponsor: 2026-12-09T12:08:42.130Z signed   GD2ERVMRVKH5T2WML36NNRQOBFUMMGPB3LBB5372XAZPHVNJIXMDIXJP seq 26452213949792261, fee 99,000 stroops, fee bump 400e44d2c8b6e9ba1708bec3d7232890a7fb9f1d874a612f2a2c6374a7983a7b; window: 99,000 stroops for the account, 99,000 in all
+dustin sponsor: 2026-12-09T12:08:46.627Z signed   GD2ERVMRVKH5T2WML36NNRQOBFUMMGPB3LBB5372XAZPHVNJIXMDIXJP seq 26452213949792262, fee 29,700 stroops, fee bump 722c2cc5e87d7f05b5766ed2bb48787f956ddc6ebe7756cd50242480de1346d4; window: 128,700 stroops for the account, 128,700 in all
+dustin sponsor: 2026-12-09T12:08:53.076Z signed   GD2ERVMRVKH5T2WML36NNRQOBFUMMGPB3LBB5372XAZPHVNJIXMDIXJP seq 26452213949792263, fee 19,800 stroops, fee bump 53b2a5ff5f7eff2f14c68365041352669281a812d51b4c0cb43bf31ffd8d0031; window: 148,500 stroops for the account, 148,500 in all
+dustin sponsor: 2026-12-09T12:09:51.589Z signed   GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P seq 26452274079334405, fee 99,000 stroops, fee bump 03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c; window: 99,000 stroops for the account, 247,500 in all
+dustin sponsor: 2026-12-09T12:09:57.049Z signed   GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P seq 26452274079334406, fee 29,700 stroops, fee bump b279f4dc6ac524cc849569948ef18c946df5e0fee9888a90a632e0f58563ff58; window: 128,700 stroops for the account, 277,200 in all
+dustin sponsor: 2026-12-09T12:10:03.031Z signed   GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P seq 26452274079334407, fee 19,800 stroops, fee bump 30bd85bab2f50cb87de2e08526a3fc16c5fb1c534068d51d2d2b2e7357524379; window: 148,500 stroops for the account, 297,000 in all
+dustin: SIGINT received: the sponsor server stops; requests in flight finish first. Send it again to exit at once.
+Sponsor server stopped.

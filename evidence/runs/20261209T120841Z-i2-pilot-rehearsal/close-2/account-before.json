@@ -1,0 +1,124 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://horizon-testnet.stellar.org/accounts/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P"
+    },
+    "transactions": {
+      "href": "https://horizon-testnet.stellar.org/accounts/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P/transactions{?cursor,limit,order}",
+      "templated": true
+    },
+    "operations": {
+      "href": "https://horizon-testnet.stellar.org/accounts/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P/operations{?cursor,limit,order}",
+      "templated": true
+    },
+    "payments": {
+      "href": "https://horizon-testnet.stellar.org/accounts/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P/payments{?cursor,limit,order}",
+      "templated": true
+    },
+    "effects": {
+      "href": "https://horizon-testnet.stellar.org/accounts/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P/effects{?cursor,limit,order}",
+      "templated": true
+    },
+    "offers": {
+      "href": "https://horizon-testnet.stellar.org/accounts/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P/offers{?cursor,limit,order}",
+      "templated": true
+    },
+    "trades": {
+      "href": "https://horizon-testnet.stellar.org/accounts/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P/trades{?cursor,limit,order}",
+      "templated": true
+    },
+    "data": {
+      "href": "https://horizon-testnet.stellar.org/accounts/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P/data/{key}",
+      "templated": true
+    }
+  },
+  "id": "GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P",
+  "account_id": "GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P",
+  "sequence": "26452274079334404",
+  "sequence_ledger": 6158906,
+  "sequence_time": "1796818180",
+  "subentry_count": 7,
+  "last_modified_ledger": 6158906,
+  "last_modified_time": "2026-12-09T12:09:40Z",
+  "thresholds": {
+    "low_threshold": 0,
+    "med_threshold": 0,
+    "high_threshold": 0
+  },
+  "flags": {
+    "auth_required": false,
+    "auth_revocable": false,
+    "auth_immutable": false,
+    "auth_clawback_enabled": false
+  },
+  "balances": [
+    {
+      "balance": "0.0000007",
+      "limit": "922337203685.4775807",
+      "buying_liabilities": "0.0000000",
+      "selling_liabilities": "0.0000002",
+      "last_modified_ledger": 6158905,
+      "is_authorized": true,
+      "is_authorized_to_maintain_liabilities": true,
+      "asset_type": "credit_alphanum12",
+      "asset_code": "DUSTA",
+      "asset_issuer": "GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS"
+    },
+    {
+      "balance": "0.0000003",
+      "limit": "922337203685.4775807",
+      "buying_liabilities": "0.0000002",
+      "selling_liabilities": "0.0000000",
+      "last_modified_ledger": 6158905,
+      "is_authorized": true,
+      "is_authorized_to_maintain_liabilities": true,
+      "asset_type": "credit_alphanum12",
+      "asset_code": "DUSTB",
+      "asset_issuer": "GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS"
+    },
+    {
+      "balance": "0.0000005",
+      "limit": "922337203685.4775807",
+      "buying_liabilities": "0.0000000",
+      "selling_liabilities": "0.0000002",
+      "last_modified_ledger": 6158905,
+      "is_authorized": true,
+      "is_authorized_to_maintain_liabilities": true,
+      "asset_type": "credit_alphanum12",
+      "asset_code": "DUSTC",
+      "asset_issuer": "GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS"
+    },
+    {
+      "balance": "0.0000001",
+      "limit": "922337203685.4775807",
+      "buying_liabilities": "0.0000000",
+      "selling_liabilities": "0.0000000",
+      "sponsor": "GDY3IQ36RSRUUUHG4CIFZ7OH2JZULSGAAZSXVWVEZXNEC7CACURYIOMV",
+      "last_modified_ledger": 6158903,
+      "is_authorized": true,
+      "is_authorized_to_maintain_liabilities": true,
+      "asset_type": "credit_alphanum4",
+      "asset_code": "SPTA",
+      "asset_issuer": "GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS"
+    },
+    {
+      "balance": "4.0000000",
+      "buying_liabilities": "0.0000200",
+      "selling_liabilities": "0.0000000",
+      "asset_type": "native"
+    }
+  ],
+  "signers": [
+    {
+      "weight": 1,
+      "key": "GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P",
+      "type": "ed25519_public_key"
+    }
+  ],
+  "data": {
+    "dustin.fixture": "bWVzc3k="
+  },
+  "num_sponsoring": 0,
+  "num_sponsored": 1,
+  "paging_token": "GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P"
+}

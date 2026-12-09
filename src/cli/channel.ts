@@ -1,6 +1,7 @@
 import { DustinError } from "../errors/dustin-error.js";
 import { redact, redactValue } from "../errors/redact.js";
 import { remedyOf } from "../errors/remedies.js";
+import type { BundleEvent } from "../bundle/model.js";
 import type { CloseEvent } from "../execute/events.js";
 
 /**
@@ -11,8 +12,8 @@ export interface OutputMode {
   /**
    * Machine mode (review finding AA-10; docs/ux-design.md section 2.8; PRD FR-19): standard output
    * carries exactly one JSON document, and standard error carries NDJSON only, one JSON object per
-   * line with a `type`, never human text. `plan` and `close` only; the fixture commands keep their
-   * own output.
+   * line with a `type`, never human text. `plan`, `close`, `submit` and `sponsor info` only; the
+   * fixture commands and `sponsor serve` keep their own output.
    */
   json: boolean;
   /** The full detail of an error: cause chain, Horizon result codes, details (AC-E4-S2-2). */
@@ -27,7 +28,8 @@ export interface CliStreams {
 
 /**
  * One line of standard error in machine mode. `type` names it: the executor's CloseEvent types
- * with their fields (`plan` in a compact form), and the CLI's own `notice` and `error` lines. When
+ * with their fields (`plan` in a compact form), a bundle submission's BundleEvent types, and the
+ * CLI's own `notice` and `error` lines. When
  * standard output was closed early, its one JSON document follows on standard error as a
  * `document` line, `{"type":"document","document":{...}}` (src/cli/output.ts, `stdoutFallback`;
  * Epic 4 review EX-4, AC-13).
@@ -58,8 +60,11 @@ export interface Channel {
    * string (a file path the message names) is never broken or collapsed when the note is wrapped.
    */
   notice(message: string, keep?: readonly string[]): void;
-  /** A progress event of the executor: a line in machine mode, nothing for people. */
-  event(event: CloseEvent): void;
+  /**
+   * A progress event of the executor, or of a bundle's submission (`dustin submit`): a line in
+   * machine mode, nothing for people.
+   */
+  event(event: CloseEvent | BundleEvent): void;
   /** The error or the stop the command ends with, on standard error; `keep` as for `notice`. */
   fail(failure: Failure, extra?: Record<string, unknown>, keep?: readonly string[]): void;
   /**
@@ -270,7 +275,7 @@ function wordsOf(text: string, keep: readonly string[]): string[] {
  * than the whole plan; the whole plan is the stdout document when a run is refused, and the
  * report names each round's hash.
  */
-export function eventLine(event: CloseEvent): NdjsonLine {
+export function eventLine(event: CloseEvent | BundleEvent): NdjsonLine {
   if (event.type !== "plan") return { ...event };
   const p = event.plan;
   return {

@@ -1,0 +1,56 @@
+Dustin close receipt   CLOSED: the account was merged and no longer exists
+Network      testnet, Horizon https://horizon-testnet.stellar.org
+Account      GCDALC3ICIVJTD7HT4LV7KHNABGUVMJDPFWX2WZBYTZKWWQLNWI6SBNL
+Destination  GCGZCR72YBHPMJEEW7CWFD6XV5E4NFXPZJQHVT3SRFBYF6T32J2MSNX4
+Sponsor      GCC6T6WGVIUC6ELHDVLV3BEJLLSNWWZQ4GKO77UGYION7U5LUFB5WTQ4   paid every fee
+Run          started 2026-12-05T12:37:25.653Z, finished 2026-12-05T12:37:39.370Z
+Plan hash    4eed988d34aaad1362fc40360d72fb4f3f2598b7f7db48e6c792c71dab93e447
+
+Transactions (3 submitted; every fee was paid by the sponsor, the account paid nothing)
+  tx 1  cleanup  applied  ledger 6,090,120  fee 0.0001000 XLM (1,000 stroops) charged to the sponsor
+        outer hash  205f08d3b8a7f50dec95f5f10f4d46e87bd01c4aefcda8ef6e876df039abbfd3
+        inner hash  d637011b323e7c5695ed8fe6ffe8989550afe75176504a9069d4fe511aaae279
+        https://stellar.expert/explorer/testnet/tx/205f08d3b8a7f50dec95f5f10f4d46e87bd01c4aefcda8ef6e876df039abbfd3
+        operations  cancel offer 1108083: sells 0.0000002 DUSTA for XLM
+                    cancel offer 1108084: sells 0.0000002 DUSTC for DUSTB
+                    return 0.0000005 DUSTB to issuer GDX6...CNQT (burn)
+                    remove trustline DUSTB
+                    return 0.0000005 DUSTC to issuer GDX6...CNQT (burn)
+                    remove trustline DUSTC
+                    return 0.0000001 SPTA to issuer GDX6...CNQT (burn)
+                    remove trustline SPTA (reserve sponsored by GC5H...P3EE)
+                    delete data entry "dustin.fixture"
+  tx 2  convert  applied  ledger 6,090,121  fee 0.0000300 XLM (300 stroops) charged to the sponsor
+        outer hash  f8b231fb3e07f1ae2fd2102d5f1199c92bfda06642d0f6342854de0c88ba936b
+        inner hash  80a1dc96de0e01889f2b6ea0b479e9f9bff9dc3515df516ae5f7fbf41dfeb8bb
+        https://stellar.expert/explorer/testnet/tx/f8b231fb3e07f1ae2fd2102d5f1199c92bfda06642d0f6342854de0c88ba936b
+        operations  sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006
+                    remove trustline DUSTA
+  tx 3  merge  applied  ledger 6,090,122  fee 0.0000200 XLM (200 stroops) charged to the sponsor
+        outer hash  9e092f162e7c542b8910539abc4cc44667a3335d5b04d522f28c21eda4346b53
+        inner hash  79becee67b6a25dbe775727154f163e3acdcd0731106ca75ebbc5881c0bdb45e
+        https://stellar.expert/explorer/testnet/tx/9e092f162e7c542b8910539abc4cc44667a3335d5b04d522f28c21eda4346b53
+        operations  merge into GCGZ...SNX4 (cannot be undone)
+
+Result
+  4.0000007 XLM merged into the destination GCGZ...SNX4 (read from the merge result)
+  Reserves released to sponsors: 0.5000000 XLM, never this account's
+    0.5000000 XLM reserve returned to sponsor GC5H...P3EE, never this account's (trustline SPTA)
+      observed on Horizon: num_sponsoring 1 -> 0, minimum balance 1.5000000 -> 1.0000000 XLM (0.5000000 XLM released),
+      XLM balance 10.0000000 -> 10.0000000 (unchanged)
+  0.0000000 XLM in fees paid by the account
+  0.0001500 XLM (1,500 stroops) in fees paid by the sponsor
+
+Disposals (what became of each leftover balance)
+  DUSTB 0.0000005  burned: returned to its issuer GDX6...CNQT in tx 1
+  DUSTC 0.0000005  burned: returned to its issuer GDX6...CNQT in tx 1
+  SPTA 0.0000001  burned: returned to its issuer GDX6...CNQT in tx 1
+  DUSTA 0.0000007  sold for XLM by path payment to the account itself in tx 2; the XLM left with the merge
+
+Verify it yourself
+  account      https://stellar.expert/explorer/testnet/account/GCDALC3ICIVJTD7HT4LV7KHNABGUVMJDPFWX2WZBYTZKWWQLNWI6SBNL
+               https://horizon-testnet.stellar.org/accounts/GCDALC3ICIVJTD7HT4LV7KHNABGUVMJDPFWX2WZBYTZKWWQLNWI6SBNL
+  destination  https://stellar.expert/explorer/testnet/account/GCGZCR72YBHPMJEEW7CWFD6XV5E4NFXPZJQHVT3SRFBYF6T32J2MSNX4
+               https://horizon-testnet.stellar.org/accounts/GCGZCR72YBHPMJEEW7CWFD6XV5E4NFXPZJQHVT3SRFBYF6T32J2MSNX4
+  verified     account GCDALC3ICIVJTD7HT4LV7KHNABGUVMJDPFWX2WZBYTZKWWQLNWI6SBNL no longer exists on Horizon (404)
+               checked 2026-12-05T12:37:38.989Z at ledger 6,090,122

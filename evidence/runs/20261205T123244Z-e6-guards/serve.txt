@@ -1,0 +1,55 @@
+$ dustin sponsor serve --port 0 --audit-log log/audit-log.jsonl --kill-switch-file sponsor-off --max-base-fee 1000 --per-close-budget 500 --per-day-budget 1000 --allow-origin https://dustin-pebk.onrender.com
+Dustin sponsor server  (testnet only; Ctrl-C stops it)
+  listening    http://127.0.0.1:52776   GET /info, POST /sign
+  sponsor      GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO
+               the secret key in DUSTIN_SPONSOR_SECRET (from the environment); the key never leaves this process
+  limits       at most 1,000 stroops per operation and 1,000,000 stroops (0.1000000 XLM) per fee bump
+               500 stroops (0.0000500 XLM) per closing account, 1,000 stroops (0.0001000 XLM) in all, per 24 hours
+  spent        0 stroops in the current window
+  pages        https://dustin-pebk.onrender.com
+  audit log    log/audit-log.jsonl (0 earlier records read back)
+  kill switch  sponsor-off: while this file exists every request is refused (SPONSOR_DISABLED)
+  signs        cancel-offer, sell-balance-for-xlm, return-or-send-balance, remove-trustline, remove-data-entry, merge-account
+
+Use it from this machine:
+  dustin close <account> --to <destination> --execute --sponsor-url http://127.0.0.1:52776
+  dustin submit <bundle> --sponsor-url http://127.0.0.1:52776
+Each decision is printed on standard error, one line each.
+dustin sponsor: 2026-12-05T12:32:46.921Z signed   GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI seq 1, fee 200 stroops, fee bump 39b143bad158b2fdfab19f6d4a0bab1f9aa8b1504f1fc470f122287ddc0333c8; window: 200 stroops for the account, 200 in all
+dustin sponsor: 2026-12-05T12:32:47.005Z refused  GALQI7364KJERJJHQGZ2P2ALXLY45U5EUYF53WXVZHXFZSNEDZVSJK5R seq 1, operation-allow-list: The sponsor's policy refuses this fee bump (operation-allow-list): operation 1 of 1 (payment) sends XLM; only the merge moves the account's XLM.
+dustin sponsor: 2026-12-05T12:32:47.051Z refused  GAP5IJCYO5WFBHOM6IEGZAZEQT7YPROMNQOCKQA6ICMAHCAZVWDG66GY seq 1, operation-allow-list: The sponsor's policy refuses this fee bump (operation-allow-list): the inner transaction has no upper time bound, so the fee bump could be charged at any time; the sponsor signs only transactions that expire within its budget window (24 hours).
+dustin sponsor: 2026-12-05T12:32:47.058Z refused  GCEOLI5C64OKRNVVMX2UT45JBAZ22X64G5TDPRS77IDYATWIQWL6HBK4 seq 1, proof-of-control: The sponsor's policy refuses this fee bump (proof-of-control): the inner transaction carries no valid signature of its source account GCEOLI5C64OKRNVVMX2UT45JBAZ22X64G5TDPRS77IDYATWIQWL6HBK4, so nothing shows the request comes from the account's holder.
+dustin sponsor: 2026-12-05T12:32:47.065Z refused  GDKP6X56D7XZCJDY4N3PRAQFSBISOYKEAPNFH4JWBFHDUXZNVNZW5N3T seq 1, fee-cap: The sponsor's policy refuses this fee bump (fee-cap): its bid of 1001 stroops per operation (2002 stroops for 1 operations + 1) is above the cap of 1000 stroops per operation.
+dustin sponsor: 2026-12-05T12:32:47.095Z signed   GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI seq 2, fee 200 stroops, fee bump ab6fba7282ff13d02573f67242ff2d9f1acf86c5f75708d26f3efd52fc72d547; window: 400 stroops for the account, 400 in all
+dustin sponsor: 2026-12-05T12:32:47.107Z refused  GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI seq 3, per-close-budget: The sponsor's policy refuses this fee bump (per-close-budget): signing it (bid 200 stroops) would bring the bids counted for GDW5K3OW23ZX6OZXDKDXCGN2D53F6ZDLKS6L7M44UYQIP3GK2ZNSGOCI in the last 24 hours from 400 to 600 stroops, above the per-close budget of 500 stroops.
+dustin sponsor: 2026-12-05T12:32:47.117Z signed   GDJK5P7QDIPNO4WPXHM4Q6HOTGJFJLYIBQFJYZ6B3SZWE4IEYOXXMWGT seq 1, fee 200 stroops, fee bump 6b7389001dd0475f4be0d3851e00a1a13be754a146b9680c9d708079c24090f7; window: 200 stroops for the account, 600 in all
+dustin sponsor: 2026-12-05T12:32:47.127Z signed   GBRWSIVVZRNUGEYVTAUGM5W5ZXGQ5BG6YLQTW6LIDNUIGPQJ7UBAAG3V seq 1, fee 200 stroops, fee bump c46a1d6f28fa6ddf6affb1deb82c817e9976ad64bdb639775845d1b3d17758a1; window: 200 stroops for the account, 800 in all
+dustin sponsor: 2026-12-05T12:32:47.141Z refused  GBV5T3URP2SDUU6WFBKMVKO2QIGBJRFKPQRDECAZ3EUYL3A7IONBDAHD seq 1, per-day-budget: The sponsor's policy refuses this fee bump (per-day-budget): signing it (bid 400 stroops) would bring the bids counted for all accounts in the last 24 hours from 800 to 1200 stroops, above the per-day budget of 1000 stroops.
+dustin sponsor: 2026-12-05T12:32:47.153Z refused  GC5XVJ4DJB5I4KOXZJ5SY64BHZP6BAF5ZPAXNJ3FHGZXCRBAYREYXBCD seq 1, kill-switch: The sponsor is switched off (its kill switch is on); nothing was signed.
+dustin sponsor: 2026-12-05T12:32:47.252Z refused  GC5XVJ4DJB5I4KOXZJ5SY64BHZP6BAF5ZPAXNJ3FHGZXCRBAYREYXBCD seq 1, audit-log: the audit log log/audit-log.jsonl could not be written (EBADF: bad file descriptor, fstat), so the signature was withheld
+dustin: SIGINT received: the sponsor server stops; requests in flight finish first. Send it again to exit at once.
+Sponsor server stopped.
+[exit code 0]
+
+$ dustin sponsor serve --port 0 --audit-log log/audit-log.jsonl --kill-switch-file sponsor-off --max-base-fee 1000 --per-close-budget 500 --per-day-budget 1000 --allow-origin https://dustin-pebk.onrender.com
+Dustin sponsor server  (testnet only; Ctrl-C stops it)
+  listening    http://127.0.0.1:52779   GET /info, POST /sign
+  sponsor      GCWNJL63KYNIXKFIS7U4WG6PASF4IUEIVGVOQCRUYSXUG763VQVWLZCO
+               the secret key in DUSTIN_SPONSOR_SECRET (from the environment); the key never leaves this process
+  limits       at most 1,000 stroops per operation and 1,000,000 stroops (0.1000000 XLM) per fee bump
+               500 stroops (0.0000500 XLM) per closing account, 1,000 stroops (0.0001000 XLM) in all, per 24 hours
+  spent        800 stroops in the current window
+  pages        https://dustin-pebk.onrender.com
+  audit log    log/audit-log.jsonl (11 earlier records read back)
+  kill switch  sponsor-off: while this file exists every request is refused (SPONSOR_DISABLED)
+  signs        cancel-offer, sell-balance-for-xlm, return-or-send-balance, remove-trustline, remove-data-entry, merge-account
+
+Use it from this machine:
+  dustin close <account> --to <destination> --execute --sponsor-url http://127.0.0.1:52779
+  dustin submit <bundle> --sponsor-url http://127.0.0.1:52779
+Each decision is printed on standard error, one line each.
+dustin sponsor: 2026-12-05T12:32:47.857Z signed   GC5XVJ4DJB5I4KOXZJ5SY64BHZP6BAF5ZPAXNJ3FHGZXCRBAYREYXBCD seq 1, fee 200 stroops, fee bump b856515444c31559053b5570d633691c7b4480177c5a2564486e6160f572ab20; window: 200 stroops for the account, 1,000 in all
+dustin sponsor: refused OPTIONS /sign from origin https://example.com: not an allowed origin (403)
+dustin: SIGINT received: the sponsor server stops; requests in flight finish first. Send it again to exit at once.
+Sponsor server stopped.
+[exit code 0]

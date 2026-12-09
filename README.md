@@ -2,13 +2,15 @@
 
 [![CI](https://github.com/mkaya13/dustin/actions/workflows/ci.yml/badge.svg)](https://github.com/mkaya13/dustin/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/%40mkaya13%2Fstellar-dustin.svg)](https://www.npmjs.com/package/@mkaya13/stellar-dustin) ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg) ![Network: testnet only](https://img.shields.io/badge/network-testnet%20only-orange.svg)
 
-**Links:** [npm package](https://www.npmjs.com/package/@mkaya13/stellar-dustin) · [Web demo](https://dustin-pebk.onrender.com/) (plan only, in the browser) · [Demo video](https://www.youtube.com/watch?v=JoTat4bXGR0) (60 s, YouTube) · [Releases](https://github.com/mkaya13/dustin/releases) · [X](https://x.com/dustin_stellar) · [Issues](https://github.com/mkaya13/dustin/issues)
+**Links:** [npm package](https://www.npmjs.com/package/@mkaya13/stellar-dustin) · [Web page](https://dustin-pebk.onrender.com/) (plan in the browser; the close with a wallet reaches it with the second Instaward's deploy) · [Demo video](https://www.youtube.com/watch?v=JoTat4bXGR0) (60 s, YouTube) · [Releases](https://github.com/mkaya13/dustin/releases) · [X](https://x.com/dustin_stellar) · [Issues](https://github.com/mkaya13/dustin/issues)
 
 Dustin closes messy Stellar testnet accounts: it cancels offers, disposes of leftover balances, removes trustlines and data entries, and merges the account into a destination you choose. Every transaction is fee-bumped by a sponsor, so an account holding zero spendable XLM, which cannot pay for its own teardown, can still be closed. `planClose()` shows the whole ordered plan before anything is signed, so a wallet can offer account closure without sending its users to a web form.
 
 The gap: the existing StellarExpert Account Demolisher sources and pays every transaction from the account being closed and has no fee-bump or sponsored-reserve handling ([client source](https://github.com/stellar-expert/stellar-expert-explorer/blob/master/business-logic/demolisher/demolisher-tx-builder.js)), so an account at its minimum reserve cannot even start. The other tools, and how Dustin differs from each, are summarised [below](#how-dustin-differs-from-the-other-account-closers) and detailed in the [write-up](docs/write-up.md) (section 9, prior art).
 
-> **Status: version 0.1.0.** The package is `@mkaya13/stellar-dustin` (command `dustin`); 0.1.0 was published to npm on 2026-10-12 ([npm](https://www.npmjs.com/package/@mkaya13/stellar-dustin/v/0.1.0), `npm install @mkaya13/stellar-dustin`) from the commit tagged `v0.1.0`; installing from source (below) is the alternative. Built during a 30-day Stellar Instaward sprint (2026-09-22 to 2026-10-22). The SOW's success metric was met on 2026-09-28 and recorded again on the 0.1.0 code on 2026-09-29: a zero-spendable messy account closed on testnet with every fee paid by a sponsor ([evidence package](evidence/README.md)). The 60-second video was produced on 2026-09-29 and again on 2026-09-30, with StellarExpert's pages, and waits for the builder's approval and hosting. The existing tool was recorded on the baseline recipe on 2026-10-12: with zero spendable XLM it stopped at its first transaction, with 1 XLM spendable it closed the account ([evidence/baseline/](evidence/baseline/README.md)). Testnet only.
+> **Status, 2026-12-05: version 0.2.0 prepared, not yet published.** The second Instaward ([hub](docs/instaward-2/README.md)) adds wallet signing (a SEP-43 wallet signs each transaction and a policy-guarded sponsor pays: `walletSigner()`, `dustin sponsor serve`, `close --sponsor-url`, the unsigned-XDR export and `dustin submit`), the sponsor's limits ([one-page policy](docs/sponsor-policy.md)) and the page's close with a wallet. 0.2.0 is a release candidate in this repository ([CHANGELOG](CHANGELOG.md)); the builder publishes it to npm with provenance ([runbook](docs/runbooks/release-0.2.0.md)), and until then `npm install @mkaya13/stellar-dustin` installs 0.1.0, which has none of this. The second Instaward's evidence: [evidence/instaward-2/](evidence/instaward-2/README.md).
+>
+> **The first Instaward: version 0.1.0.** The package is `@mkaya13/stellar-dustin` (command `dustin`); 0.1.0 was published to npm on 2026-10-12 ([npm](https://www.npmjs.com/package/@mkaya13/stellar-dustin/v/0.1.0), `npm install @mkaya13/stellar-dustin`) from the commit tagged `v0.1.0`; installing from source (below) is the alternative. Built during a 30-day Stellar Instaward sprint (2026-09-22 to 2026-10-22). The SOW's success metric was met on 2026-09-28 and recorded again on the 0.1.0 code on 2026-09-29: a zero-spendable messy account closed on testnet with every fee paid by a sponsor ([evidence package](evidence/README.md)). The 60-second video was produced on 2026-09-29 and again on 2026-09-30, with StellarExpert's pages, and waits for the builder's approval and hosting. The existing tool was recorded on the baseline recipe on 2026-10-12: with zero spendable XLM it stopped at its first transaction, with 1 XLM spendable it closed the account ([evidence/baseline/](evidence/baseline/README.md)). Testnet only.
 
 ## Demo
 
@@ -75,7 +77,7 @@ dustin plan G<ACCOUNT> --to G<DESTINATION> --sponsor G<SPONSOR>
 dustin close G<ACCOUNT> --to G<DESTINATION> --execute
 ```
 
-`dustin close --execute` needs two secret keys: `DUSTIN_ACCOUNT_SECRET`, the account being closed, and `DUSTIN_SPONSOR_SECRET`, a funded testnet account that pays every fee. It reads them from the environment, else from a `.env` file in the working directory, else it asks for a missing one with a hidden prompt, but only when standard input and standard error are terminals and `--json` is not given (Ctrl-C or the end of input counts as missing: exit 2). A secret on the command line is refused. `.env` holds secrets: copy [`.env.example`](.env.example) to it and make it readable only by you (`chmod 600 .env`); it is gitignored. For a fixture built with `dustin fixture create` (section [Run the tests yourself](#run-the-tests-yourself)), the two secrets are `secrets.fixture` and `secrets.sponsor` in its `keys.json`, and this writes them to `.env` without printing them:
+`dustin close --execute` needs two secret keys: `DUSTIN_ACCOUNT_SECRET`, the account being closed, and `DUSTIN_SPONSOR_SECRET`, a funded testnet account that pays every fee; with `--sponsor-url` it reads only the first, and `--export-unsigned` reads neither ([below](#sign-and-pay-elsewhere-a-sponsor-server-and-a-signing-bundle)). It reads them from the environment, else from a `.env` file in the working directory, else it asks for a missing one with a hidden prompt, but only when standard input and standard error are terminals and `--json` is not given (Ctrl-C or the end of input counts as missing: exit 2). A secret on the command line is refused. `.env` holds secrets: copy [`.env.example`](.env.example) to it and make it readable only by you (`chmod 600 .env`); it is gitignored. For a fixture built with `dustin fixture create` (section [Run the tests yourself](#run-the-tests-yourself)), the two secrets are `secrets.fixture` and `secrets.sponsor` in its `keys.json`, and this writes them to `.env` without printing them:
 
 ```bash
 node -e 'const k = require("./.fixture/<id>/keys.json").secrets; require("fs").writeFileSync(".env", `DUSTIN_ACCOUNT_SECRET=${k.fixture}\nDUSTIN_SPONSOR_SECRET=${k.sponsor}\n`, { mode: 0o600 })'
@@ -95,12 +97,36 @@ node -e 'const k = require("./.fixture/<id>/keys.json").secrets; require("fs").w
 | `--partial` | Run everything that can run when an item cannot be disposed of; no merge (exit 4). |
 | `--memo <text>` | Memo for a destination or issuer that requires one (SEP-29), at most 28 bytes. |
 | `--prefer-destination` | Try the transfer to the destination before the return to the issuer. |
-| `--sponsor <G...>` | The fee sponsor; with `--execute` it must own `DUSTIN_SPONSOR_SECRET`. |
+| `--sponsor <G...>` | The fee sponsor; with `--execute` it must own `DUSTIN_SPONSOR_SECRET`, or be the sponsor of the `--sponsor-url` server; with `--export-unsigned` the bundle names it, and `dustin submit` accepts no other. |
 | `--base-fee <stroops>` | Bid per operation instead of the `fee_stats` estimate; with `--execute` also the highest bid. |
-| `--json` | Machine mode: exactly one JSON document on standard output (the close report, or the plan when the run was refused before the executor started; [plan-schema.json](schemas/plan-schema.json), [receipt-schema.json](schemas/receipt-schema.json), both shipped in the package), and NDJSON only on standard error: one JSON object per line with a `type`, for the executor's events, `notice` and `error` ([integration notes](docs/integration-notes.md), section 7). If standard output is closed early, the document follows on standard error as one `document` line. It never asks anything: `--execute --json` without `--yes` exits 3 (`CONFIRMATION_REQUIRED`), and a missing secret exits 2. |
+| `--json` | Machine mode: exactly one JSON document on standard output (the close report, or the plan when the run was refused before the executor started, or with `--export-unsigned` the signing bundle; [plan-schema.json](schemas/plan-schema.json), [receipt-schema.json](schemas/receipt-schema.json), both shipped in the package), and NDJSON only on standard error: one JSON object per line with a `type`, for the executor's events, `notice` and `error` ([integration notes](docs/integration-notes.md), section 7). If standard output is closed early, the document follows on standard error as one `document` line. It never asks anything: `--execute --json` without `--yes` exits 3 (`CONFIRMATION_REQUIRED`), and a missing secret exits 2. |
 | `--report <file>` | With `--execute`, keep the close report (JSON, no secrets) in this file as the run goes. |
+| `--sponsor-url <url>` | With `--execute`, the sponsor server that signs the fee bumps (`dustin sponsor serve`); `DUSTIN_SPONSOR_SECRET` is then not read. |
+| `--export-unsigned <file>` | Write the plan's transactions, unsigned, to this file for a signer elsewhere; no secret is read and nothing is signed or submitted. Not with `--execute` or `--sponsor-url`. |
+| `--valid-for <seconds>` | With `--export-unsigned`, how long the transactions stay valid by the ledger's clock: 60 to 86,400 seconds (default 3,600). |
 
 `dustin plan` takes `--to`, `--sponsor`, `--prefer-destination`, `--memo`, `--base-fee` and `--json`. The global options are `--network testnet` (the only network accepted), `--verbose` (on an error, its stage, verdict, Horizon result codes, details and cause chain as well, with secrets redacted), `--no-color` (accepted for scripts; it changes nothing, since no colour is ever printed), `--help` and `--version`. The output is plain ASCII, and human text wraps at 120 columns. Every error prints its code, one sentence and what to do, a usage error too (`dustin: USAGE_ERROR: ...` after the command's help); [docs/errors.md](docs/errors.md) lists every code. `dustin fixture create --profile messy|edge` builds a fixture account on testnet and `dustin fixture verify <manifest>` checks it against Horizon (section [Run the tests yourself](#run-the-tests-yourself)).
+
+### Sign and pay elsewhere: a sponsor server and a signing bundle
+
+The account's key and the sponsor's key need not be in one process (decisions I2-05 and I2-08 of the [second Instaward](docs/instaward-2/README.md)):
+
+```bash
+# A sponsor server with the sponsor's key in DUSTIN_SPONSOR_SECRET, on 127.0.0.1:8787.
+dustin sponsor serve --audit-log sponsor-audit.jsonl
+
+# In another terminal: the close reads only DUSTIN_ACCOUNT_SECRET; the server signs each fee bump its policy allows.
+dustin close G<ACCOUNT> --to G<DESTINATION> --execute --sponsor-url http://127.0.0.1:8787
+
+# Or no secret on this machine at all: export the unsigned transactions, sign them elsewhere, submit them.
+dustin close G<ACCOUNT> --to G<DESTINATION> --export-unsigned bundle.json
+dustin submit bundle.json --sponsor-url http://127.0.0.1:8787
+```
+
+- `dustin sponsor serve` serves the sponsor protocol, `GET /info` and `POST /sign`, with the key in `DUSTIN_SPONSOR_SECRET` (the environment, `.env` or a hidden prompt; never the command line). It signs only the fee bumps of closes its policy allows, and refuses anything else with the reason ([sponsor policy](docs/sponsor-policy.md)). It listens on 127.0.0.1 unless `--host` names another address and `--allow-remote` is given; it answers a browser page only from an exact origin given with `--allow-origin` (repeat it for more), and while on loopback it refuses a request whose `Host` is not a loopback name. `--audit-log <file>` appends one JSON line per decision, written whole and on disk before the answer (a line it cannot write withholds the signature and is reported on standard error), and reads the file back at the start, so the budgets survive a restart; a line that is not a whole record stops the start, naming the line. While the file named by `--kill-switch-file` exists, every request is refused (`SPONSOR_DISABLED`); a path that cannot be checked counts as switched off too. `--max-base-fee`, `--max-fee-per-tx`, `--per-close-budget` and `--per-day-budget` set the limits, in stroops, and must fit together: at least 100 per operation and 200 per fee bump, and a per-close budget no larger than the per-day budget. It prints each decision on standard error, one line each, and runs until Ctrl-C (exit 0); requests in flight finish first. `dustin sponsor info <url>` prints what a sponsor server says about itself (`--json` for the JSON).
+- `close --execute --sponsor-url <url>` asks the server for its sponsor and limits first: the plan's sponsor is the server's (a `--sponsor` that names another account is `WRONG_SIGNER`, exit 2), and its fee cap and budget are the server's, so the run never builds a fee bump the policy refuses for its fee. A sponsor that refuses, is switched off or cannot be reached stops the close: exit 3 when nothing was submitted, 5 otherwise; the same command continues it.
+- `close --export-unsigned <file>` writes a signing bundle: JSON with each planned transaction unsigned (fee 0, consecutive sequence numbers, one time bound by the ledger's clock), its hash, and how to sign it. Sign each transaction's `xdr` with the account's key on the testnet, in the [Stellar Lab](https://lab.stellar.org/transaction/sign) or with the Stellar CLI (`stellar tx sign --network testnet --sign-with-ledger <xdr>`, or `--sign-with-key <identity>`; `stellar tx hash --network testnet <xdr>` prints the hash to compare), and put the signed envelope (base64 XDR) in the same transaction's `signedXdr`, changing nothing else.
+- `dustin submit <bundle>` never reads the account's secret. It checks each signed transaction against the bundle (the same hash, a valid signature of the account) and against the account on the ledger, finds by its hash what applied already, shows what it will submit and asks the typed confirmation (`--yes` skips it; with `--json` it is required); then it wraps each transaction in the sponsor's fee bump, the server's with `--sponsor-url` or else `DUSTIN_SPONSOR_SECRET`'s, and submits them in order, stopping at the first failure. It judges the time bound again right before each fee bump is posted, and waits out a Horizon that is behind its own transactions; one that stays behind stops the run with `HORIZON_UNAVAILABLE`, and the same bundle can be submitted again. `--base-fee`, `--report <file>` and `--json` work as for `close`. Submitting the bundle again continues where it stopped, and a bundle the ledger already has in full needs no sponsor: no secret is read and no server is asked. A bundle the account has moved past, or whose time bound has passed, is `BUNDLE_STALE` (exit 3): export a new one.
 
 ## Quick start: SDK
 
@@ -167,15 +193,15 @@ Both snippets type-check with `tsc --strict --module nodenext` (with `@types/nod
 - Before signing, `executeClose()` re-reads the account and plans again. If the plan changed, it stops with status `aborted` and submits nothing; pass `onDrift: "replan"` to continue with the fresh plan.
 - Errors are `DustinError`s with a stable `code`; `remedyOf(error)` gives what to do, and every code is in [docs/errors.md](docs/errors.md). When a run stops on an error after something was submitted, the error carries the report so far in `error.report`.
 - Pass `signal` (an `AbortSignal`) to stop a run at the next safe point; the report then ends with the stop `INTERRUPTED`.
-- The SDK never reads environment variables or `.env`; the CLI does, for `dustin close --execute` only.
+- The SDK never reads environment variables or `.env`; the CLI does, for `dustin close --execute`, `dustin submit` and `dustin sponsor serve` only.
 
 Two programs show the SDK end to end, and CI type-checks both against the package's published types: [examples/close-with-sponsor.ts](examples/close-with-sponsor.ts), the whole close with the typed confirmation, the events, `allowPartial`, `preferDestination` and the error codes; and [examples/plan-a-fixture.ts](examples/plan-a-fixture.ts), which uses the second entry point, `@mkaya13/stellar-dustin/testing`: it builds a messy fixture on the testnet (every key new from `Keypair.random()`, every account funded by Friendbot), checks it against SOW Appendix B with `checkMessyFixture()`, and plans its close offline from the Horizon responses the build recorded (`recordedReader()`).
 
 The [integration notes](docs/integration-notes.md) cover the whole wallet flow: rendering the plan, approval, signers, events, drift, partial closes, continuing a stopped run, errors, and how to fund and protect a sponsor.
 
-## Web demo (outside the SOW)
+## Web page: plan, then close with a wallet
 
-A plan-only page, added after the sprint and outside the Instaward scope ([docs/web-demo.md](docs/web-demo.md), [ADR-0007](docs/adr/ADR-0007-web-demo-plan-only.md)): paste a testnet account, and the SDK's read-only planner runs in your browser against Horizon (GET requests only) and shows the plan the CLI would print, with the exact commands to run it yourself. It never asks for a secret key; closing happens in your terminal or your own code. It is hosted at <https://dustin-pebk.onrender.com/> (the production build of `web/`, deployed by the builder on 2026-10-15), and runs locally too:
+Paste a testnet account, and the SDK's read-only planner runs in your browser against Horizon (GET requests only) and shows the plan the CLI would print, with the exact commands to run it yourself ([docs/web-demo.md](docs/web-demo.md); added after the first sprint, outside its scope, [ADR-0007](docs/adr/ADR-0007-web-demo-plan-only.md)). Below a CLOSABLE plan, a panel closes the account, the second Instaward's deliverable D1 ([ADR-0009](docs/adr/ADR-0009-web-execute-path.md)): your wallet signs each transaction through a module of the Stellar Wallets Kit (Varial, formerly Freighter, and eleven others), a fee sponsor signs each fee bump (a demo sponsor in the tab, funded by Friendbot, or your own `dustin sponsor serve` on this computer), you type the destination's last four characters, and the receipt lists every hash and Horizon's 404 for the closed account. If the account changed since the plan you approved, nothing is signed. The page never asks for a secret key and stores none. It is hosted at <https://dustin-pebk.onrender.com/> (the production build of `web/`, built by the host from `main`, first deployed by the builder on 2026-10-15). **State on 2026-12-05:** the hosted page still serves the plan only; the close panel reaches it when the builder moves the second Instaward's branch to `main` and the host builds it again ([docs/web-demo.md](docs/web-demo.md), decision I2-01). The whole page, the panel included, runs locally:
 
 ```bash
 npm ci && npm run build            # the page imports the built SDK entry, dist/index.js
@@ -189,7 +215,7 @@ cd web && npm ci && npm run dev    # http://localhost:5173/
 1. **Dry run by default.** `planClose()`, `dustin plan` and `dustin close` without `--execute` only read from Horizon; nothing is signed without `--execute` and the typed confirmation (or `--yes`).
 2. **The merge is last.** It is always the last operation and is submitted only after every pre-merge check passes: no subentries left, the sequence-number guard, the account sponsors nothing, the destination exists and gets any memo it requires.
 3. **Two signers, split duties.** The account being closed signs the inner transactions; the sponsor signs only the fee-bump envelopes and never an operation, within a per-close budget (default 5 XLM), so it cannot move the account's assets.
-4. **Secrets stay secret.** They are read only by `dustin close --execute`, from the environment, `.env` or a hidden prompt that echoes nothing; they never appear in output, reports, `--report` files or `--json`, and a secret passed on the command line is refused. Keep `.env` readable only by its owner (`chmod 600 .env`).
+4. **Secrets stay secret.** They are read only by `dustin close --execute`, and the sponsor's alone by `dustin submit` and `dustin sponsor serve`, from the environment, `.env` or a hidden prompt that echoes nothing; they never appear in output, reports, `--report` files or `--json`, and a secret passed on the command line is refused. Keep `.env` readable only by its owner (`chmod 600 .env`).
 5. **Testnet only.** Any other network passphrase, any Horizon that does not serve the testnet, and an explorer base (`DUSTIN_EXPLORER_BASE`) that names another network are refused before the first read. How to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## Exit codes
@@ -198,26 +224,26 @@ The CLI's exit codes ([canonical decision 5](docs/README.md), `src/cli/exit-code
 
 | Code | Meaning |
 |---|---|
-| 0 | Plan printed, account closed and verified gone (Horizon answers 404), or a fixture built or verified |
+| 0 | Plan printed, account closed and verified gone (Horizon answers 404), a signing bundle written, a sponsor server stopped with Ctrl-C, or a fixture built or verified |
 | 1 | Unexpected error, including Horizon data that breaks the protocol's rules (`LEDGER_DATA_INVALID`) and, for the fixture commands, Friendbot failing (`FRIENDBOT_FAILED`) before anything was submitted |
-| 2 | Usage or validation error: bad address, secret on the command line, missing, malformed or wrong secret, a network other than testnet, an explorer base that names another network, a URL that is not a Horizon server, a file that is not a fixture manifest (`MANIFEST_INVALID`) |
-| 3 | Nothing executed: confirmation declined or impossible (no terminal and no `--yes`, or `--json` without `--yes`), unclosable items without `--partial`, nothing to execute, the account changed after the plan was shown, the account no longer exists (Horizon's 404 is recorded), a fee bid over the sponsor's budget, a sponsor that cannot cover it, or an interruption (SIGINT or SIGTERM) before anything was submitted; for `fixture verify`, a failing check or a suspected testnet reset (`RESET_SUSPECTED`) |
+| 2 | Usage or validation error: bad address, secret on the command line, missing, malformed or wrong secret, a network other than testnet, an explorer base that names another network, a URL that is not a Horizon server, a file that is not a fixture manifest (`MANIFEST_INVALID`), a signing bundle that Dustin did not write or that was changed (`BUNDLE_INVALID`) |
+| 3 | Nothing executed: confirmation declined or impossible (no terminal and no `--yes`, or `--json` without `--yes`), unclosable items without `--partial`, nothing to execute, the account changed after the plan was shown, the account no longer exists (Horizon's 404 is recorded), a fee bid over the sponsor's budget, a sponsor that cannot cover it, a sponsor server that refused, is switched off or cannot be reached, a signing bundle that expired or that the account moved past (`BUNDLE_STALE`), or an interruption (SIGINT or SIGTERM) before anything was submitted; for `fixture verify`, a failing check or a suspected testnet reset (`RESET_SUSPECTED`) |
 | 4 | Partial: everything possible was done and the account still exists |
 | 5 | Stopped or failed during execution, interrupted after something was or may have been submitted, a second signal while the transactions run, a merge that was not verified gone, or a fixture build that stopped after a submission; run the same command again to continue |
 | 6 | Horizon unreachable before anything was submitted (after three retries of each request) |
 
 ## What is not handled
 
-Out of scope for this release (SOW section 4.1):
+Out of scope for 0.2.0 (the second Instaward's SOW, [out of scope](docs/instaward-2/sow.md)):
 
 - Mainnet. Testnet only, no real value.
-- Contract accounts (C addresses). Classic G address accounts only.
-- Liquidity pool share withdrawal. Detected and reported, not automated.
-- Multisig accounts with raised thresholds. Detected and reported, not automated.
-- Claimable balance cleanup.
-- Production key management. The sponsor uses an env key for this scope.
-- Wallet UI. A CLI demo is the interface for this scope, integration UI is left to the integrator.
-- Third-party wallet integration work.
+- A hosted fee-bump relay service. The sponsor is a process you run yourself (`dustin sponsor serve`) or the page's demo sponsor.
+- Production custody of the sponsor key. HSM or cloud KMS signing is a design ([docs/sponsor-key-custody.md](docs/sponsor-key-custody.md)), not built; the sponsor's key comes from the environment, `.env` or a hidden prompt.
+- Contract accounts (C addresses), liquidity pool share withdrawal, claimable balances, and multisig accounts with raised thresholds. Detected and reported, not automated, as in 0.1.0.
+- A mediator account for exchange destinations that reject account merges.
+- A wallet's own UI beyond the demo page. Wallets integrate through the SDK and the SEP-43 signer; the page is the demonstration.
+
+0.1.0's list (the first SOW, section 4.1) also left out wallet UI and third-party wallet integration; 0.2.0 adds wallet signing through SEP-43 and the Stellar Wallets Kit.
 
 Limits set by the protocol:
 
@@ -269,7 +295,7 @@ The evidence follows SOW section 6.1; the [evidence package](evidence/README.md)
 | Variable | Used by | Read from |
 |---|---|---|
 | `DUSTIN_ACCOUNT_SECRET` | `dustin close --execute` only: the secret key of the account being closed | the environment, else `.env` in the working directory, else a hidden prompt on a terminal (not with `--json`) |
-| `DUSTIN_SPONSOR_SECRET` | `dustin close --execute` only: the secret key of a funded testnet account that pays every fee | the same |
+| `DUSTIN_SPONSOR_SECRET` | `dustin close --execute` without `--sponsor-url`, `dustin submit` without `--sponsor-url` while a transaction of the bundle is left, and `dustin sponsor serve`: the secret key of a funded testnet account that pays every fee | the same |
 | `DUSTIN_HORIZON_URL` | every command: the Horizon to use (default `https://horizon-testnet.stellar.org`); it must serve the testnet | the environment only |
 | `DUSTIN_EXPLORER_BASE` | every command: the base of explorer links (default `https://stellar.expert/explorer/testnet`); one that names another network, such as `https://stellar.expert/explorer/public`, is refused (`MAINNET_REFUSED`) | the environment only |
 
@@ -287,7 +313,7 @@ The deliverable tracker of SOW Appendix A, with its evidence links, is in the [e
 ## More
 
 - [Integration notes](docs/integration-notes.md), for wallet developers.
-- [Web demo](docs/web-demo.md), the plan-only page (post-sprint, outside the SOW).
+- [Web page](docs/web-demo.md): the plan in the browser, and the close with a wallet (the second Instaward).
 - [Ordering rules and known limits](docs/write-up.md), the write-up.
 - [Evidence package](evidence/README.md), for the chapter lead.
 - [CHANGELOG](CHANGELOG.md), [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md).
@@ -301,7 +327,7 @@ The deliverable tracker of SOW Appendix A, with its evidence links, is in the [e
 | Source and issues | https://github.com/mkaya13/dustin |
 | Releases (the demo video is an asset of `v0.1.0`) | https://github.com/mkaya13/dustin/releases |
 | npm package | https://www.npmjs.com/package/@mkaya13/stellar-dustin |
-| Web demo, plan only, in the browser | https://dustin-pebk.onrender.com/ |
+| Web page: plan, then close with a wallet (testnet; the close reaches the hosted page with the second Instaward's deploy) | https://dustin-pebk.onrender.com/ |
 | Demo video, 60 seconds | https://www.youtube.com/watch?v=JoTat4bXGR0 |
 | X | https://x.com/dustin_stellar |
 | Security reports | [SECURITY.md](SECURITY.md) (GitHub's private vulnerability reporting) |

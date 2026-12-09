@@ -1,0 +1,77 @@
+$ dustin plan GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU --to GDNJNFLG4IWBNBXBBHRMNQWH2SGEOPCVR4LBTKEQNNOXPCU3DYWS7X45 --sponsor GDJEGAL3J5W5FMJ632C3JQM7GHVKWCMLWQCEXLDGGGCU4MALVOWLB7EQ
+Dustin plan  (dry run: nothing is signed, nothing is submitted)
+Network      testnet   ledger 6,090,057   observed 2026-12-05T12:32:13Z
+Account      GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU
+Balance      4.0000000 XLM, minimum balance 4.0000000 XLM, spendable 0.0000000 XLM (base reserve 0.5000000)
+Destination  GDNJNFLG4IWBNBXBBHRMNQWH2SGEOPCVR4LBTKEQNNOXPCU3DYWS7X45
+Sponsor      GDJEGAL3J5W5FMJ632C3JQM7GHVKWCMLWQCEXLDGGGCU4MALVOWLB7EQ
+Fees         bid up to 0.0605880 XLM (40,392 stroops per operation), paid by the sponsor; the account pays 0
+Budget       5.0000000 XLM per close for the sponsor; the bid above is within it
+Status       CLOSABLE: the plan ends in a merge
+
+Steps, in execution order
+  S01  tx 1  cancel offer 1108034: sells 0.0000002 DUSTA for XLM
+             why: Open offer 1108034 sells 0.0000002 DUSTA for XLM. Offers are subentries that block the merge, and
+             their liabilities stop the balance from moving and the trustline from being removed; it is cancelled with
+             amount 0.
+  S02  tx 1  cancel offer 1108035: sells 0.0000002 DUSTC for DUSTB
+             why: Open offer 1108035 sells 0.0000002 DUSTC for DUSTB. Offers are subentries that block the merge, and
+             their liabilities stop the balance from moving and the trustline from being removed; it is cancelled with
+             amount 0.
+  S03  tx 1  return 0.0000003 DUSTB to issuer GBKN...CZOK (burn)
+             why: Horizon found no strict-send path to XLM for the full balance. Pay the 0.0000003 DUSTB back to its
+             issuer GBKNRZJJN2U4GN2KS3BZMUVIQ5LVLNUJI57J5SQSKDPQEXVNC3LLCZOK, which burns it.
+  S04  tx 1  remove trustline DUSTB
+             why: The DUSTB trustline is empty once the balance is disposed of; a trustline is a subentry that blocks
+             the merge. Removing it (limit 0) releases its 0.5 XLM reserve to this account.
+  S05  tx 1  return 0.0000005 DUSTC to issuer GBKN...CZOK (burn)
+             why: Horizon found no strict-send path to XLM for the full balance. Pay the 0.0000005 DUSTC back to its
+             issuer GBKNRZJJN2U4GN2KS3BZMUVIQ5LVLNUJI57J5SQSKDPQEXVNC3LLCZOK, which burns it.
+  S06  tx 1  remove trustline DUSTC
+             why: The DUSTC trustline is empty once the balance is disposed of; a trustline is a subentry that blocks
+             the merge. Removing it (limit 0) releases its 0.5 XLM reserve to this account.
+  S07  tx 1  return 0.0000001 SPTA to issuer GBKN...CZOK (burn)
+             why: Horizon found no strict-send path to XLM for the full balance. Pay the 0.0000001 SPTA back to its
+             issuer GBKNRZJJN2U4GN2KS3BZMUVIQ5LVLNUJI57J5SQSKDPQEXVNC3LLCZOK, which burns it.
+  S08  tx 1  remove trustline SPTA (reserve sponsored by GDIE...6EFW)
+             why: The SPTA trustline is empty once the balance is disposed of; a trustline is a subentry that blocks the
+             merge. Removing it (limit 0) needs only this account's signature and returns its 0.5 XLM reserve to the
+             reserve sponsor GDIEDE3CGU3XSMZJYQO47DLHHYRVPZRC2W3SD75YOUNJ7E2IAZS46EFW, not to this account.
+  S09  tx 1  delete data entry "dustin.fixture"
+             why: Data entry "dustin.fixture" is a subentry that blocks the merge; a manage-data operation without a
+             value deletes it.
+  S10  tx 2  sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006
+             why: Sell the full 0.0000007 DUSTA for about 0.0000007 XLM (at least 0.0000006) with a strict-send path
+             payment to this account; the XLM leaves with the merge. It runs in its own transaction so a moved market
+             cannot roll back the rest.
+  S11  tx 2  remove trustline DUSTA
+             why: The DUSTA trustline is empty once the balance is disposed of; a trustline is a subentry that blocks
+             the merge. Removing it (limit 0) releases its 0.5 XLM reserve to this account.
+  S12  tx 3  merge into GDNJ...7X45 (cannot be undone)
+             why: Every subentry is removed by the earlier steps; the account sponsors nothing, is not immutable and the
+             destination exists. The merge sends the whole XLM balance to
+             GDNJNFLG4IWBNBXBBHRMNQWH2SGEOPCVR4LBTKEQNNOXPCU3DYWS7X45 and deletes the account. It cannot be undone.
+
+Transactions (3, each fee-bumped by the sponsor; inner fee 0)
+  tx 1  cleanup    9 ops   bid 403,920 stroops
+             Deterministic cleanup with no market dependency (offer cancellations, returns to issuers, transfers to the
+             destination, removal of emptied trustlines and data entries), grouped into one fee-bumped transaction of at
+             most 100 operations.
+  tx 2  convert    2 ops   bid 121,176 stroops
+             Market-dependent sale of DUSTA isolated with its trustline removal, so a moved market cannot roll back the
+             rest of the close.
+  tx 3  merge      1 op    bid 80,784 stroops
+             The merge runs alone after a fresh preflight, because the path payments before it depend on the market and
+             could change the plan.
+
+If everything succeeds
+  4.0000007 XLM arrives at GDNJ...7X45 (balance 4.0000000 + sale 0.0000007)
+  Reserves released to sponsors: 0.5000000 XLM, never this account's
+    0.5000000 XLM reserve unlocked for sponsor GDIE...6EFW (trustline SPTA)
+  0.0000000 XLM paid by the account; every fee is sponsored
+  sequence guard ok: sequence at merge 26156565581004807 is below ledger 6,090,058 << 32
+  plan hash 3846e6bca7303f87946335acd18fb9ffef7796d8c0655ce838560eeb9456dd46
+
+Next: dustin close GC5SDVXLOF3KG5RJTUGZKLJB5QXALZA6EHBTAL2AIEPC7MITVKMFRUMU \
+        --to GDNJNFLG4IWBNBXBBHRMNQWH2SGEOPCVR4LBTKEQNNOXPCU3DYWS7X45 --execute
+[exit code 0]

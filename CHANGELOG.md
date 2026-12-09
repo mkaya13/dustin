@@ -4,19 +4,68 @@ All notable changes to `@mkaya13/stellar-dustin` are listed here. The format fol
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.0] - Unreleased
+
+The release candidate of the second Instaward ([`docs/instaward-2/README.md`](docs/instaward-2/README.md)): wallet signing, sponsor limits and the pilot kit. Prepared on 2026-12-05 on the branch `instaward-2` and not yet published; the builder publishes it from `main` with the release workflow and writes the publish date in place of "Unreleased" in the release commit ([`docs/runbooks/release-0.2.0.md`](docs/runbooks/release-0.2.0.md), step 1). It also holds the changes made on `main` after 0.1.0 (the web demo's favicon and top bar, its hosting, and the two fixes). The closing review of 2026-12-05 ([`docs/reviews/2026-12-05-instaward-2-review.md`](docs/reviews/2026-12-05-instaward-2-review.md)) was settled before this section was closed: the entries below describe the code after its fixes.
+
 ### Added
 
+- `walletSigner(wallet, { address, networkPassphrase })`: any wallet that speaks SEP-43, such as a module of the Stellar Wallets Kit, signs the closing account's inner transactions. Each answer is checked: the same transaction (its hash on the testnet), a valid signature of the account, and a `signerAddress`, when given, that is the account's. A wallet is never handed a fee bump. New error codes `WALLET_REJECTED` (SEP-43 code -4), `WALLET_ERROR` and `WALLET_SIGNATURE_INVALID`.
+- The policy-guarded fee sponsor, `createSponsorService()`, with `DEFAULT_SPONSOR_LIMITS` and the pure `evaluateSponsorPolicy()`. It signs a fee bump only when every guard passes, in this order:
+  - the kill switch;
+  - the operation allow-list: the six shapes of a close, a balance leaving only with its trustline's removal later in the same transaction, the merge last, and an inner transaction that expires within the 24-hour window and can still apply (its upper time bound not five minutes or more behind the sponsor's clock, its lower bound not after its upper one);
+  - proof of control: the closing account's signature;
+  - the fee cap, per operation and per transaction;
+  - the per-close and per-day budgets over a rolling 24 hours, counting the largest bid per sequence number: the most the sponsor can be charged, not what the ledger charged.
+
+  It records every decision in its audit log, each record written whole, before it answers, and fails closed when it cannot. Limits that do not fit together (under 100 stroops per operation or 200 per fee bump, or a per-close budget larger than the per-day one) are refused with `CONFIG_INVALID`. A refusal is `SPONSOR_POLICY_REFUSED` with `details.guard`, or `SPONSOR_DISABLED`. The policy in plain words is [`docs/sponsor-policy.md`](docs/sponsor-policy.md); the custody of a sponsor key on a server is a design only, [`docs/sponsor-key-custody.md`](docs/sponsor-key-custody.md).
+- The sponsor protocol, version 1: JSON over HTTP, `GET /info` and `POST /sign`, with shared types in `src/sponsor/protocol.ts`. The client side is `httpSponsorTransport()`, `connectSponsor()` and `sponsorSigner()`. A sponsor that cannot be reached, times out or does not speak the protocol answers `SPONSOR_UNREACHABLE`, marked retryable when another try may pass.
+- `dustin sponsor serve`: the sponsor protocol for the key in `DUSTIN_SPONSOR_SECRET`.
+  - It listens on 127.0.0.1:8787, and on another address only with `--allow-remote`. While it listens on loopback, it refuses a Host header that is not a loopback name.
+  - It answers browser pages only from the exact origins given with `--allow-origin`.
+  - It writes each decision to its audit log (`--audit-log`) on disk before it answers, says on standard error when it cannot (the signature is then withheld), and reads the log back at start, where a line that is not a whole record stops it, named.
+  - Its kill switch is a file (`--kill-switch-file`); a path it cannot check counts as switched off.
+  - Its four limits are flags.
+  - `dustin sponsor info <url>` prints what a sponsor says about itself.
+- `dustin close --execute --sponsor-url <url>`: the account's key signs and a sponsor server pays. Only `DUSTIN_ACCOUNT_SECRET` is read, and the bids stay within the server's limits.
+- The signing bundle, for a signer outside Dustin (Stellar Lab, the Stellar CLI, a hardware wallet's tool):
+  - `dustin close --export-unsigned <file>` writes the plan's inner transactions unsigned: fee 0, consecutive sequence numbers and one time bound by the ledger's clock (`--valid-for`, one hour by default, at most 24 hours). It reads no secret.
+  - `dustin submit <file>` checks each signed transaction against the bundle and the account, wraps each in the sponsor's fee bump (`--sponsor-url` or `DUSTIN_SPONSOR_SECRET`) and submits them in order. It never reads the account's secret, and run again it continues where it stopped. It judges the time bound again right before each fee bump is posted, waits out a Horizon behind its own transactions (`HORIZON_UNAVAILABLE` if it stays behind), and settles a used sequence number by looking its transaction up by hash. A bundle the ledger has in full needs no sponsor: no secret is read and no sponsor server is asked.
+  - In the library: `exportSigningBundle()`, `signSigningBundle()`, `parseSigningBundle()`, `checkSigningBundle()` and `submitSigningBundle()`. A transaction found applied earlier names the account that paid for it (`AppliedEarlier.feeAccount`).
+  - New codes: `BUNDLE_INVALID` and `BUNDLE_STALE`, and the bundle stop `TRANSACTION_FAILED`. A bundle report's `stop` can also carry `UNEXPECTED_ERROR`, for anything thrown that is not a `DustinError`.
+- The web demo's execute path (not part of the package). Below a CLOSABLE plan, a panel loaded only when opened runs the close:
+  - the reader's wallet signs, through twelve modules of the Stellar Wallets Kit 2.8.0 (Varial, formerly Freighter, among them);
+  - a fee sponsor pays: a demo sponsor in a worker of the page, or the reader's own `dustin sponsor serve`;
+  - the reader confirms by typing the destination's last four characters;
+  - only the plan on the page runs: a change of the account since that plan stops the close before anything is signed, with Plan again;
+  - the close stays within the sponsor's per-close budget and what is left of its day;
+  - Stop ends it at any step, a pending wallet prompt included, and the form is locked while it runs;
+  - a receipt closes the run.
+
+  The page still never asks for a secret and stores nothing ([`docs/web-demo.md`](docs/web-demo.md), ADR-0009).
+- A release workflow, `.github/workflows/release.yml`: on a version tag of one of `main`'s own commits (its first-parent line), one job runs the gates and packs the tarball, and a second job, the only one that may request the identity token, publishes that tarball with `npm publish --provenance --ignore-scripts` through npm trusted publishing, with no stored token and no code of the package or its dependencies running beside the credential.
+- The pilot kit and the discovery kit: [`docs/pilot/`](docs/pilot/README.md), [`docs/discovery/`](docs/discovery/README.md), the [customer development plan](docs/customer-development-plan.md), and the evidence templates under `evidence/pilot/` and `evidence/instaward-2/`. ADR-0008 records the split signer and the sponsor policy.
 - A favicon for the web demo (`web/public/favicon.svg`, with a 32 px PNG and a 180 px touch icon rendered from it), linked from `web/index.html`; nothing changes in the package.
 - A top bar on the web demo with the mark, the name and links to the project's X account, its npm page and the demo video on YouTube (inline SVG icons, new tab, `noopener noreferrer`); the page heading no longer says "testnet" (the banner, the tab title and the policy still do).
 
 ### Changed
 
+- The web demo's Content-Security-Policy also allows Friendbot and the loopback hosts in `connect-src` (the demo sponsor and the reader's sponsor process) and `worker-src 'self'`; CI installs `web/` with `npm ci --ignore-scripts`.
 - The plan-only web demo is hosted at <https://dustin-pebk.onrender.com/> since 2026-10-15 (the production build of `web/` as a static site; `docs/web-demo.md`, section "Deployment"). It stays outside the Instaward scope and outside the package.
 
 ### Fixed
 
 - The CommonJS source maps (`dist/index.cjs.map`, `dist/testing.cjs.map` and their shared chunk's) no longer name the directory the package was built in: tsup writes the generated file's absolute path as their first source and as their `file`, and `scripts/fix-sourcemaps.mjs`, run by `npm run build`, rewrites both relative to the map. The 0.1.0 tarball carries the absolute path in those three maps, so it was not byte-identical to a rebuild elsewhere; the package check (`scripts/check-package.mjs`) now fails on an absolute path in a map.
 - The planner's property test (600 generated accounts, `test/unit/plan/properties.test.ts`) has a 30-second limit instead of the default 5 seconds: on a laptop running the whole offline tier in parallel it passed 5 seconds and stopped `npm publish` in `prepublishOnly`.
+
+### Security
+
+- The sponsor's key signs nothing its policy refuses: no operation outside a close, no transaction the closing account has not signed, no envelope that could still be charged after the 24-hour window that counts it or that can no longer apply, and nothing its audit log could not record.
+- With a wallet, the account's secret stays in the wallet: `walletSigner()` adds only the account's signature, after checking it, and the web demo never asks for a secret or stores one.
+- `dustin sponsor serve` refuses a secret on the command line and never prints its own. It listens on loopback unless told otherwise and, while it does, refuses a Host header that is not a loopback name, against DNS rebinding. It answers browser pages only from exact origins, reads at most 64 KiB per request, and refuses any network but the testnet.
+- The sponsor client (`connectSponsor()`, `httpSponsorTransport()`, and so `dustin sponsor info` and `--sponsor-url`) passes on what a sponsor server says (its errors and remedies, its network passphrase, the hashes it returns) without control characters and at most 1,000 characters long, so a server cannot drive the reader's terminal.
 
 ## [0.1.0] - 2026-10-12
 
@@ -50,5 +99,6 @@ Published to npm on 2026-10-12 ([`@mkaya13/stellar-dustin` 0.1.0](https://www.np
 - A secret-shaped argument is refused before the command line is parsed; every error, report and output line is redacted.
 - The sponsor signs only fee-bump envelopes, never an operation on the closed account's assets, and never beyond the per-close budget.
 
-[Unreleased]: https://github.com/mkaya13/dustin/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/mkaya13/dustin/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/mkaya13/dustin/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/mkaya13/dustin/releases/tag/v0.1.0

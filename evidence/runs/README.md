@@ -2,10 +2,11 @@
 
 Each directory `evidence/runs/<UTC stamp>/` (for example `20261001T101500Z/`), or `<UTC stamp>-<label>/` when the run was labelled, records one live run on the Stellar testnet against a freshly built fixture. They let the SOW claims (an account with zero spendable XLM closed with sponsor-paid fee bumps; an unclosable item reported with its reason) be checked independently rather than taken on trust.
 
-Two writers produce them:
+Three writers produce them:
 
 - SDK runs: `test/testnet/execute-close.test.ts` with `DUSTIN_EVIDENCE=1`, the close of a `messy` fixture through `executeClose()`. Label `-e3` for the Epic 3 metric close.
-- CLI runs: `scripts/evidence-cli.mjs <case>`, each case a run through the real command line (`node dist/cli/main.js`) on a fixture it builds with `dustin fixture create`:
+- Page runs (story E6-S6): `web/e2e/live.spec.ts` with `DUSTIN_TESTNET=1 DUSTIN_EVIDENCE=1`, the web page's execute path on a `messy` fixture, driven by Playwright in Chromium against the production build of `web/` served by `vite preview`, with an emulated Varial wallet that signs each inner transaction with the fixture account's key in the test's process. Labels `e6-page-demo` (the demo sponsor in a worker of the page), `e6-page-serve` (the reader's own `dustin sponsor serve`, started by the test on a free loopback port with the page's origin allowed and an audit log) and `e6-page-drift` (the account changed after the plan: the close stops with `PLAN_CHANGED` before the wallet is asked; after "Plan again" it closes). Each holds the page's plan and receipt as text, the report, the wallet's signatures (`wallet-signatures.json`), the sponsor's audit log, the requests the page made (`requests.txt`), Horizon's record of every transaction, the account's 404, and screenshots of the panel.
+- CLI runs: `scripts/evidence-cli.mjs <case>`, each case a run through the real command line (`node dist/cli/main.js`) on a fixture it builds with `dustin fixture create` (the `guards` case needs none: it submits nothing):
 
 | Case | Default label | What the run shows |
 |---|---|---|
@@ -15,6 +16,9 @@ Two writers produce them:
 | `seq-wait` | `e3s4-wait` | Story E3-S4 (AC-E3-S4-2; matrix row S-04): a BumpSequence, fee-bumped by the sponsor, raises the account's sequence number to (latest ledger + 12) << 32. The plan runs the merge alone; the close runs the cleanup, prints the wait for the sequence guard, merges in or after the unblocking ledger (exit 0), and Horizon answers 404. |
 | `baseline-zero` | `b03-base1` | Matrix row B-03, after the recordings B-01 and B-02 (`evidence/baseline/README.md`): the recipe of the baseline fixture `messy-20260926T035942Z` rebuilt (FIX-base-1, zero spendable XLM; the run checks that its recipe hash is the baseline fixture's), planned and closed with `dustin close --execute --yes --report` (exit 0); Horizon answers 404 afterwards. `scripts/baseline-b03.mjs` runs it together with the next case. |
 | `baseline-plus1` | `b03-base2` | Matrix row B-03: the same recipe rebuilt (FIX-base-2), then 1 XLM paid to the account by its fee sponsor (in `setup.json`), planned and closed; the destination receives the whole balance, 5 XLM plus the sale. |
+| `sponsor-url` | `e6-sponsor-url` | Story E6-S6, matrix row S-HTTP: `dustin sponsor serve` on a free loopback port (`--port 0`) with the fixture's fee sponsor key in its environment alone, an audit log and a kill switch file; `dustin sponsor info --json`; then `dustin close --execute --yes --sponsor-url <url> --report` with the account's key alone in its environment (exit 0). Every fee bump's fee account is the server's sponsor, every one is a `signed` line of the audit log, Horizon answers 404 for the account, and SIGINT stops the server (exit 0). |
+| `bundle` | `e6-bundle` | Story E6-S6, matrix rows W-04 and W-05: `dustin close --export-unsigned` with no secret in its environment; each transaction signed with the Stellar CLI (`stellar tx sign --network testnet`, the account's key in `STELLAR_SIGN_WITH_KEY` in that command's environment only) into `bundle-signed.json`; `dustin submit --sponsor-url --yes --report` through `dustin sponsor serve`, with no secret (exit 0, Horizon 404, every fee bump in the audit log); the same submission again posts nothing and exits 0. Needs `stellar` on the PATH. |
+| `guards` | `e6-guards` | Story E6-S6, matrix rows G-01 to G-07: one request per guard of the sponsor policy, built by the script with fresh keys that are never funded (the sponsor's too: it never reads the ledger to sign) and posted to `dustin sponsor serve` with small budgets: the baseline signed; G-02, G-01, G-03, G-04 and G-05 refused with their guard; the kill switch (503 `SPONSOR_DISABLED`) and back; the audit log taken away (its disk image detached by force: 403, guard `audit-log`, no signature), then a restart that reads the log back with the same spent figure; CORS for the allowed origin and another. Nothing is submitted; Horizon answers 404 for every hash and account. macOS only (`hdiutil`). |
 
 Older labels: `-cli` is the week-2 close through the command line; `-b03-rehearsal-base1` and `-b03-rehearsal-base2` are the rehearsal of `node scripts/baseline-b03.mjs --before-recordings` on 2026-09-29, which ran the two B-03 cases end to end before the recordings exist (every check passed; matrix row B-03 itself runs after the recordings). The runs up to `20260928T112252Z-e3-cli` were written before this script and hold fewer files; each run's `summary.md` lists its own.
 
@@ -24,16 +28,23 @@ Older labels: `-cli` is the week-2 close through the command line; `-b03-rehears
 |---|---|
 | `summary.md` | One page for a reviewer: what to check, in plain words (which command, which exit code, which reason, which hashes); the accounts and transactions with their explorer and Horizon links; the checks the run made of itself; the balance changes. |
 | `FAILED.md` | Only in a run that did not meet its expectations: the step that failed and what could not be recorded. Such a run is kept because its fixture may be spent, but it is not evidence of its case. |
-| `fixture-create.txt` | CLI runs: `dustin fixture create` and its build log (public keys and the construction hashes). |
+| `fixture-create.txt` | CLI runs but `guards`: `dustin fixture create` and its build log (public keys and the construction hashes). |
 | `fixture-manifest.json` | The fixture's public manifest: public keys, assets, offers, data entries, expected reserve figures and the hashes of the construction transactions. For an `edge` fixture, one entry per variant with its expected plan. |
 | `fixture-verify.txt`, `fixture-verification.json` | The fixture checks, run before the close: in CLI runs `dustin fixture verify --snapshot`, right after the build and before any setup transaction (the text is `fixture-verify.txt`). For a `messy` fixture the four checks with `"appendixB": true` are the SOW Appendix B preconditions: zero spendable XLM, at least 3 trustlines with a balance, at least 1 open offer, at least 1 data entry. |
 | `setup.json` | Cases `memo-partial` and `seq-wait`: the transaction the script submitted before the plan (the issuer's data entry, or the BumpSequence), with its envelope XDR and Horizon's record. |
 | `plan.txt`, `plan.json` | The dry-run plan, as `dustin plan` prints it and as JSON. The SDK summary adds a "Disposal ladder" table: each leftover balance with its planned and applied rung. |
 | `plan-json.txt` | CLI runs: the `dustin plan --json` command, its standard error and its exit code. |
+| `serve.txt` | Cases `sponsor-url`, `bundle` and `guards`: `dustin sponsor serve`, its start-up text (where it listens, the sponsor, the limits, the audit log and how many records it read back), one line per decision on standard error, and its exit code once SIGINT stopped it; in `guards`, both runs, the second one the restart. |
+| `sponsor-info.txt`, `sponsor-info.json` | Cases `sponsor-url` and `bundle`: `dustin sponsor info <url> --json`, and what it printed: the server's sponsor, network, limits and spent figure (`GET /info`). |
 | `account-before.json` | Horizon `GET /accounts/{account}` just before the close. |
+| `transcript-export.txt`, `bundle-unsigned.json` | Case `bundle`: `dustin close --export-unsigned bundle-unsigned.json`, run with no secret in its environment, and the signing bundle it wrote: every transaction of the close unsigned, with fee 0, its hash and its XDR. |
+| `transcript-sign.txt`, `bundle-signed.json` | Case `bundle`: the Stellar CLI's version, then `stellar tx sign --network testnet` for each transaction (its `xdr` on standard input; the secret key in `STELLAR_SIGN_WITH_KEY`, not shown); and the bundle with each signed envelope added as `signedXdr`, nothing else changed. |
 | `transcript-refused.txt` | Cases `edge-frozen` and `memo-partial`: `dustin close --execute --yes` without `--partial`, which refuses before signing anything (exit 3). |
-| `transcript.txt` | CLI runs: the close that ran, `dustin close --execute --yes --report report.json`, with its receipt. Every CLI transcript starts with its command and ends with its exit code. |
+| `transcript.txt` | CLI runs: the close that ran, `dustin close --execute --yes --report report.json` (with `--sponsor-url` in `sponsor-url`; in `bundle`, `dustin submit bundle-signed.json --sponsor-url <url> --yes --report report.json`), with its receipt. Every CLI transcript starts with its command and ends with its exit code. |
 | `report.json` | The `CloseReport`: accounts, plan hash, status, and for every transaction the outer and inner hash, ledger, fee charged, fee account, result codes and both envelopes (inner and fee bump) as XDR. From 2026-09-28 it also holds `recovery.sponsorsObserved`: each reserve sponsor's `num_sponsoring`, minimum balance and XLM balance read before and after the close. |
+| `transcript-resubmit.txt`, `report-resubmit.json` | Case `bundle`: the same `dustin submit` again, and its report: nothing posted, every transaction found on the ledger by its inner hash (`appliedEarlier`). |
+| `audit-log.jsonl` | Cases `sponsor-url`, `bundle` and `guards`: the sponsor server's audit log, one JSON line per decision (signed or refused, the guard, the fee bump and inner hashes, the account, its sequence number and the window's figures), each on disk before the answer. |
+| `requests.json` | Case `guards`: every request the script sent to the server, in order: the envelope's facts and XDR, the request, the answer's status, headers and body, the audit lines it left, and Horizon's answer (404) for every hash and account. |
 | `tx-<n>.json` | Horizon `GET /transactions/{hash}` for the n-th submitted transaction of the close: `fee_account` is the fee sponsor and `source_account` the account. `null` for an envelope that never reached the ledger. |
 | `account-after.json` | Horizon `GET /accounts/{account}` after the close: HTTP 404 and Horizon's error body for a closed account, or HTTP 200 and the account for a partial close. |
 | `balances.json` | XLM balance, `num_sponsoring` and trustlines of each role (the destination, the reserve sponsor, the fee sponsor, and for a partial close the account) before and after the close, and the latest ledger before and after it. |
@@ -52,6 +63,17 @@ DUSTIN_TESTNET=1 DUSTIN_EVIDENCE=1 npm run test:testnet -- test/testnet/execute-
 
 The test builds a new fixture, verifies it, plans and executes the close, checks every transaction on Horizon and writes a new directory here; its path is printed at the end. `DUSTIN_EVIDENCE_LABEL=e3` appends `-e3` to the directory name; a label other than lower-case letters, digits and hyphens is refused before any fixture is built. Without `DUSTIN_EVIDENCE=1` the same test runs and writes nothing.
 
+Through the page, the three page runs at once (desktop project only; about four minutes):
+
+```sh
+npm ci && npm run build
+cd web && npm ci && npx playwright install chromium
+npm run build                      # the production build that vite preview serves
+DUSTIN_TESTNET=1 DUSTIN_EVIDENCE=1 npx playwright test e2e/live.spec.ts --project=desktop
+```
+
+Playwright serves the build, each test builds a fresh fixture, and each prints its run directory's path. Without `DUSTIN_EVIDENCE=1` the same tests run and write nothing; without `DUSTIN_TESTNET=1` they are skipped.
+
 Through the command line, one case per run:
 
 ```sh
@@ -62,16 +84,19 @@ node scripts/evidence-cli.mjs memo-partial    # evidence/runs/<stamp>-e3s2-parti
 node scripts/evidence-cli.mjs seq-wait        # evidence/runs/<stamp>-e3s4-wait/
 node scripts/evidence-cli.mjs baseline-zero   # evidence/runs/<stamp>-b03-base1/ (or both: node scripts/baseline-b03.mjs)
 node scripts/evidence-cli.mjs baseline-plus1  # evidence/runs/<stamp>-b03-base2/
+node scripts/evidence-cli.mjs sponsor-url     # evidence/runs/<stamp>-e6-sponsor-url/
+node scripts/evidence-cli.mjs bundle          # evidence/runs/<stamp>-e6-bundle/ (needs the Stellar CLI, stellar)
+node scripts/evidence-cli.mjs guards          # evidence/runs/<stamp>-e6-guards/ (macOS only)
 ```
 
-A second argument replaces the default label. Each run takes one to three minutes, prints each command with its exit code, and ends with a JSON summary that names its directory. The script checks every exit code against the case: an unexpected one stops the run and prints that command's output, with any secret removed. It exits 0 when the run met every expectation, 1 otherwise, and 2 for a usage error. The fixture's keys stay in the gitignored `.fixture/` directory and reach `dustin close` only through its environment, never its command line; the network settings of the environment (`DUSTIN_HORIZON_URL`, `DUSTIN_EXPLORER_BASE`) are not passed on, so every run uses the public testnet and its explorer. Commit a directory together with the code it was captured with, and only when it has no `FAILED.md`.
+A second argument replaces the default label. Each run takes one to three minutes, prints each command with its exit code, and ends with a JSON summary that names its directory. The script checks every exit code against the case: an unexpected one stops the run and prints that command's output, with any secret removed. It exits 0 when the run met every expectation, 1 otherwise, and 2 for a usage error. The fixture's keys stay in the gitignored `.fixture/` directory, and each reaches only the command that needs it, through that command's environment, never a command line: both `dustin close --execute`; the fee sponsor's alone `dustin sponsor serve`; the account's alone `dustin close --sponsor-url` and `stellar tx sign`; `close --export-unsigned` and `dustin submit` get none (the Commands table of each `summary.md` names them). The sponsor server starts with `--port 0` and the script reads its address from the start-up text; the network settings of the environment (`DUSTIN_HORIZON_URL`, `DUSTIN_EXPLORER_BASE`) are not passed on, so every run uses the public testnet and its explorer. Commit a directory together with the code it was captured with, and only when it has no `FAILED.md`.
 
 To check a transaction without the network, decode its fee-bump envelope from `report.json` with the SDK: `TransactionBuilder.fromXDR(feeBumpEnvelopeXdr, "Test SDF Network ; September 2015")` shows the fee source (the sponsor) and the inner transaction (source, sequence number, operations), and `Buffer.from(tx.hash()).toString("hex")` is the transaction hash in the explorer link.
 
 ## No secrets
 
-Every file holds public data only: public keys, hashes, envelopes with signatures, and Horizon JSON. Every file is scanned before anything reaches this directory, for a secret seed with both rules of `containsSecretSeed` (`src/errors/redact.ts`: a standalone seed-shaped string, or a checksum-valid seed glued to other characters) and for each of the fixture's secret keys as StrKey, raw hex and raw base64. One hit refuses the whole run, and nothing is written. The SDK writer (`test/helpers/evidence.ts`) scans the files it builds in memory; the CLI script stages the whole run in a temporary directory, where the CLI writes its `--report` and `--snapshot` files, scans it there and only then moves it here. An existing run directory is never overwritten.
+Every file holds public data only: public keys, hashes, envelopes with signatures, and Horizon JSON. Every file is scanned before anything reaches this directory, for a secret seed with both rules of `containsSecretSeed` (`src/errors/redact.ts`: a standalone seed-shaped string, or a checksum-valid seed glued to other characters) and for each of the run's secret keys (the fixture's, or the `guards` case's throwaway keys) as StrKey, raw hex and raw base64. One hit refuses the whole run, and nothing is written. The SDK writer (`test/helpers/evidence.ts`) scans the files it builds in memory; the CLI script stages the whole run in a temporary directory, where the CLI writes its `--report` and `--snapshot` files, scans it there and only then moves it here. An existing run directory is never overwritten.
 
 ## Testnet resets
 
-The testnet is reset to genesis about once a quarter; the next reset is scheduled for 2026-12-16 (docs/README.md, canonical decision 12). A reset deletes every account and transaction, so the explorer and Horizon links in `summary.md` stop resolving. That is why the report, the envelope XDR, the transcripts and the Horizon JSON are stored here: they remain the record after the links are gone. After a reset, running the commands above produces fresh runs with new links.
+The testnet is reset to genesis about once a quarter; the next reset is scheduled for 2026-12-16 (docs/README.md, canonical decision 12). A reset deletes every account and transaction, so the explorer and Horizon links in `summary.md` stop resolving. That is why the report, the envelope XDR, the transcripts and the Horizon JSON are stored here: they remain the record after the links are gone. After a reset, running the commands above produces fresh runs with new links. A `guards` run submits nothing and links nothing, so a reset changes nothing of it.

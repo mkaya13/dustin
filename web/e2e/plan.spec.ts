@@ -70,7 +70,7 @@ test("plans the example account from the recorded fixture and renders the plan",
   await expect(page).toHaveTitle(/testnet/i);
   await expect(page.locator(".banner")).toContainText("Testnet only");
   await expect(page.locator(".lead")).toContainText(
-    "This page only plans. It never asks for a secret key; closing happens in your terminal or your own code.",
+    "This page plans the close, and can run it from your wallet. It never asks for a secret key: your wallet signs for the account, and a fee sponsor signs only the fee bumps.",
   );
 
   await page.getByRole("button", { name: "Load the example account" }).click();
@@ -148,10 +148,16 @@ test("plans the example account from the recorded fixture and renders the plan",
   ).toHaveCount(1);
 
   // The page carries its Content-Security-Policy, and nothing on it was refused by that policy
-  // (W9): Horizon is the one host connect-src allows besides the page's own.
+  // (W9). Planning reaches Horizon only (asserted below); the hosts after it in connect-src are the
+  // execute panel's (ADR-0009, decision 8): Friendbot, named for the demo sponsor's worker, and the
+  // reader's own sponsor process on this computer. The meta policy governs the page itself:
+  // worker-src 'self' lets it start a worker only from a script of its own origin, never a blob:
+  // URL. It does not govern the worker's own requests: a worker loaded from the page's origin runs
+  // under the policy of its own response, so the Friendbot entry names the host the worker reaches
+  // and confines nothing unless the host sends the same policy as a header.
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute(
     "content",
-    /connect-src 'self' https:\/\/horizon-testnet\.stellar\.org/,
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://friendbot.stellar.org http://127.0.0.1:* http://localhost:*; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'",
   );
   expect(cspViolations).toEqual([]);
 
