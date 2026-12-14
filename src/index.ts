@@ -54,5 +54,30 @@ export type { ResultCodes } from "./execute/result-codes.js";
 // Read-only proof that a closed account is gone (AC-E2-S4-1).
 export { verifyClosed } from "./execute/verify.js";
 export type { ClosedVerification, VerifyClosedOptions } from "./execute/verify.js";
+// The unsigned-XDR export of the second Instaward (decision I2-08, story E6-S3): a signing bundle
+// for a signer elsewhere, checked against the ledger and submitted in the sponsor's fee bumps.
+export * from "./bundle/index.js";
 export { keypairSigner } from "./sponsor/signer.js";
 export type { Signer } from "./sponsor/signer.js";
+
+// The split signer of the second Instaward (docs/instaward-2/README.md): a SEP-43 wallet signs for
+// the account being closed, and a policy-guarded sponsor process signs the fee bumps.
+export { walletSigner } from "./sponsor/wallet-signer.js";
+export type { WalletSignerOptions } from "./sponsor/wallet-signer.js";
+export { createSponsorService, DEFAULT_SPONSOR_LIMITS } from "./sponsor/service.js";
+export type { SponsorService, SponsorServiceOptions } from "./sponsor/service.js";
+export { connectSponsor, httpSponsorTransport, sponsorSigner } from "./sponsor/remote.js";
+export type { HttpSponsorTransportOptions } from "./sponsor/remote.js";
+export { SEP43_USER_REJECTED, SPONSOR_PROTOCOL_VERSION } from "./sponsor/protocol.js";
+export type * from "./sponsor/protocol.js";
+// Story E6-S2: the sponsor policy as a pure function (guards G-02, G-01, G-03, G-04, G-05), for an
+// integrator whose sponsor keeps its own window of bids; createSponsorService() wraps it.
+export { ALLOWED_OPERATION_SHAPES, evaluateSponsorPolicy } from "./sponsor/policy.js";
+export type {
+  CountedBids,
+  PolicyApproval,
+  PolicyContext,
+  PolicyDecision,
+  PolicyGuard,
+  PolicyRefusal,
+} from "./sponsor/policy.js";

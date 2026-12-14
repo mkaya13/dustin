@@ -6,6 +6,7 @@ import type { HorizonAccount } from "../inspect/horizon-types.js";
 import { SECONDS_PER_LEDGER, sequenceGuard } from "../plan/guard.js";
 import type { ClosePlan } from "../plan/model.js";
 import type { LedgerReader } from "../reader/ledger-reader.js";
+import type { SubmittedTransaction } from "./report.js";
 
 export interface PreflightResult {
   ok: boolean;
@@ -44,7 +45,7 @@ function memoRequired(account: HorizonAccount): boolean {
  */
 export async function mergePreflight(
   reader: LedgerReader,
-  plan: ClosePlan,
+  plan: Pick<ClosePlan, "account" | "destination" | "memo">,
   options: {
     mergeOnly: boolean;
     /** Reads the account; the executor waits out a Horizon behind its own transactions (E4). */
@@ -102,6 +103,57 @@ export async function mergePreflight(
       ? "no subentries left, nothing sponsored, destination exists, sequence guard ok"
       : "nothing sponsored, destination exists, sequence guard ok",
   };
+}
+
+/** The reads of an account, at most, while it comes from a Horizon behind the run (E3, E4). */
+export const FRESH_ACCOUNT_READS = 5;
+
+/**
+ * The account as Horizon has it, read again while it is behind `used`, a sequence number the run
+ * saw used. Instances behind one address can lag each other: a read below a number the run's own
+ * included transactions used comes from a Horizon behind the one that took them, so it is read
+ * again after `pollIntervalMs`, at most `FRESH_ACCOUNT_READS` times in all, and the last read is
+ * returned as it is (edge cases E3, E4). Once the run is interrupted the pause ends at once, so
+ * `aborted` is checked after it and the last read is returned: reading again without a pause would
+ * poll Horizon back to back (Epic 4 review BH-2, EX-7). Null when Horizon has no such account.
+ * Shared by the executor and `submitSigningBundle` (E6 review).
+ */
+export async function readAccountCaughtUp(
+  read: () => Promise<HorizonAccount | null>,
+  used: bigint,
+  options: { pollIntervalMs: number; sleep: Sleep; aborted?: () => boolean },
+): Promise<HorizonAccount | null> {
+  for (let reads = 1; ; reads++) {
+    const account = await read();
+    if (!account || BigInt(account.sequence) >= used || reads >= FRESH_ACCOUNT_READS) {
+      return account;
+    }
+    await options.sleep(options.pollIntervalMs);
+    if (options.aborted?.()) return account;
+  }
+}
+
+/**
+ * The highest sequence number a run's envelopes show used, 0 for none: one that applied or failed
+ * on the ledger, one Horizon did not find while the account showed its number used (edge case E5),
+ * and one a `tx_bad_seq` refusal proved used. The last two count since review round 3 (R3-11): a
+ * read below them is as stale as one below an applied transaction.
+ */
+export function usedSequence(transactions: readonly SubmittedTransaction[]): bigint {
+  let most = 0n;
+  for (const t of transactions) {
+    const badSeq =
+      t.result === "rejected" &&
+      (t.resultCodes?.innerTransaction === "tx_bad_seq" ||
+        t.resultCodes?.transaction === "tx_bad_seq");
+    const used =
+      t.result === "applied" ||
+      t.result === "failed" ||
+      (t.result === "unknown" && t.sequenceUsed === true) ||
+      badSeq;
+    if (used && BigInt(t.sequence) > most) most = BigInt(t.sequence);
+  }
+  return most;
 }
 
 /** Subentries still on the account, as a readable list; signers do not count. */

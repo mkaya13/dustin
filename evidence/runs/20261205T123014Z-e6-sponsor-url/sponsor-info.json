@@ -1,0 +1,22 @@
+{
+  "protocol": 1,
+  "sponsor": "GAA3DVYMNT22NKM42TNDD3SSVVYW4LLIJPCTFMF3FUTLSVSG2QSQEC4G",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "enabled": true,
+  "limits": {
+    "maxBaseFeeStroops": 10000,
+    "maxFeePerTransactionStroops": 1000000,
+    "perCloseBudgetStroops": 2000000,
+    "perDayBudgetStroops": 100000000,
+    "windowSeconds": 86400
+  },
+  "allowedOperations": [
+    "cancel-offer",
+    "sell-balance-for-xlm",
+    "return-or-send-balance",
+    "remove-trustline",
+    "remove-data-entry",
+    "merge-account"
+  ],
+  "spentInWindowStroops": 0
+}

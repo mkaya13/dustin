@@ -12,6 +12,9 @@ adrs:
   - adr/ADR-0005-testing-strategy.md
   - adr/ADR-0006-error-taxonomy.md
   - adr/ADR-0007-web-demo-plan-only.md
+  - adr/ADR-0008-split-signer-and-sponsor-policy.md
+  - adr/ADR-0009-web-execute-path.md
+amended: 2026-12-05 (the second Instaward: section 4.14, the tree of section 10, the rows of section 11, section 12)
 ---
 
 # Dustin Architecture
@@ -188,6 +191,7 @@ interface FeeBumpSigner {
 - Preconditions asserted before signing: the inner transaction hash matches one the executor built in this run (the sponsor never signs foreign content); projected cumulative fees `<= sponsorBudgetStroops`; sponsor balance minus its own minimum balance `>=` this fee [F11], [F12].
 - Fee escalation: if a submission expires unincluded, the executor rebuilds the inner transaction (same sequence, fresh time bounds) and wraps it at `min(baseFee * 2, maxBaseFeeStroops)`. It never tries to replace a still-queued transaction, which would need 10x [F3]; it waits for the time bound to pass instead.
 - The interface exists so that a hosted sponsor can be dropped in later. That service is **stretch (outside SOW)** and its abuse controls are specified in ADR-0002.
+- As built for the second Instaward (2026-12-05): the account's signer can be a SEP-43 wallet and the fee sponsor a separate process under a published policy; the executor is unchanged. Section 4.14.
 
 ### 4.7 Executor (`src/execute`)
 
@@ -224,6 +228,7 @@ As built (PRD decision D-18 synced this document with the code): there is no `sr
 - Signals (review CL-1; Epic 4 review EX-9): `close --execute` handles SIGINT and SIGTERM from its start (https://nodejs.org/api/process.html#signal-events: a listener replaces the default exit). Before the executor runs, nothing is signed: a signal ends the command at its next step with the error code `INTERRUPTED` and exit 3, and a second signal exits 3 at once. While the executor runs, a signal is an abort of `ExecuteOptions.signal`: the executor, which checks it right before every submission, stops at its next safe point and returns its report with the stop `INTERRUPTED`, which is printed and kept; the exit code follows the report (3 nothing submitted, 5 otherwise, 0 if the close had completed). A second signal then writes the latest report copy synchronously and exits 5; with `--json` it prints the one document. While the hidden prompt or the typed confirmation waits, the handlers step aside, so Ctrl-C is that prompt's answer. The handlers are removed when the command ends; the signal source and the exit are injected (`CliDeps.signals`, `CliDeps.exit`), so tests send no real signal.
 - `dustin fixture create [--profile messy|edge] [--dir path] [--out file] [--json]` builds the D3 accounts (4.10) and writes the public manifest, the keys (mode 600, gitignored) and the recorded Horizon JSON under `--dir` (default `.fixture`).
 - `dustin fixture verify <manifest> [--snapshot file] [--json]` re-checks a fixture against SOW Appendix B, read-only; a file that is not a manifest is `MANIFEST_INVALID` (exit 2), and a testnet reset is `RESET_SUSPECTED` (exit 3) when none of the manifest's accounts exists and either Horizon's latest ledger is more than 120 ledgers behind the recorded one or none of them has history.
+- The second Instaward's commands (2026-12-05, section 4.14, story E6-S3): `dustin sponsor serve` (the policy-guarded sponsor over HTTP, 127.0.0.1 by default; its key is `DUSTIN_SPONSOR_SECRET` from the environment, `.env` or a hidden prompt, never the account's, never on the command line), `dustin sponsor info <url>`, `dustin close ... --execute --sponsor-url <url>` (the account's key only in this process; the fee bumps signed by the sponsor process), `dustin close ... --export-unsigned <file> [--valid-for <seconds>]` (the signing bundle; no secret is read) and `dustin submit <bundle> [--sponsor-url <url>]` (never reads the account's secret). Exit codes: `docs/errors.md`.
 - `--to` is canonical, `--destination` its alias; the global options are `--network testnet`, `--verbose` and `--no-color` (accepted, and it changes nothing), with `--help` and `--version`. Output is plain ASCII, never coloured (`docs/ux-design.md` principle P6), wrapped at 120 columns with hashes and URLs whole. A usage error prints the command's help, then `dustin: USAGE_ERROR: ...` and its remedy. An explorer base (`DUSTIN_EXPLORER_BASE`) that names another network is refused (`MAINNET_REFUSED`, exit 2), and the check that Horizon serves the testnet retries as the read client does. Exit codes and every error and stop code: `docs/errors.md`. The baseline recording is a manual protocol (`evidence/baseline/README.md`, section 4.11), not a command.
 
 ### 4.10 Fixture builder (`src/fixture`)
@@ -344,6 +349,38 @@ sequenceDiagram
 ```
 
 As built there is one confirmation, before anything is signed (canonical decision 4); the merge runs without a second question once the preflight passes (section 4.7).
+
+### 4.14 The second Instaward: the split signer, the sponsor policy and the signing bundle
+
+As built on 2026-12-05 (the hub [`instaward-2/README.md`](instaward-2/README.md), [ADR-0008](adr/ADR-0008-split-signer-and-sponsor-policy.md), [ADR-0009](adr/ADR-0009-web-execute-path.md)). The executor did not change: it still takes two signers, one for the account and one for the fee sponsor (4.6, ADR-0003), plans again before anything is signed and stops on drift. What changed is where each signature is made.
+
+- **The account side: `walletSigner(wallet, { address, networkPassphrase })`** (`src/sponsor/wallet-signer.ts`, story E6-S1). Any SEP-43 wallet signs each inner transaction; the secret never leaves the wallet. The answer is used only when it is the same transaction (same hash) with a signature that verifies against the closing account; otherwise `WALLET_SIGNATURE_INVALID`. SEP-43 code -4 is `WALLET_REJECTED`, any other failure `WALLET_ERROR`. It signs plain transactions only, never a fee bump.
+- **The sponsor: `createSponsorService({ signer, limits, killSwitch, audit, restore })`** (`src/sponsor/service.ts` and `policy.ts`, story E6-S2). A key behind the policy of decision I2-04, checked in this order: the kill switch (G-06), the operation allow-list and the expiry rule (G-02), proof of control (G-01), the fee cap (G-03), the per-close and per-day budgets over a rolling 24 hours (G-04, G-05), then the audit record before the answer (G-07, failing closed). Bids count by the largest one per inner source and sequence number. The service is itself a `SponsorTransport` (`info()`, `sign()`), so it is reached in the same process, from a worker of the page (the demo sponsor), or over HTTP through `dustin sponsor serve` (`src/cli/sponsor-server.ts`). The policy for people: [`sponsor-policy.md`](sponsor-policy.md); the key's custody beyond the testnet, design only: [`sponsor-key-custody.md`](sponsor-key-custody.md).
+- **The closing side: `connectSponsor(transport)` and `sponsorSigner(...)`** (`src/sponsor/remote.ts`). It reads `GET /info` (another network is `MAINNET_REFUSED`), builds each fee bump as before, has it signed through the transport and checks the answer: the same fee bump, with a valid signature of the sponsor's key (`src/sponsor/signatures.ts`); then the closing side posts it to Horizon. The sponsor never submits (decision I2-03). The CLI caps its own bid by the sponsor's published limits (`src/cli/remote-sponsor.ts`).
+- **The protocol, version 1** (`src/sponsor/protocol.ts`, decision I2-05): `GET /info` answers `SponsorInfo`; `POST /sign` takes `{ feeBumpXdr }` and answers `SponsorSignResult`, or `{ error: { code, message, guard?, remedy? } }` with 403 (a guard, `audit-log` included), 503 (the kill switch) or 400 (not a request); a signer that fails is a 500 with no body. The server listens on 127.0.0.1 unless `--allow-remote` is given, answers cross-origin requests only for the `--allow-origin` origins, and reads at most 64 KiB of a body.
+- **The signing bundle** (`src/bundle/`, decision I2-08, story E6-S3). `exportSigningBundle()` writes the plan's inner transactions unsigned (fee 0, consecutive sequence numbers, an upper time bound `--valid-for` seconds ahead, default 3,600), each with its hash and XDR, for any signer that reads XDR; `signSigningBundle()` signs every transaction of a bundle with any signer of the account (a keypair, a wallet through `walletSigner()`) and submits nothing; `checkSigningBundle()` and `submitSigningBundle()` check each signed transaction against the bundle and the account's state now, wrap each in the sponsor's fee bump (a local key or a sponsor URL) and submit them in order, stopping at the first failure with a `BundleStopCode`.
+- **The page** (`web/src/execute/`, ADR-0009, story E6-S4). A panel loaded only when the reader opens it offers the demo sponsor (a throwaway testnet key funded by Friendbot, in a module worker running the same `createSponsorService()`) or the reader's own sponsor process at a loopback URL, signs through a Stellar Wallets Kit module with `walletSigner()`, takes the typed confirmation of the destination's last four characters, and runs `executeClose()` with `onDrift: "abort"`; its receipt is the CLI's.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant P as Closing side (page or CLI)
+  participant W as Wallet (SEP-43)
+  participant S as Sponsor (policy)
+  participant H as Horizon testnet
+  P->>H: GET the account, plan again
+  Note over P: the fresh plan's hash must equal the approved one, else PLAN_CHANGED and nothing is signed
+  loop each transaction of the plan
+    P->>W: signTransaction(inner XDR, testnet, address)
+    W-->>P: signedTxXdr (same hash, the account's signature checked)
+    P->>S: POST /sign { feeBumpXdr }
+    Note over S: G-06, G-02, G-01, G-03, G-04, G-05, then the audit record (G-07)
+    S-->>P: the signed fee bump (the sponsor's signature checked)
+    P->>H: POST /transactions (the fee bump)
+    H-->>P: applied, ledger, fee charged to the sponsor
+  end
+  P->>H: GET the account: 404 once merged
+```
 
 ## 5. Ordering rules and transaction grouping
 
@@ -538,15 +575,18 @@ Nothing can lower a sequence number, so waiting is the only remedy. The live tes
     plan/                 # plan-close.ts (entry), plan.ts, order.ts (R1-R9), ladder.ts, grouping.ts, guard.ts,
                           # fees.ts, blockers.ts, claimable.ts, recovery.ts, model.ts (ClosePlan)
     tx/                   # build-inner.ts (steps -> operations), operations.ts
-    sponsor/              # signer.ts (Signer, keypairSigner), fee-bump.ts, sponsor.ts (budget and balance)
+    sponsor/              # signer.ts (Signer, keypairSigner), fee-bump.ts, sponsor.ts (budget and balance); the second
+                          # Instaward's wallet-signer.ts, service.ts, policy.ts, remote.ts, protocol.ts, signatures.ts
     execute/              # executor.ts, attempt.ts, submit.ts, classify.ts, result-codes.ts, preflight.ts, replan.ts,
                           # abort.ts, events.ts, options.ts, report.ts (CloseReport), summary.ts, verify.ts
     render/               # plan-text.ts, report-text.ts
+    bundle/               # the signing bundle: model.ts, export.ts, check.ts, submit.ts, index.ts
     errors/               # dustin-error.ts (DustinError and its codes), redact.ts, remedies.ts
     fixture/              # builder.ts and messy.ts (messy), edge.ts and edge-builder.ts (edge), verify.ts,
                           # edge-verify.ts, manifest.ts, reset.ts
-    cli/                  # main.ts, program.ts, run.ts, commands/{plan,close,fixture}.ts, exit-codes.ts, secrets.ts,
-                          # env.ts, prompt.ts, output.ts, channel.ts, version.ts
+    cli/                  # main.ts, program.ts, run.ts, commands/{plan,close,fixture,sponsor,bundle}.ts, exit-codes.ts,
+                          # secrets.ts, env.ts, prompt.ts, output.ts, channel.ts, version.ts, sponsor-server.ts,
+                          # remote-sponsor.ts
   test/
     unit/                 # the offline tier: every module, the CLI on a fake ledger, the scripts, the testing entry
     testnet/              # the live tier: fresh fixtures from Friendbot in every file
@@ -555,9 +595,12 @@ Nothing can lower a sequence number, so waiting is the only remedy. The live tes
   examples/               # close-with-sponsor.ts, plan-a-fixture.ts: type-checked against dist in CI
   scripts/                # check-package.mjs, evidence-check.mjs, evidence-cli.mjs, evidence-plan.mjs,
                           # baseline-b03.mjs, remap-commit-hashes.mjs, demo/ (make-demo.mjs, explorer-shots.mjs, take.exp)
+  web/                    # the page (ADR-0007, ADR-0009): src/ (the planner view), src/execute/ (the execute panel,
+                          # the demo sponsor's worker, the wallet modules), e2e/ (Playwright), test/ (unit)
   docs/                   # this planning package, adr/, write-up.md, integration-notes.md, errors.md, test-matrix.md,
-                          # runbooks/, reviews/, stories/
-  evidence/               # the evidence package: runs/, tests/, baseline/, demo/, plan/
+                          # sponsor-policy.md, sponsor-key-custody.md, instaward-2/, pilot/, runbooks/, reviews/, stories/
+  evidence/               # the evidence package: runs/, tests/, baseline/, demo/, plan/, instaward-2/
+  .github/workflows/      # ci.yml, testnet.yml, release.yml (npm provenance, the second Instaward)
 ```
 
 As built (PRD decision D-18, 2026-09-30): the tree above is the repository's; the design's `src/report`, `src/baseline`, `cli/commands/{baseline,doctor}`, `docs/ordering-rules.md` and `docs/integration.md` were not built (the write-up is `docs/write-up.md`, the integration notes `docs/integration-notes.md`; PRD decision D-13 for the commands).
@@ -577,6 +620,8 @@ Mapping to deliverables, as built: D1 = `config`, `reader`, `inspect`, `plan`, `
 | Malicious or careless issuer | Between plan and execution it can claw back (`AUTH_CLAWBACK_ENABLED`) [F10], deauthorise (`AUTH_REVOCABLE`) [F8], or mark itself memo-required. All three surface as inner-operation failures, trigger a re-plan, and end either in a different rung or in an `UNCLOSABLE_BALANCE` with the issuer named. No path lets an issuer extract XLM from the account or the sponsor: rung 2 payments only ever send the issuer its own asset, which burns. |
 | DEX manipulation | Rung 1 uses `destMin` from the Horizon quote minus slippage (default 1%) [F9]; an adversarial book yields `UNDER_DESTMIN` and a fall-through, never a bad fill. Dust proceeds below 1 stroop are not attempted. |
 | Front-running of offers | Cancelling an offer that has just been filled returns `MANAGE_SELL_OFFER_NOT_FOUND` (state drift -> re-plan); the new snapshot reflects the changed balances. |
+| Wallet signing (2026-12-05) | The account's key stays in the wallet: `walletSigner()` sends the inner transaction's XDR and accepts only the same transaction with a valid signature of the closing account; it never signs a fee bump. The page asks for no secret and stores none; the CLI's bundle path reads no account secret at all. |
+| Sponsor process (2026-12-05) | The policy of section 4.14 refuses at the first failing guard; every decision is on disk before its answer, and a record that cannot be written withholds the signature; budgets are read back from the audit log at start-up; a kill-switch file stops every signature. The server listens on loopback unless told otherwise and answers only the origins it is given; its key never comes from the command line (the environment, `.env` or a hidden prompt). Mainnet-grade custody (KMS or HSM) is a design, not code: [`sponsor-key-custody.md`](sponsor-key-custody.md). |
 | Third-party code | Two runtime dependencies (`@stellar/stellar-sdk`, `commander`); `npm audit` in CI; lockfile committed. |
 | Testnet reset | The evidence package stores Horizon JSON, envelope and result XDR and screenshots because the ledger and the explorer will be wiped at the next reset [F18]. |
 
@@ -591,6 +636,8 @@ Does Dustin need a frontend, a backend, or a contract for the 30-day SOW? **No, 
 Post-SOW shape, all **stretch (outside SOW)**: a hosted fee-bump relay with abuse controls (ADR-0002), a wallet integration where the wallet signs the inner transactions and the relay wraps them (the fee-bump split in ADR-0003 is what makes this a drop-in), mainnet with a managed sponsor key (KMS/HSM) and mainnet-grade fee policy, liquidity-pool withdrawal and claimable-balance handling, and RPC-based entry-level sponsorship attribution. None of these change the planner.
 
 **Post-sprint (2026-10-01), outside the SOW: a plan-only web demo.** `web/` holds a static Vite page that runs the read-only planner in the browser against the testnet Horizon and renders the plan in the CLI's words; it has no signer, no field for a secret and no server, and it is local, not hosted (ADR-0007, `web-demo.md`). It does not change the verdict above for the SOW. What it changed in the SDK: the entry `@mkaya13/stellar-dustin` is browser-safe (no `node:` import and no `Buffer` reachable from it; `sha256Hex` from the Stellar SDK's `hash()`, every plan hash unchanged; `scripts/check-browser-safe.mjs` enforces it on the build), and `stepAction()` and `subjectLabel()` of `src/render/plan-text.ts` are exported; the CLI and `@mkaya13/stellar-dustin/testing` keep Node's APIs.
+
+**The second Instaward (2026-12-05): the page closes.** ADR-0009 amends ADR-0007's first decision: the hosted page gains an execute path, with the wallet signing the inner transactions and a policy-guarded sponsor signing the fee bumps (section 4.14). Still no backend of this project's: the sponsor runs in a worker of the page (the demo) or as the reader's own `dustin sponsor serve`; a hosted relay that submits for anyone stays out of scope (decision I2-03). Still no contract.
 
 ## 13. SOW assumptions found technically wrong or risky
 

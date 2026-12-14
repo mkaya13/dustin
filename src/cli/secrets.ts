@@ -96,6 +96,56 @@ export async function askCloseSigners(
   return closeSigners(accountKeypair, sponsorSigner(account, sponsor), sponsor);
 }
 
+/**
+ * The account's secret alone, for `dustin close --execute --sponsor-url` (story E6-S3): the fee
+ * bumps are signed by a remote sponsor, so DUSTIN_SPONSOR_SECRET is neither needed nor read. The
+ * same sources as `askCloseSigners`: the environment, then `.env`, then the hidden prompt when
+ * `prompt` is given.
+ */
+export async function askAccountSigner(
+  account: string,
+  sources: SecretSources,
+  prompt: SecretPrompt | undefined,
+): Promise<Signer> {
+  const stored = storedSecrets(sources);
+  const found =
+    stored("DUSTIN_ACCOUNT_SECRET") ??
+    (prompt ? await asked("DUSTIN_ACCOUNT_SECRET", prompt) : missing("DUSTIN_ACCOUNT_SECRET"));
+  return keypairSigner(accountSigner(account, found));
+}
+
+/** The sponsor's signer, and how a message names its secret (Epic 4 review EX-10). */
+export interface SponsorSecret {
+  feeSponsor: Signer;
+  sponsorSource: string;
+}
+
+/**
+ * The sponsor's secret alone (story E6-S3): `dustin submit` signs only the fee bumps around a
+ * bundle that was signed elsewhere, and `dustin sponsor serve` signs only the fee bumps its policy
+ * lets through, so neither reads DUSTIN_ACCOUNT_SECRET. The environment, then `.env`, then the
+ * hidden prompt when `prompt` is given. `account` is the account being closed, which the sponsor
+ * must not be, or null when there is none (`sponsor serve`). `command` names the command in the
+ * remedy of a missing secret.
+ */
+export async function askSponsorSecret(
+  account: string | null,
+  sources: SecretSources,
+  prompt: SecretPrompt | undefined,
+  command: string,
+): Promise<SponsorSecret> {
+  const stored = storedSecrets(sources);
+  const found =
+    stored("DUSTIN_SPONSOR_SECRET") ??
+    (prompt
+      ? await asked("DUSTIN_SPONSOR_SECRET", prompt, command)
+      : missing("DUSTIN_SPONSOR_SECRET", undefined, command));
+  return {
+    feeSponsor: keypairSigner(sponsorSigner(account, found)),
+    sponsorSource: secretSource("DUSTIN_SPONSOR_SECRET", found),
+  };
+}
+
 /** A lookup in the environment, then in `.env`, which is read at most once. */
 function storedSecrets(sources: SecretSources): (name: SecretName) => Found | null {
   let dotEnv: Partial<Record<SecretName, string>> | undefined;
@@ -110,7 +160,11 @@ function storedSecrets(sources: SecretSources): (name: SecretName) => Found | nu
 }
 
 /** The secret typed at the hidden prompt, or the MISSING error when none was. */
-async function asked(name: SecretName, prompt: SecretPrompt): Promise<Found> {
+async function asked(
+  name: SecretName,
+  prompt: SecretPrompt,
+  command = "close --execute",
+): Promise<Found> {
   let answer: string | null | { unasked: string };
   try {
     answer = await prompt(
@@ -120,29 +174,34 @@ async function asked(name: SecretName, prompt: SecretPrompt): Promise<Found> {
     answer = null;
   }
   if (answer !== null && typeof answer === "object") {
-    return missing(name, `the hidden prompt was not asked: ${answer.unasked}`);
+    return missing(name, `the hidden prompt was not asked: ${answer.unasked}`, command);
   }
   if (answer === null) {
     return missing(
       name,
       "no secret was typed at the hidden prompt (the input ended, or Ctrl-C was pressed)",
+      command,
     );
   }
   const value = answer.trim();
   if (!value) {
     // Epic 4 review BH-21: Enter on an empty line is neither the end of input nor Ctrl-C.
-    return missing(name, "no secret was typed at the hidden prompt (the line entered was empty)");
+    return missing(
+      name,
+      "no secret was typed at the hidden prompt (the line entered was empty)",
+      command,
+    );
   }
   return { value, origin: PROMPT };
 }
 
-function missing(name: SecretName, why?: string): never {
+function missing(name: SecretName, why?: string, command = "close --execute"): never {
   throw new DustinError(
     MISSING[name],
     `${name} is not set: neither the environment nor .env in the working directory holds it${why ? `, and ${why}` : ""}.`,
     {
       stage: "config",
-      remedy: `Set ${name} (${ROLE[name]}) in the environment or in .env, or run close --execute in a terminal without --json to type it at a hidden prompt; never pass a secret on the command line.`,
+      remedy: `Set ${name} (${ROLE[name]}) in the environment or in .env, or run ${command} in a terminal${command === "sponsor serve" ? "" : " without --json"} to type it at a hidden prompt; never pass a secret on the command line.`,
     },
   );
 }
@@ -200,9 +259,9 @@ function accountSigner(account: string, found: Found): Keypair {
   return keypair;
 }
 
-function sponsorSigner(account: string, found: Found): Keypair {
+function sponsorSigner(account: string | null, found: Found): Keypair {
   const keypair = keypairOf("DUSTIN_SPONSOR_SECRET", found);
-  if (keypair.publicKey() === account) {
+  if (account !== null && keypair.publicKey() === account) {
     throw new DustinError(
       "INVALID_ADDRESS",
       `${capital(secretSource("DUSTIN_SPONSOR_SECRET", found))} belongs to the account being closed; the fee sponsor must be a different account.`,

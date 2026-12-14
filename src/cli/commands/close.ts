@@ -30,6 +30,13 @@ import type { Signer } from "../../sponsor/signer.js";
 import { jsonText, textOf, type Channel, type Failure } from "../channel.js";
 import { ExitCode, exitCodeForReport } from "../exit-codes.js";
 import {
+  connectRemoteSponsor,
+  remoteFeeLimits,
+  type RemoteFeeLimits,
+  type SponsorDeps,
+} from "../remote-sponsor.js";
+import {
+  askAccountSigner,
   askCloseSigners,
   loadCloseSigners,
   type CloseSigners,
@@ -77,6 +84,12 @@ export interface CloseCommandOptions extends PlanCommandOptions {
   yes?: boolean;
   partial?: boolean;
   report?: string;
+  /** Write the plan's transactions, unsigned, to this file for a signer elsewhere (E6-S3). */
+  exportUnsigned?: string;
+  /** With --export-unsigned: seconds of ledger time the transactions stay valid. */
+  validFor?: string;
+  /** With --execute: the sponsor server that signs the fee bumps (E6-S3). */
+  sponsorUrl?: string;
 }
 
 export interface CloseContext extends CommandContext {
@@ -104,13 +117,15 @@ export interface CloseContext extends CommandContext {
    * least 200 ms, src/config/pauses.ts), or the executor itself.
    */
   execute?: { sleep?: Sleep; executeClose?: typeof executeClose };
+  /** How a sponsor URL is reached (story E6-S3); tests replace the parts. */
+  sponsor?: SponsorDeps;
 }
 
 const EXECUTION_HEADING =
   "Dustin plan  (re-read for execution: nothing is signed before you confirm)";
 
 const grouped = (n: number) => n.toLocaleString("en-US");
-const xlm = (stroops: number | bigint) => `${formatStroops(BigInt(stroops))} XLM`;
+export const xlm = (stroops: number | bigint) => `${formatStroops(BigInt(stroops))} XLM`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
@@ -130,6 +145,9 @@ export async function closeExecute(
   ctx: CloseContext,
 ): Promise<ExitCode> {
   const { out } = ctx;
+  if (options.validFor !== undefined) {
+    out.notice("note: --valid-for has no effect without --export-unsigned.");
+  }
   // With --json, standard output carries exactly one JSON document once the plan was shown: the
   // close report once the executor has one, and otherwise the plan (kind "dustin-close-plan") that
   // was refused or could not run, whatever stopped it: a refusal, the confirmation, the --report
@@ -171,14 +189,14 @@ export async function closeExecute(
 }
 
 /** The interruption of `close --execute` before anything was signed (Epic 4 review EX-9). */
-class InterruptedBeforeSigning extends Error {
+export class InterruptedBeforeSigning extends Error {
   constructor(readonly signal: HandledSignal) {
     super(`interrupted by ${signal} before anything was signed`);
   }
 }
 
 /** How an interruption before anything was signed is reported: INTERRUPTED, exit 3. */
-function interruptedBeforeSigning(name: HandledSignal): Failure {
+export function interruptedBeforeSigning(name: HandledSignal): Failure {
   return {
     code: "INTERRUPTED",
     message: `The command was interrupted (${name}) before anything was signed; nothing was signed or submitted.`,
@@ -207,7 +225,22 @@ async function closeGuarded(
 
   // Canonical decision 4: the environment, then `.env`, then a hidden prompt in a terminal (review
   // finding CA-18, PRD decision D-11). Machine mode never asks (review finding AA-10). While the
-  // prompt waits the signal handlers are off, so Ctrl-C there is the prompt's own answer.
+  // prompt waits the signal handlers are off, so Ctrl-C there is the prompt's own answer. With
+  // --sponsor-url (story E6-S3) a sponsor server signs the fee bumps, so only the account's
+  // secret is read.
+  if (options.sponsorUrl !== undefined) {
+    const remoteOptions = { ...options, sponsorUrl: options.sponsorUrl };
+    return closeWithRemoteSponsor(
+      account,
+      destination,
+      baseFee,
+      remoteOptions,
+      ctx,
+      guard,
+      shown,
+      document,
+    );
+  }
   const signers = options.json
     ? loadCloseSigners(account, ctx.secrets)
     : await guard.suspended(() => askCloseSigners(account, ctx.secrets, ctx.secretPrompt));
@@ -254,6 +287,96 @@ async function closeGuarded(
     baseFee,
     signers,
     sponsor,
+    remote: null,
+    config,
+    reader,
+    plan,
+    options,
+    ctx,
+    out,
+    document,
+    guard,
+  });
+}
+
+/**
+ * `close --execute --sponsor-url <url>` (story E6-S3): the account's secret alone, then the sponsor
+ * server (`connectSponsor`: another network, a sponsor switched off or one that cannot be reached is
+ * refused before anything is planned), --sponsor checked against it, and a plan whose fee sponsor,
+ * budget and cap per operation come from the sponsor's published limits (`remoteFeeLimits`). From
+ * the plan on, the run is the one of a local sponsor; the sponsor signs each fee bump under its
+ * policy, and a refusal stops the run with its code.
+ */
+async function closeWithRemoteSponsor(
+  account: string,
+  destination: string,
+  baseFee: number | undefined,
+  options: CloseCommandOptions & { sponsorUrl: string },
+  ctx: CloseContext,
+  guard: SignalGuard,
+  shown: (plan: ClosePlan) => void,
+  document: (value: ClosePlan | CloseReport) => void,
+): Promise<ExitCode> {
+  const { out } = ctx;
+  const accountSigner = options.json
+    ? await askAccountSigner(account, ctx.secrets, undefined)
+    : await guard.suspended(() => askAccountSigner(account, ctx.secrets, ctx.secretPrompt));
+  guard.check();
+  const remote = await connectRemoteSponsor(options.sponsorUrl, ctx.sponsor);
+  guard.check();
+  const sponsor = remote.info.sponsor;
+  if (options.sponsor !== undefined && options.sponsor !== sponsor) {
+    throw new DustinError(
+      "WRONG_SIGNER",
+      `--sponsor names ${options.sponsor}, but the sponsor at ${remote.url} is ${sponsor}.`,
+      {
+        stage: "config",
+        remedy:
+          "Leave --sponsor out (the sponsor is the one at --sponsor-url) or fix it, or use the sponsor URL of that account.",
+      },
+    );
+  }
+  if (sponsor === account) {
+    throw new DustinError(
+      "INVALID_ADDRESS",
+      `The sponsor at ${remote.url} is the account being closed; the fee sponsor must be a different account.`,
+      { stage: "config", remedy: "Use a sponsor server whose sponsor is another, funded account." },
+    );
+  }
+  const limits = remoteFeeLimits(remote, baseFee);
+  const config = ctx.config();
+  await verifyHorizonIsTestnet(config.horizonUrl, ctx.fetch, ctx.horizon ?? {});
+  guard.check();
+  const reader = horizonReader(
+    horizonJson(config.horizonUrl, { ...(ctx.fetch ? { fetch: ctx.fetch } : {}), ...ctx.horizon }),
+  );
+  const plan = await planClose(
+    {
+      account,
+      destination,
+      feeSponsor: sponsor,
+      ...(options.memo ? { memo: options.memo } : {}),
+      ...(options.preferDestination ? { preferDestination: true } : {}),
+      ...(baseFee !== undefined ? { baseFeeStroops: baseFee } : {}),
+      budgetStroops: limits.budgetStroops,
+      maxBaseFeeStroops: limits.maxBaseFeeStroops,
+    },
+    { config, reader },
+  );
+  out.say(renderPlan(plan, { heading: EXECUTION_HEADING }));
+  shown(plan);
+  guard.check();
+  return executeShownPlan({
+    account,
+    destination,
+    baseFee,
+    signers: {
+      account: accountSigner,
+      feeSponsor: remote.signer,
+      sponsorSource: `the sponsor at ${remote.url}`,
+    },
+    sponsor,
+    remote: { url: remote.url, ...limits },
     config,
     reader,
     plan,
@@ -272,6 +395,8 @@ interface ShownPlan {
   baseFee: number | undefined;
   signers: CloseSigners;
   sponsor: string;
+  /** The sponsor server of --sponsor-url and the fee limits taken from it, or null. */
+  remote: (RemoteFeeLimits & { url: string }) | null;
   config: ResolvedConfig;
   reader: LedgerReader;
   plan: ClosePlan;
@@ -376,7 +501,7 @@ async function executeShownPlan(shown: ShownPlan): Promise<ExitCode> {
   }
   // The report file is checked (and its directory created) before the confirmation.
   const receipt = options.report !== undefined ? receiptFile(options.report, ctx) : null;
-  out.say(summary(plan, spendable, baseFee));
+  out.say(summary(plan, spendable, baseFee, shown.remote?.url));
   if (options.yes) {
     out.say(
       "\nCONFIRMATION SKIPPED: --yes was given, so the typed confirmation was not asked. Executing now.\n",
@@ -386,7 +511,7 @@ async function executeShownPlan(shown: ShownPlan): Promise<ExitCode> {
     }
   } else {
     // The handlers are off while the question waits: Ctrl-C there is "not confirmed" (exit 3).
-    await guard.suspended(() => confirm(destination, ctx.prompt));
+    await guard.suspended(() => confirm(destination, ctx.prompt, "close"));
   }
   guard.check();
   return runExecutor(
@@ -446,7 +571,15 @@ async function runExecutor(
       submitter: horizonSubmitter(config.horizonUrl, ctx.fetch ? { fetch: ctx.fetch } : {}),
       // --base-fee is recorded in the plan as an override, which every re-plan keeps (review
       // R12); as the cap it also stops fee escalation from bidding above what the plan showed.
-      ...(baseFee !== undefined ? { maxBaseFeeStroops: baseFee } : {}),
+      // A sponsor server's limits bound both the cap and the budget (story E6-S3).
+      ...(shown.remote
+        ? {
+            maxBaseFeeStroops: shown.remote.maxBaseFeeStroops,
+            budgetStroops: shown.remote.budgetStroops,
+          }
+        : baseFee !== undefined
+          ? { maxBaseFeeStroops: baseFee }
+          : {}),
       ...(ctx.execute?.sleep ? { sleep: ctx.execute.sleep } : {}),
       signal: guard.signal,
       onEvent: (event) => {
@@ -606,7 +739,7 @@ function forcedCopy(
  * executor runs (`executing`), the first signal aborts `signal`, the executor's AbortSignal, and a
  * second runs the executor's forced exit. A further signal asks `exit` again with the same code.
  */
-interface SignalGuard {
+export interface SignalGuard {
   /** The executor's AbortSignal, aborted by the first signal with its name as the reason. */
   readonly signal: AbortSignal;
   /** Throws `InterruptedBeforeSigning` once a signal arrived; call it only before the executor. */
@@ -622,8 +755,8 @@ interface SignalGuard {
   dispose(): void;
 }
 
-function signalGuard(
-  ctx: CloseContext,
+export function signalGuard(
+  ctx: Pick<CloseContext, "out" | "signals" | "exit">,
   beforeSigning: (name: HandledSignal) => ExitCode,
 ): SignalGuard {
   const controller = new AbortController();
@@ -693,7 +826,10 @@ function signalGuard(
  * is all there is. For people it follows the receipt on standard output; with --json it is a
  * `notice` line.
  */
-function receiptLine(receipt: { path: string; ok: boolean; written: boolean }, out: Channel): void {
+export function receiptLine(
+  receipt: { path: string; ok: boolean; written: boolean },
+  out: Channel,
+): void {
   const printed = out.mode.json
     ? "the report printed on standard output"
     : "the receipt printed here";
@@ -729,22 +865,38 @@ function unconfirmedSigners(signers: CloseSigners): CloseSigners {
   return { account: refusing(signers.account), feeSponsor: refusing(signers.feeSponsor) };
 }
 
-/** The note printed by `close` without `--execute` when flags that need it were given. */
+/**
+ * The note printed by `close` without `--execute` (and without `--export-unsigned`) when flags that
+ * need one of them were given.
+ */
 export function ignoredFlagsNote(options: CloseCommandOptions): string | null {
   const flags = [
     ...(options.yes ? ["--yes"] : []),
     ...(options.partial ? ["--partial"] : []),
     ...(options.report !== undefined ? ["--report"] : []),
+    ...(options.sponsorUrl !== undefined ? ["--sponsor-url"] : []),
   ];
-  if (flags.length === 0) return null;
-  const list =
-    flags.length === 1 ? flags[0]! : `${flags.slice(0, -1).join(", ")} and ${flags.at(-1)!}`;
-  return `note: ${list} ${flags.length === 1 ? "has" : "have"} no effect without --execute; this is a dry run.`;
+  const parts: string[] = [];
+  if (flags.length > 0) {
+    parts.push(
+      `${listed(flags)} ${flags.length === 1 ? "has" : "have"} no effect without --execute`,
+    );
+  }
+  if (options.validFor !== undefined) {
+    parts.push("--valid-for has no effect without --export-unsigned");
+  }
+  return parts.length === 0 ? null : `note: ${parts.join("; ")}; this is a dry run.`;
+}
+
+/** "--a", "--a and --b", "--a, --b and --c". */
+export function listed(flags: readonly string[]): string {
+  return flags.length === 1 ? flags[0]! : `${flags.slice(0, -1).join(", ")} and ${flags.at(-1)!}`;
 }
 
 const json = (value: unknown) => jsonText(value, 2);
 
-async function sponsorSpendable(reader: LedgerReader, sponsor: string): Promise<bigint> {
+/** What the sponsor can spend above its minimum balance, in stroops; -1 when it does not exist. */
+export async function sponsorSpendable(reader: LedgerReader, sponsor: string): Promise<bigint> {
   const [ledger, account] = await Promise.all([reader.latestLedger(), reader.account(sponsor)]);
   if (!account) return -1n;
   return reserveFromHorizon(account, BigInt(ledger.base_reserve_in_stroops)).spendable;
@@ -765,8 +917,16 @@ function wrapped(text: string, indent: number): string {
   return lines.map((l) => `${" ".repeat(indent)}${l}\n`).join("");
 }
 
-function notClosable(plan: ClosePlan): string {
-  let text = `\nNot executed: the plan cannot end in a merge (status ${plan.status.toUpperCase()}), so nothing was signed or submitted.\n`;
+/**
+ * Why a plan that cannot end in a merge was not run: its unclosable items and blockers, and the
+ * last line, which says how to go on (`dustin close --export-unsigned` gives its own).
+ */
+export function notClosable(
+  plan: ClosePlan,
+  heading = "Not executed",
+  last = "To run everything else now, add --partial: the steps above run, the account is not merged.",
+): string {
+  let text = `\n${heading}: the plan cannot end in a merge (status ${plan.status.toUpperCase()}), so nothing was signed or submitted.\n`;
   // Each item with its subject, the rungs of the ladder ruled out and the remedy (AC-E3-S2-3).
   for (const item of plan.unclosable) {
     text += unclosableLines(item, 4)
@@ -776,8 +936,7 @@ function notClosable(plan: ClosePlan): string {
   for (const b of plan.blockers) {
     text += `  ${b.code}${b.permanent ? " (permanent)" : ""}\n${wrapped(b.reason, 4)}${wrapped(`remedy: ${b.remedy}`, 4)}`;
   }
-  text +=
-    "To run everything else now, add --partial: the steps above run, the account is not merged.\n";
+  text += `${last}\n`;
   return text;
 }
 
@@ -786,6 +945,7 @@ function summary(
   plan: ClosePlan,
   sponsorSpendableStroops: bigint,
   baseFee: number | undefined,
+  remoteUrl?: string,
 ): string {
   const merge = plan.transactions.findIndex((t) =>
     t.stepIds.some((id) => plan.steps.find((s) => s.id === id)?.kind === "merge"),
@@ -810,6 +970,11 @@ function summary(
       ? `  receives     ${plan.recovery.xlmToDestination} XLM through the merge in tx ${merge + 1}, which cannot be undone`
       : "  receives     nothing through a merge: the account is not merged and stays open",
     `  sponsor      ${plan.feeSponsor ?? ""}`,
+    ...(remoteUrl !== undefined
+      ? [
+          `               the sponsor server at ${remoteUrl}, which signs each fee bump its policy allows`,
+        ]
+      : []),
     ...(plan.memo !== null
       ? [
           // The merge is named only when one is planned (review round 3, R3-32).
@@ -817,7 +982,7 @@ function summary(
         ]
       : []),
     `  pays         every fee; the plan bids ${bid}`,
-    `  at most      ${xlm(plan.fees.budgetStroops)}, the close budget; retries and re-plans can bid more than the plan, never more`,
+    `  at most      ${xlm(plan.fees.budgetStroops)}, the close budget${remoteUrl !== undefined ? " (the sponsor's limits)" : ""}; retries and re-plans can bid more than the plan, never more`,
     `  can spend    ${xlm(sponsorSpendableStroops)}`,
     `  signs        ${plural(plan.transactions.length, "fee-bumped transaction", "fee-bumped transactions")}, ${plural(ops, "operation", "operations")}, signed by the account`,
     `  unclosable   ${plural(plan.unclosable.length, "item", "items")}${plan.unclosable.length > 0 ? ", staying on the account" : ""}`,
@@ -826,12 +991,34 @@ function summary(
 }
 
 /**
+ * The command a typed confirmation guards: `close --execute`, or `submit` of a signing bundle. A
+ * declined confirmation names what it held back and how that command skips the question (E6
+ * review: `--yes` works with `close` only together with `--execute`, with `submit` as it is).
+ */
+export type ConfirmedCommand = "close" | "submit";
+
+const SKIP_QUESTION: Readonly<Record<ConfirmedCommand, string>> = {
+  close: "add --yes for a non-interactive run (it works only with --execute)",
+  submit: "add --yes to submit without the question",
+};
+
+const HELD_BACK: Readonly<Record<ConfirmedCommand, string>> = {
+  close: "Nothing was executed.",
+  submit: "Nothing was submitted.",
+};
+
+/**
  * The typed confirmation. It is asked only where the user saw the facts it confirms: the prompt
  * learns which stream carried them (`facts`) and declines to ask when that stream, its own input
  * or its output is not a terminal, naming which (review round 3, R3-28, R3-31).
  */
-async function confirm(destination: string, prompt: Prompt | undefined): Promise<void> {
+export async function confirm(
+  destination: string,
+  prompt: Prompt | undefined,
+  command: ConfirmedCommand,
+): Promise<void> {
   const tail = destination.slice(-4);
+  const declined = (why: string, remedy?: string) => declinedError(command, why, remedy);
   if (!prompt) {
     throw declined("no terminal is available to ask on (the input is not interactive)");
   }
@@ -848,7 +1035,7 @@ async function confirm(destination: string, prompt: Prompt | undefined): Promise
   if (answer !== null && typeof answer === "object") {
     throw declined(
       `the question was not asked: ${answer.unasked}`,
-      "Run the command in a terminal without redirecting its input, standard output or standard error, or add --yes for a non-interactive run (it works only with --execute).",
+      `Run the command in a terminal without redirecting its input, standard output or standard error, or ${SKIP_QUESTION[command]}.`,
     );
   }
   if (answer === null) {
@@ -860,12 +1047,12 @@ async function confirm(destination: string, prompt: Prompt | undefined): Promise
   }
 }
 
-function declined(why: string, remedy?: string): DustinError {
-  return new DustinError("CONFIRMATION_DECLINED", `Not confirmed: ${why}. Nothing was executed.`, {
+function declinedError(command: ConfirmedCommand, why: string, remedy?: string): DustinError {
+  return new DustinError("CONFIRMATION_DECLINED", `Not confirmed: ${why}. ${HELD_BACK[command]}`, {
     stage: "config",
     remedy:
       remedy ??
-      "Run the command in a terminal and type the last 4 characters of the destination, or add --yes for a non-interactive run (it works only with --execute).",
+      `Run the command in a terminal and type the last 4 characters of the destination, or ${SKIP_QUESTION[command]}.`,
   });
 }
 
@@ -1077,13 +1264,22 @@ function sameFile(a: string, b: string): boolean {
  * checked before anything is signed; a write that fails later only warns, because stopping a
  * close half way would be worse.
  */
-type ReceiptFile = ReturnType<typeof receiptFile>;
+export type ReceiptFile = ReturnType<typeof receiptFile>;
 
-function receiptFile(path: string, ctx: CloseContext) {
+/**
+ * `what` names the file in messages and `option` the flag that named it: the same checks and the
+ * same atomic writes keep the signing bundle of `--export-unsigned` (story E6-S3).
+ */
+export function receiptFile(
+  path: string,
+  ctx: { secrets: SecretSources; out: Channel },
+  what = "report",
+  option = "--report",
+) {
   const refuse = (detail: string) =>
-    new DustinError("CONFIG_INVALID", `Cannot write the report file ${path}: ${detail}.`, {
+    new DustinError("CONFIG_INVALID", `Cannot write the ${what} file ${path}: ${detail}.`, {
       stage: "config",
-      remedy: "Choose a writable file path for --report.",
+      remedy: `Choose a writable file path for ${option}.`,
       // The path is printed as it is, never broken or collapsed (Epic 4 review EX-8).
       details: { path },
     });
@@ -1121,11 +1317,11 @@ function receiptFile(path: string, ctx: CloseContext) {
     for (let n = 1; existsSync(aside); n += 1) aside = `${path}.${stamp}-${n}`;
     try {
       renameSync(path, aside);
-      ctx.out.notice(`the earlier report ${path} was kept as ${aside}.`, [path, aside]);
+      ctx.out.notice(`the earlier ${what} ${path} was kept as ${aside}.`, [path, aside]);
       return (target = path);
     } catch {
       ctx.out.notice(
-        `warning: the earlier report ${path} could not be moved aside; this run's report is written to ${aside}.`,
+        `warning: the earlier ${what} ${path} could not be moved aside; this run's ${what} is written to ${aside}.`,
         [path, aside],
       );
       return (target = aside);
@@ -1143,7 +1339,7 @@ function receiptFile(path: string, ctx: CloseContext) {
     get written(): boolean {
       return anyWriteOk;
     },
-    write(report: CloseReport): void {
+    write(report: unknown): void {
       const file = settle();
       // Created exclusively (wx) under an unguessable name, so a planted file or symlink with a
       // predictable name can never be followed and overwritten.
@@ -1164,7 +1360,9 @@ function receiptFile(path: string, ctx: CloseContext) {
           warned = true;
           const code = (error as NodeJS.ErrnoException).code ?? "unknown error";
           ctx.out.notice(
-            `warning: cannot write the report file ${file} (${code}); the run goes on and the report is printed at the end.`,
+            what === "report"
+              ? `warning: cannot write the report file ${file} (${code}); the run goes on and the report is printed at the end.`
+              : `warning: cannot write the ${what} file ${file} (${code}).`,
             [file],
           );
         }

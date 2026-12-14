@@ -1,0 +1,78 @@
+{
+  "ledgers": {
+    "before": 6090058,
+    "after": 6090062
+  },
+  "accounts": [
+    {
+      "role": "Destination",
+      "account": "GDNJNFLG4IWBNBXBBHRMNQWH2SGEOPCVR4LBTKEQNNOXPCU3DYWS7X45",
+      "before": {
+        "balance": "10.0000000",
+        "sequence": "26156565581004800",
+        "subentryCount": 1,
+        "numSponsoring": 0,
+        "numSponsored": 0,
+        "trustlines": [
+          {
+            "asset": "DUSTC:GBKNRZJJN2U4GN2KS3BZMUVIQ5LVLNUJI57J5SQSKDPQEXVNC3LLCZOK",
+            "balance": "0.0000000"
+          }
+        ]
+      },
+      "after": {
+        "balance": "14.0000007",
+        "sequence": "26156565581004800",
+        "subentryCount": 1,
+        "numSponsoring": 0,
+        "numSponsored": 0,
+        "trustlines": [
+          {
+            "asset": "DUSTC:GBKNRZJJN2U4GN2KS3BZMUVIQ5LVLNUJI57J5SQSKDPQEXVNC3LLCZOK",
+            "balance": "0.0000000"
+          }
+        ]
+      }
+    },
+    {
+      "role": "Reserve sponsor",
+      "account": "GDIEDE3CGU3XSMZJYQO47DLHHYRVPZRC2W3SD75YOUNJ7E2IAZS46EFW",
+      "before": {
+        "balance": "10.0000000",
+        "sequence": "26156565581004800",
+        "subentryCount": 0,
+        "numSponsoring": 1,
+        "numSponsored": 0,
+        "trustlines": []
+      },
+      "after": {
+        "balance": "10.0000000",
+        "sequence": "26156565581004800",
+        "subentryCount": 0,
+        "numSponsoring": 0,
+        "numSponsored": 0,
+        "trustlines": []
+      }
+    },
+    {
+      "role": "Fee sponsor",
+      "account": "GDJEGAL3J5W5FMJ632C3JQM7GHVKWCMLWQCEXLDGGGCU4MALVOWLB7EQ",
+      "before": {
+        "balance": "9865.9997200",
+        "sequence": "26156561286037505",
+        "subentryCount": 0,
+        "numSponsoring": 0,
+        "numSponsored": 0,
+        "trustlines": []
+      },
+      "after": {
+        "balance": "9865.9995700",
+        "sequence": "26156561286037505",
+        "subentryCount": 0,
+        "numSponsoring": 0,
+        "numSponsored": 0,
+        "trustlines": []
+      }
+    }
+  ]
+}

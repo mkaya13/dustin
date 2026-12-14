@@ -1,0 +1,56 @@
+Dustin close receipt   CLOSED: the account was merged and no longer exists
+Network      testnet, Horizon https://horizon-testnet.stellar.org
+Account      GBJZ4LBHTK4GCP6UL7NW4M2LYZCYTLJSRK4WWUJG5ZRT3GL3DNAJBQJO
+Destination  GD2X2AP5GHGRHC4FW6XBXH62DO6BEJAVOAEMSF6KI6JRGBSQDXTH3DOS
+Sponsor      GA4VPADXJ7XDYQ6CRNQGU3FKD7XLL6XXXIQPEDZBGBCPYIX6U6K2CDRG   paid every fee
+Run          started 2026-12-05T12:36:03.781Z, finished 2026-12-05T12:36:19.780Z
+Plan hash    2ea8fd34b454939e20519c9af7c2aa43e5057e31b5fea1caf830f3b9076eaefd
+
+Transactions (3 submitted; every fee was paid by the sponsor, the account paid nothing)
+  tx 1  cleanup  applied  ledger 6,090,104  fee 0.0001000 XLM (1,000 stroops) charged to the sponsor
+        outer hash  9fa43afa93434f63f60f08c5a3ab9b3c41df849e32a697c28e9807cce25bbd77
+        inner hash  cdfc078e526617a6473071e26a939eb8ac385355d4755683b52995fcecb8bd1b
+        https://stellar.expert/explorer/testnet/tx/9fa43afa93434f63f60f08c5a3ab9b3c41df849e32a697c28e9807cce25bbd77
+        operations  cancel offer 1108080: sells 0.0000002 DUSTA for XLM
+                    cancel offer 1108081: sells 0.0000002 DUSTC for DUSTB
+                    return 0.0000003 DUSTB to issuer GAD4...DB6N (burn)
+                    remove trustline DUSTB
+                    return 0.0000005 DUSTC to issuer GAD4...DB6N (burn)
+                    remove trustline DUSTC
+                    return 0.0000001 SPTA to issuer GAD4...DB6N (burn)
+                    remove trustline SPTA (reserve sponsored by GCCD...H5S4)
+                    delete data entry "dustin.fixture"
+  tx 2  convert  applied  ledger 6,090,105  fee 0.0000300 XLM (300 stroops) charged to the sponsor
+        outer hash  8561606a430175dfe80d90c1e79764b4440338067ea9704d9481712bf75c2bf3
+        inner hash  4f8907acd6f7e2bda079126e2b9ff337f45bbcf00ba819099ad117817620f81e
+        https://stellar.expert/explorer/testnet/tx/8561606a430175dfe80d90c1e79764b4440338067ea9704d9481712bf75c2bf3
+        operations  sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006
+                    remove trustline DUSTA
+  tx 3  merge  applied  ledger 6,090,106  fee 0.0000200 XLM (200 stroops) charged to the sponsor
+        outer hash  3a42a1f49a3cb43bb72abbc00eb1e5f0b0c2567b08ddd5af0d78958495825b87
+        inner hash  6360b13a57196cc121c22651bd15397580aa6c833106b751e9f5c45220518639
+        https://stellar.expert/explorer/testnet/tx/3a42a1f49a3cb43bb72abbc00eb1e5f0b0c2567b08ddd5af0d78958495825b87
+        operations  merge into GD2X...3DOS (cannot be undone)
+
+Result
+  4.0000007 XLM merged into the destination GD2X...3DOS (read from the merge result)
+  Reserves released to sponsors: 0.5000000 XLM, never this account's
+    0.5000000 XLM reserve returned to sponsor GCCD...H5S4, never this account's (trustline SPTA)
+      observed on Horizon: num_sponsoring 1 -> 0, minimum balance 1.5000000 -> 1.0000000 XLM (0.5000000 XLM released),
+      XLM balance 10.0000000 -> 10.0000000 (unchanged)
+  0.0000000 XLM in fees paid by the account
+  0.0001500 XLM (1,500 stroops) in fees paid by the sponsor
+
+Disposals (what became of each leftover balance)
+  DUSTB 0.0000003  burned: returned to its issuer GAD4...DB6N in tx 1
+  DUSTC 0.0000005  burned: returned to its issuer GAD4...DB6N in tx 1
+  SPTA 0.0000001  burned: returned to its issuer GAD4...DB6N in tx 1
+  DUSTA 0.0000007  sold for XLM by path payment to the account itself in tx 2; the XLM left with the merge
+
+Verify it yourself
+  account      https://stellar.expert/explorer/testnet/account/GBJZ4LBHTK4GCP6UL7NW4M2LYZCYTLJSRK4WWUJG5ZRT3GL3DNAJBQJO
+               https://horizon-testnet.stellar.org/accounts/GBJZ4LBHTK4GCP6UL7NW4M2LYZCYTLJSRK4WWUJG5ZRT3GL3DNAJBQJO
+  destination  https://stellar.expert/explorer/testnet/account/GD2X2AP5GHGRHC4FW6XBXH62DO6BEJAVOAEMSF6KI6JRGBSQDXTH3DOS
+               https://horizon-testnet.stellar.org/accounts/GD2X2AP5GHGRHC4FW6XBXH62DO6BEJAVOAEMSF6KI6JRGBSQDXTH3DOS
+  verified     account GBJZ4LBHTK4GCP6UL7NW4M2LYZCYTLJSRK4WWUJG5ZRT3GL3DNAJBQJO no longer exists on Horizon (404)
+               checked 2026-12-05T12:36:19.372Z at ledger 6,090,106

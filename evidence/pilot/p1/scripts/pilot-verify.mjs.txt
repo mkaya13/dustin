@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+// Pilot step 3 c-f for one close: save Horizon's record of every hash, check it,
+// check the account answers 404, copy this close's audit lines and the public manifest.
+// Usage: node pilot-verify.mjs <n> <fixture-id>
+// Reads no secret: only report.json, manifest.json (public), sponsor-audit.jsonl and results/sponsor.txt.
+import { readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+
+const [n, fixtureId] = process.argv.slice(2);
+if (!n || !fixtureId) {
+  console.error('usage: node pilot-verify.mjs <n> <fixture-id>');
+  process.exit(2);
+}
+const HORIZON = 'https://horizon-testnet.stellar.org';
+const dir = `results/close-${n}`;
+const mySponsor = readFileSync('results/sponsor.txt', 'utf8').trim();
+const manifestPath = `.fixture/${fixtureId}/manifest.json`;
+const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+const report = JSON.parse(readFileSync(`${dir}/report.json`, 'utf8'));
+const account = manifest.accounts.fixture;
+const destination = manifest.accounts.destination;
+const fixtureSponsor = manifest.accounts.sponsor;
+
+const problems = [];
+if (report.account !== account) problems.push(`report.account ${report.account} is not the manifest's fixture ${account}`);
+if (report.destination !== destination) problems.push(`report.destination ${report.destination} is not the manifest's destination ${destination}`);
+
+// c) Horizon's record of each hash
+const txs = [];
+let k = 0;
+for (const t of report.transactions ?? []) {
+  if (!t.hash) continue;
+  k += 1;
+  const res = await fetch(`${HORIZON}/transactions/${t.hash}`);
+  const body = await res.text();
+  writeFileSync(`${dir}/tx-${k}.json`, body);
+  let j = {};
+  try { j = JSON.parse(body); } catch { problems.push(`tx-${k}: Horizon's answer is not JSON (HTTP ${res.status})`); }
+  const row = {
+    k,
+    hash: t.hash,
+    httpStatus: res.status,
+    successful: j.successful,
+    fee_account: j.fee_account,
+    source_account: j.source_account,
+    fee_charged: j.fee_charged,
+    ledger: j.ledger,
+    feeAccountIsMySponsor: j.fee_account === mySponsor,
+    feeAccountIsFixtureSponsor: j.fee_account === fixtureSponsor,
+    sourceIsClosedAccount: j.source_account === account,
+  };
+  if (res.status !== 200) problems.push(`tx-${k}: HTTP ${res.status}`);
+  if (j.successful !== true) problems.push(`tx-${k}: successful is ${j.successful}`);
+  if (!row.feeAccountIsMySponsor) problems.push(`tx-${k}: fee_account ${j.fee_account} is not my sponsor`);
+  if (row.feeAccountIsFixtureSponsor) problems.push(`tx-${k}: fee_account is the FIXTURE's own sponsor: this close does not count`);
+  if (!row.sourceIsClosedAccount) problems.push(`tx-${k}: source_account ${j.source_account} is not the closed account`);
+  txs.push(row);
+}
+if (txs.length === 0) problems.push('the report lists no transaction hash');
+
+// d) the account must answer 404
+const acc = await fetch(`${HORIZON}/accounts/${account}`);
+await acc.arrayBuffer();
+writeFileSync(`${dir}/account-after.txt`, `${acc.status}\n`);
+if (acc.status !== 404) problems.push(`account answers HTTP ${acc.status}, not 404`);
+
+// f) this close's audit lines, and the public manifest
+const auditLines = readFileSync('sponsor-audit.jsonl', 'utf8').split('\n').filter(Boolean)
+  .filter((line) => { try { return JSON.parse(line).account === account; } catch { return false; } });
+writeFileSync(`${dir}/audit.jsonl`, auditLines.length ? auditLines.join('\n') + '\n' : '');
+const audit = auditLines.map((l) => JSON.parse(l));
+for (const t of txs) {
+  const hit = audit.find((a) => a.feeBumpHash === t.hash);
+  t.auditDecision = hit ? hit.decision : null;
+  t.auditBidStroops = hit ? hit.feeStroops : null;
+  if (!hit || hit.decision !== 'signed') problems.push(`tx-${t.k}: no "signed" line in the audit log for ${t.hash}`);
+}
+copyFileSync(manifestPath, `${dir}/manifest.json`);
+
+const feeChargedSum = txs.reduce((s, t) => s + Number(t.fee_charged ?? 0), 0);
+const check = {
+  n: Number(n),
+  fixtureId,
+  account,
+  destination,
+  mySponsor,
+  fixtureSponsor,
+  reportStatus: report.status,
+  confirmation: '--yes was given: the typed confirmation (last 4 characters of the destination) was skipped',
+  transactions: txs,
+  feeChargedSumStroops: feeChargedSum,
+  reportFeesPaidBySponsorStroops: report.recovery?.feesPaidBySponsorStroops ?? null,
+  allFeeAccountsAreMySponsor: txs.length > 0 && txs.every((t) => t.feeAccountIsMySponsor),
+  anyFeeAccountIsFixtureSponsor: txs.some((t) => t.feeAccountIsFixtureSponsor),
+  accountAfterHttpStatus: acc.status,
+  auditLines: audit.length,
+  auditRefusals: audit.filter((a) => a.decision !== 'signed').length,
+  counts: problems.length === 0,
+  problems,
+  checkedAt: new Date().toISOString(),
+};
+writeFileSync(`${dir}/check.json`, JSON.stringify(check, null, 2) + '\n');
+
+for (const t of txs) {
+  console.log(`  tx-${t.k} ${t.hash}  successful=${t.successful} fee_account_is_mine=${t.feeAccountIsMySponsor} source_is_account=${t.sourceIsClosedAccount} fee_charged=${t.fee_charged} audit=${t.auditDecision}`);
+}
+console.log(`  close ${n}: account ${account} -> HTTP ${acc.status}; fee_charged sum ${feeChargedSum} stroops; audit lines ${audit.length}; ${problems.length === 0 ? 'COUNTS' : 'PROBLEMS: ' + problems.join(' | ')}`);
+process.exit(problems.length === 0 ? 0 : 1);

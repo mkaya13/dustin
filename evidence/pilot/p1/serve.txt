@@ -1,0 +1,16 @@
+Dustin sponsor server  (testnet only; Ctrl-C stops it)
+  listening    http://127.0.0.1:64244   GET /info, POST /sign
+  sponsor      GCSZSTXD5TXRR6LKZY2XTI67EY56GWVTFBHERNRBS7JSFM45OOWT55CG
+               the secret key in DUSTIN_SPONSOR_SECRET (from the environment); the key never leaves this process
+  limits       at most 10,000 stroops per operation and 1,000,000 stroops (0.1000000 XLM) per fee bump
+               2,000,000 stroops (0.2000000 XLM) per closing account, 100,000,000 stroops (10.0000000 XLM) in all, per 24 hours
+  spent        0 stroops in the current window
+  pages        https://dustin-pebk.onrender.com
+  audit log    sponsor-audit.jsonl (0 earlier records read back)
+  kill switch  sponsor-off: while this file exists every request is refused (SPONSOR_DISABLED)
+  signs        cancel-offer, sell-balance-for-xlm, return-or-send-balance, remove-trustline, remove-data-entry, merge-account
+
+Use it from this machine:
+  dustin close <account> --to <destination> --execute --sponsor-url http://127.0.0.1:64244
+  dustin submit <bundle> --sponsor-url http://127.0.0.1:64244
+Each decision is printed on standard error, one line each.

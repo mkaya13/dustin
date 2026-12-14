@@ -1,0 +1,341 @@
+{
+  "schemaVersion": 1,
+  "kind": "dustin-close-report",
+  "network": {
+    "passphrase": "Test SDF Network ; September 2015",
+    "horizon": "https://horizon-testnet.stellar.org"
+  },
+  "account": "GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P",
+  "destination": "GAWWWWCY64I5W3BKWLULH4XNCGD6L2GWC5ME2KUT2VX72IGAGTCDUKJK",
+  "feeSponsor": "GBZRDKWZWI7SLHNTO7VPH6WYS7PJJW6YAUMILDW2LXN6PONVEC2DDGTO",
+  "planHash": "96598e203c944f575421e98a224d2e63ba46b89db0702bdcae13a034be505546",
+  "links": {
+    "account": {
+      "explorer": "https://stellar.expert/explorer/testnet/account/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P",
+      "horizon": "https://horizon-testnet.stellar.org/accounts/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P"
+    },
+    "destination": {
+      "explorer": "https://stellar.expert/explorer/testnet/account/GAWWWWCY64I5W3BKWLULH4XNCGD6L2GWC5ME2KUT2VX72IGAGTCDUKJK",
+      "horizon": "https://horizon-testnet.stellar.org/accounts/GAWWWWCY64I5W3BKWLULH4XNCGD6L2GWC5ME2KUT2VX72IGAGTCDUKJK"
+    }
+  },
+  "status": "closed",
+  "message": null,
+  "stop": null,
+  "startedAt": "2026-12-09T12:09:50.572Z",
+  "finishedAt": "2026-12-09T12:10:06.878Z",
+  "transactions": [
+    {
+      "index": 0,
+      "phase": "cleanup",
+      "stepIds": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09"
+      ],
+      "attempts": 1,
+      "attempt": 1,
+      "round": 0,
+      "sequence": "26452274079334405",
+      "baseFeeStroops": 9900,
+      "maxTime": 1796818310,
+      "hash": "03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c",
+      "innerHash": "e1a0240baeef3181c55eb4d34a32d5309f773a4b77daf6ce33fb84da2b8b2eb0",
+      "result": "applied",
+      "ledger": 6158909,
+      "feeChargedStroops": 1000,
+      "feeAccount": "GBZRDKWZWI7SLHNTO7VPH6WYS7PJJW6YAUMILDW2LXN6PONVEC2DDGTO",
+      "innerEnvelopeXdr": "AAAAAgAAAAD7YDMKo0QDrcyWfQ9KSvY5r0CReTNQWTsm5nmrLv9APgAAAAAAXfo0AAAABQAAAAEAAAAAAAAAAAAAAABrGUWGAAAAAAAAAAkAAAAAAAAAAwAAAAJEVVNUQQAAAAAAAAAAAAAAvLsftrScKm4KbSHdfBDlezEtJIJec3JOh15plRijmlsAAAAAAAAAAAAAAAAAAABkAAAAAQAAAAAAEZxBAAAAAAAAAAMAAAACRFVTVEMAAAAAAAAAAAAAALy7H7a0nCpuCm0h3XwQ5XsxLSSCXnNyTodeaZUYo5pbAAAAAkRVU1RCAAAAAAAAAAAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAAAAAAAAAAAAQAAAAEAAAAAABGcQgAAAAAAAAABAAAAALy7H7a0nCpuCm0h3XwQ5XsxLSSCXnNyTodeaZUYo5pbAAAAAkRVU1RCAAAAAAAAAAAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAAAAAADAAAAAAAAAAYAAAACRFVTVEIAAAAAAAAAAAAAALy7H7a0nCpuCm0h3XwQ5XsxLSSCXnNyTodeaZUYo5pbAAAAAAAAAAAAAAAAAAAAAQAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAJEVVNUQwAAAAAAAAAAAAAAvLsftrScKm4KbSHdfBDlezEtJIJec3JOh15plRijmlsAAAAAAAAABQAAAAAAAAAGAAAAAkRVU1RDAAAAAAAAAAAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAAAAAAAAAAAAAAAAAEAAAAAvLsftrScKm4KbSHdfBDlezEtJIJec3JOh15plRijmlsAAAABU1BUQQAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAAAAAABAAAAAAAAAAYAAAABU1BUQQAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAAAAAAAAAAAAAAAAAoAAAAOZHVzdGluLmZpeHR1cmUAAAAAAAAAAAAAAAAAAS7/QD4AAABAmQPtFMQzNpQo9z1P/GVT0zNvSH8zuAmeKC1cbFkEGmAT2bvnJh6SCdSo9vYZgr61SDHCH7+GlBOaUgWxQKFEBQ==",
+      "feeBumpEnvelopeXdr": "AAAABQAAAABzEarZsj8lnbN36vP62JfelNvYBRiFjtpd2+e5tSC0MQAAAAAAAYK4AAAAAgAAAAD7YDMKo0QDrcyWfQ9KSvY5r0CReTNQWTsm5nmrLv9APgAAAAAAXfo0AAAABQAAAAEAAAAAAAAAAAAAAABrGUWGAAAAAAAAAAkAAAAAAAAAAwAAAAJEVVNUQQAAAAAAAAAAAAAAvLsftrScKm4KbSHdfBDlezEtJIJec3JOh15plRijmlsAAAAAAAAAAAAAAAAAAABkAAAAAQAAAAAAEZxBAAAAAAAAAAMAAAACRFVTVEMAAAAAAAAAAAAAALy7H7a0nCpuCm0h3XwQ5XsxLSSCXnNyTodeaZUYo5pbAAAAAkRVU1RCAAAAAAAAAAAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAAAAAAAAAAAAQAAAAEAAAAAABGcQgAAAAAAAAABAAAAALy7H7a0nCpuCm0h3XwQ5XsxLSSCXnNyTodeaZUYo5pbAAAAAkRVU1RCAAAAAAAAAAAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAAAAAADAAAAAAAAAAYAAAACRFVTVEIAAAAAAAAAAAAAALy7H7a0nCpuCm0h3XwQ5XsxLSSCXnNyTodeaZUYo5pbAAAAAAAAAAAAAAAAAAAAAQAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAJEVVNUQwAAAAAAAAAAAAAAvLsftrScKm4KbSHdfBDlezEtJIJec3JOh15plRijmlsAAAAAAAAABQAAAAAAAAAGAAAAAkRVU1RDAAAAAAAAAAAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAAAAAAAAAAAAAAAAAEAAAAAvLsftrScKm4KbSHdfBDlezEtJIJec3JOh15plRijmlsAAAABU1BUQQAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAAAAAABAAAAAAAAAAYAAAABU1BUQQAAAAC8ux+2tJwqbgptId18EOV7MS0kgl5zck6HXmmVGKOaWwAAAAAAAAAAAAAAAAAAAAoAAAAOZHVzdGluLmZpeHR1cmUAAAAAAAAAAAAAAAAAAS7/QD4AAABAmQPtFMQzNpQo9z1P/GVT0zNvSH8zuAmeKC1cbFkEGmAT2bvnJh6SCdSo9vYZgr61SDHCH7+GlBOaUgWxQKFEBQAAAAAAAAABtSC0MQAAAEBUrnfv2TVC//X+s0Ekyk5MzlFEOUl/ffnbxsrQ8A5WqDG8oU5Ok/2OSM2y2JXkNtauxPkrPocuo+GP3GPg8R4C",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c",
+      "horizonUrl": "https://horizon-testnet.stellar.org/transactions/03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c",
+      "operations": [
+        {
+          "stepId": "S01",
+          "kind": "cancel_offer",
+          "type": "manageSellOffer",
+          "subject": "offer 1154113",
+          "offerId": "1154113",
+          "summary": "cancel offer 1154113: sells 0.0000002 DUSTA for XLM"
+        },
+        {
+          "stepId": "S02",
+          "kind": "cancel_offer",
+          "type": "manageSellOffer",
+          "subject": "offer 1154114",
+          "offerId": "1154114",
+          "summary": "cancel offer 1154114: sells 0.0000002 DUSTC for DUSTB"
+        },
+        {
+          "stepId": "S03",
+          "kind": "dispose_balance",
+          "type": "payment",
+          "subject": "trustline DUSTB:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "asset": "DUSTB:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "amount": "0.0000003",
+          "rung": "return_to_issuer",
+          "to": "GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "summary": "return 0.0000003 DUSTB to issuer GC6L...WTZS (burn)"
+        },
+        {
+          "stepId": "S04",
+          "kind": "remove_trustline",
+          "type": "changeTrust",
+          "subject": "trustline DUSTB:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "asset": "DUSTB:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "summary": "remove trustline DUSTB"
+        },
+        {
+          "stepId": "S05",
+          "kind": "dispose_balance",
+          "type": "payment",
+          "subject": "trustline DUSTC:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "asset": "DUSTC:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "amount": "0.0000005",
+          "rung": "return_to_issuer",
+          "to": "GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "summary": "return 0.0000005 DUSTC to issuer GC6L...WTZS (burn)"
+        },
+        {
+          "stepId": "S06",
+          "kind": "remove_trustline",
+          "type": "changeTrust",
+          "subject": "trustline DUSTC:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "asset": "DUSTC:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "summary": "remove trustline DUSTC"
+        },
+        {
+          "stepId": "S07",
+          "kind": "dispose_balance",
+          "type": "payment",
+          "subject": "trustline SPTA:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "asset": "SPTA:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "amount": "0.0000001",
+          "rung": "return_to_issuer",
+          "to": "GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "summary": "return 0.0000001 SPTA to issuer GC6L...WTZS (burn)"
+        },
+        {
+          "stepId": "S08",
+          "kind": "remove_trustline",
+          "type": "changeTrust",
+          "subject": "trustline SPTA:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "asset": "SPTA:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "summary": "remove trustline SPTA (reserve sponsored by GDY3...IOMV)"
+        },
+        {
+          "stepId": "S09",
+          "kind": "remove_data",
+          "type": "manageData",
+          "subject": "data entry dustin.fixture",
+          "dataName": "dustin.fixture",
+          "summary": "delete data entry \"dustin.fixture\""
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "phase": "convert",
+      "stepIds": [
+        "S10",
+        "S11"
+      ],
+      "attempts": 1,
+      "attempt": 1,
+      "round": 0,
+      "sequence": "26452274079334406",
+      "baseFeeStroops": 9900,
+      "maxTime": 1796818315,
+      "hash": "b279f4dc6ac524cc849569948ef18c946df5e0fee9888a90a632e0f58563ff58",
+      "innerHash": "a7cc9febfe528814db0ee7042dffe75509213d9dd5628c943f5dc1a47c4643bc",
+      "result": "applied",
+      "ledger": 6158910,
+      "feeChargedStroops": 300,
+      "feeAccount": "GBZRDKWZWI7SLHNTO7VPH6WYS7PJJW6YAUMILDW2LXN6PONVEC2DDGTO",
+      "innerEnvelopeXdr": "AAAAAgAAAAD7YDMKo0QDrcyWfQ9KSvY5r0CReTNQWTsm5nmrLv9APgAAAAAAXfo0AAAABgAAAAEAAAAAAAAAAAAAAABrGUWLAAAAAAAAAAIAAAAAAAAADQAAAAJEVVNUQQAAAAAAAAAAAAAAvLsftrScKm4KbSHdfBDlezEtJIJec3JOh15plRijmlsAAAAAAAAABwAAAAD7YDMKo0QDrcyWfQ9KSvY5r0CReTNQWTsm5nmrLv9APgAAAAAAAAAAAAAABgAAAAAAAAAAAAAABgAAAAJEVVNUQQAAAAAAAAAAAAAAvLsftrScKm4KbSHdfBDlezEtJIJec3JOh15plRijmlsAAAAAAAAAAAAAAAAAAAABLv9APgAAAEDktyUk9Wk3pzlrfi9if52fei3QD+AJK+zrL0IXdwMk9C7xuBWtABlPrvZutkrZ1tIdsC2jurjzw8U9BHw7EQ0K",
+      "feeBumpEnvelopeXdr": "AAAABQAAAABzEarZsj8lnbN36vP62JfelNvYBRiFjtpd2+e5tSC0MQAAAAAAAHQEAAAAAgAAAAD7YDMKo0QDrcyWfQ9KSvY5r0CReTNQWTsm5nmrLv9APgAAAAAAXfo0AAAABgAAAAEAAAAAAAAAAAAAAABrGUWLAAAAAAAAAAIAAAAAAAAADQAAAAJEVVNUQQAAAAAAAAAAAAAAvLsftrScKm4KbSHdfBDlezEtJIJec3JOh15plRijmlsAAAAAAAAABwAAAAD7YDMKo0QDrcyWfQ9KSvY5r0CReTNQWTsm5nmrLv9APgAAAAAAAAAAAAAABgAAAAAAAAAAAAAABgAAAAJEVVNUQQAAAAAAAAAAAAAAvLsftrScKm4KbSHdfBDlezEtJIJec3JOh15plRijmlsAAAAAAAAAAAAAAAAAAAABLv9APgAAAEDktyUk9Wk3pzlrfi9if52fei3QD+AJK+zrL0IXdwMk9C7xuBWtABlPrvZutkrZ1tIdsC2jurjzw8U9BHw7EQ0KAAAAAAAAAAG1ILQxAAAAQOr5m5tbF+ehlL8DnREL7+w9wJyZ3jxM03RaXLtY9y+y8kJt/1hLSiqTi4rncLv/rOQQgNJw+zy2nYdHbsJlmgA=",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/b279f4dc6ac524cc849569948ef18c946df5e0fee9888a90a632e0f58563ff58",
+      "horizonUrl": "https://horizon-testnet.stellar.org/transactions/b279f4dc6ac524cc849569948ef18c946df5e0fee9888a90a632e0f58563ff58",
+      "operations": [
+        {
+          "stepId": "S10",
+          "kind": "dispose_balance",
+          "type": "pathPaymentStrictSend",
+          "subject": "trustline DUSTA:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "asset": "DUSTA:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "amount": "0.0000007",
+          "rung": "path_payment",
+          "to": "GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P",
+          "summary": "sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006"
+        },
+        {
+          "stepId": "S11",
+          "kind": "remove_trustline",
+          "type": "changeTrust",
+          "subject": "trustline DUSTA:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "asset": "DUSTA:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS",
+          "summary": "remove trustline DUSTA"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "phase": "merge",
+      "stepIds": [
+        "S12"
+      ],
+      "attempts": 1,
+      "attempt": 1,
+      "round": 0,
+      "sequence": "26452274079334407",
+      "baseFeeStroops": 9900,
+      "maxTime": 1796818320,
+      "hash": "30bd85bab2f50cb87de2e08526a3fc16c5fb1c534068d51d2d2b2e7357524379",
+      "innerHash": "7c9c6ca58b89c5f018dfaf1048d6b9d625645a18fca23afec79a0ac26aab2a1d",
+      "result": "applied",
+      "ledger": 6158911,
+      "feeChargedStroops": 200,
+      "feeAccount": "GBZRDKWZWI7SLHNTO7VPH6WYS7PJJW6YAUMILDW2LXN6PONVEC2DDGTO",
+      "innerEnvelopeXdr": "AAAAAgAAAAD7YDMKo0QDrcyWfQ9KSvY5r0CReTNQWTsm5nmrLv9APgAAAAAAXfo0AAAABwAAAAEAAAAAAAAAAAAAAABrGUWQAAAAAAAAAAEAAAAAAAAACAAAAAAta1hY9xHbbCqy6LPy7RGH5ejWF1hNKpPVb/0gwDTEOgAAAAAAAAABLv9APgAAAEC6C4tY6CdTIiSTrEofEyNE1EkVhaX8b8YzzvC2/kQd5qeP8nP0lCMYfcUngwlBFXJaHKAkm/ekIRxu0vjPP/gF",
+      "feeBumpEnvelopeXdr": "AAAABQAAAABzEarZsj8lnbN36vP62JfelNvYBRiFjtpd2+e5tSC0MQAAAAAAAE1YAAAAAgAAAAD7YDMKo0QDrcyWfQ9KSvY5r0CReTNQWTsm5nmrLv9APgAAAAAAXfo0AAAABwAAAAEAAAAAAAAAAAAAAABrGUWQAAAAAAAAAAEAAAAAAAAACAAAAAAta1hY9xHbbCqy6LPy7RGH5ejWF1hNKpPVb/0gwDTEOgAAAAAAAAABLv9APgAAAEC6C4tY6CdTIiSTrEofEyNE1EkVhaX8b8YzzvC2/kQd5qeP8nP0lCMYfcUngwlBFXJaHKAkm/ekIRxu0vjPP/gFAAAAAAAAAAG1ILQxAAAAQM/L+rbWHjsKSlO43jyB5PzZKMgmRRRI+vGmyjEpqYoAfmAZEr6gqzNBU1tFIoooJoKrNo84eQe1o7tdfQy19w0=",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/30bd85bab2f50cb87de2e08526a3fc16c5fb1c534068d51d2d2b2e7357524379",
+      "horizonUrl": "https://horizon-testnet.stellar.org/transactions/30bd85bab2f50cb87de2e08526a3fc16c5fb1c534068d51d2d2b2e7357524379",
+      "operations": [
+        {
+          "stepId": "S12",
+          "kind": "merge",
+          "type": "accountMerge",
+          "subject": "account",
+          "to": "GAWWWWCY64I5W3BKWLULH4XNCGD6L2GWC5ME2KUT2VX72IGAGTCDUKJK",
+          "summary": "merge into GAWW...UKJK (cannot be undone)"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "stepId": "S01",
+      "status": "applied",
+      "txIndex": 0,
+      "txHash": "03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c"
+    },
+    {
+      "stepId": "S02",
+      "status": "applied",
+      "txIndex": 0,
+      "txHash": "03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c"
+    },
+    {
+      "stepId": "S03",
+      "status": "applied",
+      "txIndex": 0,
+      "txHash": "03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c",
+      "rung": "return_to_issuer"
+    },
+    {
+      "stepId": "S04",
+      "status": "applied",
+      "txIndex": 0,
+      "txHash": "03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c"
+    },
+    {
+      "stepId": "S05",
+      "status": "applied",
+      "txIndex": 0,
+      "txHash": "03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c",
+      "rung": "return_to_issuer"
+    },
+    {
+      "stepId": "S06",
+      "status": "applied",
+      "txIndex": 0,
+      "txHash": "03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c"
+    },
+    {
+      "stepId": "S07",
+      "status": "applied",
+      "txIndex": 0,
+      "txHash": "03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c",
+      "rung": "return_to_issuer"
+    },
+    {
+      "stepId": "S08",
+      "status": "applied",
+      "txIndex": 0,
+      "txHash": "03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c"
+    },
+    {
+      "stepId": "S09",
+      "status": "applied",
+      "txIndex": 0,
+      "txHash": "03e6453444e42da191f8bb02e7ff7960ad4a87ac83c3e5d1e4ff054c3644955c"
+    },
+    {
+      "stepId": "S10",
+      "status": "applied",
+      "txIndex": 1,
+      "txHash": "b279f4dc6ac524cc849569948ef18c946df5e0fee9888a90a632e0f58563ff58",
+      "rung": "path_payment"
+    },
+    {
+      "stepId": "S11",
+      "status": "applied",
+      "txIndex": 1,
+      "txHash": "b279f4dc6ac524cc849569948ef18c946df5e0fee9888a90a632e0f58563ff58"
+    },
+    {
+      "stepId": "S12",
+      "status": "applied",
+      "txIndex": 2,
+      "txHash": "30bd85bab2f50cb87de2e08526a3fc16c5fb1c534068d51d2d2b2e7357524379"
+    }
+  ],
+  "replans": [],
+  "unclosable": [],
+  "blockers": [],
+  "warnings": [],
+  "recovery": {
+    "mergedXlm": "4.0000007",
+    "reservesReturnedToSponsors": [
+      {
+        "sponsor": "GDY3IQ36RSRUUUHG4CIFZ7OH2JZULSGAAZSXVWVEZXNEC7CACURYIOMV",
+        "xlm": "0.5000000",
+        "entries": [
+          "trustline SPTA:GC6LWH5WWSOCU3QKNUQ527AQ4V5TCLJEQJPHG4SOQ5PGTFIYUONFWTZS"
+        ]
+      }
+    ],
+    "feesPaidByAccount": "0",
+    "feesPaidBySponsorStroops": 1500,
+    "sponsorsObserved": [
+      {
+        "sponsor": "GDY3IQ36RSRUUUHG4CIFZ7OH2JZULSGAAZSXVWVEZXNEC7CACURYIOMV",
+        "before": {
+          "numSponsoring": 1,
+          "balance": "10.0000000",
+          "minimumBalance": "1.5000000",
+          "ledger": 6158907
+        },
+        "after": {
+          "numSponsoring": 0,
+          "balance": "10.0000000",
+          "minimumBalance": "1.0000000",
+          "ledger": 6158911
+        }
+      }
+    ]
+  },
+  "verification": {
+    "accountExists": false,
+    "horizonStatus": 404,
+    "checkedAt": "2026-12-09T12:10:06.089Z",
+    "ledger": 6158911,
+    "accountUrl": "https://stellar.expert/explorer/testnet/account/GD5WAMYKUNCAHLOMSZ6Q6SSK6Y426QERPEZVAWJ3E3THTKZO75AD4V4P"
+  }
+}

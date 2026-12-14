@@ -11,7 +11,13 @@ import {
   type OutputMode,
 } from "./channel.js";
 import { ExitCode, exitCodeFor } from "./exit-codes.js";
-import { buildProgram, type CliDeps, type CliIo, type CliState } from "./program.js";
+import {
+  buildProgram,
+  isMachineCommand,
+  type CliDeps,
+  type CliIo,
+  type CliState,
+} from "./program.js";
 
 export type { CliIo } from "./program.js";
 
@@ -138,19 +144,32 @@ export const VALUE_OPTIONS: ReadonlySet<string> = new Set([
   "--dir",
   "--out",
   "--snapshot",
+  // Story E6-S3: the signing bundle and the sponsor server.
+  "--export-unsigned",
+  "--valid-for",
+  "--sponsor-url",
+  "--host",
+  "--port",
+  "--allow-origin",
+  "--audit-log",
+  "--kill-switch-file",
+  "--max-base-fee",
+  "--max-fee-per-tx",
+  "--per-close-budget",
+  "--per-day-budget",
 ]);
 
 /**
  * The output mode from argv, before it is parsed, for what is printed before a command runs: a
- * secret on argv, a usage error, a refused network. `--json` counts for `plan` and `close` only
- * (the fixture commands keep their own output); the parsed options confirm both flags once the
- * command runs (program.ts, the preAction hook). Only a real flag counts (Epic 4 review BH-20): a
- * `--json` or `--verbose` that is the value of another option, or comes after `--`, is an
- * argument, as Commander reads it.
+ * secret on argv, a usage error, a refused network. `--json` counts for `plan`, `close`, `submit`
+ * and `sponsor info` only (the fixture commands and `sponsor serve` keep their own output); the
+ * parsed options confirm both flags once the command runs (program.ts, the preAction hook). Only a
+ * real flag counts (Epic 4 review BH-20): a `--json` or `--verbose` that is the value of another
+ * option, or comes after `--`, is an argument, as Commander reads it.
  */
 export function scanMode(argv: readonly string[]): OutputMode {
   const words = argv.slice(2);
-  let command: string | undefined;
+  const positional: string[] = [];
   let json = false;
   let verbose = false;
   for (let i = 0; i < words.length; i++) {
@@ -162,7 +181,13 @@ export function scanMode(argv: readonly string[]): OutputMode {
     }
     if (word === "--json") json = true;
     else if (word === "--verbose") verbose = true;
-    else if (!word.startsWith("-")) command ??= word;
+    else if (!word.startsWith("-")) positional.push(word);
   }
-  return { json: (command === "plan" || command === "close") && json, verbose };
+  const [command, sub] = positional;
+  // `sponsor info`: the subcommand names the action, its parent the group (program.ts).
+  const machine =
+    command === "sponsor"
+      ? isMachineCommand(sub ?? "", "sponsor")
+      : isMachineCommand(command ?? "", undefined);
+  return { json: machine && json, verbose };
 }

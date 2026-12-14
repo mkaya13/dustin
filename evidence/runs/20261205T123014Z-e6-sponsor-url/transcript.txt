@@ -1,0 +1,170 @@
+$ dustin close GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4 --to GDSD2Z2QE2QH3W2B7VJF2UUDOZFI5EVQDNXY4RCZQAVF2LB7AMPTQZ73 --execute --yes --sponsor-url http://127.0.0.1:52627 --report report.json
+Dustin plan  (re-read for execution: nothing is signed before you confirm)
+Network      testnet   ledger 6,090,043   observed 2026-12-05T12:31:03Z
+Account      GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4
+Balance      4.0000000 XLM, minimum balance 4.0000000 XLM, spendable 0.0000000 XLM (base reserve 0.5000000)
+Destination  GDSD2Z2QE2QH3W2B7VJF2UUDOZFI5EVQDNXY4RCZQAVF2LB7AMPTQZ73
+Sponsor      GAA3DVYMNT22NKM42TNDD3SSVVYW4LLIJPCTFMF3FUTLSVSG2QSQEC4G
+Fees         bid up to 0.0148500 XLM (9,900 stroops per operation), paid by the sponsor; the account pays 0
+Budget       0.2000000 XLM per close for the sponsor; the bid above is within it
+Status       CLOSABLE: the plan ends in a merge
+
+Steps, in execution order
+  S01  tx 1  cancel offer 1108031: sells 0.0000002 DUSTA for XLM
+             why: Open offer 1108031 sells 0.0000002 DUSTA for XLM. Offers are subentries that block the merge, and
+             their liabilities stop the balance from moving and the trustline from being removed; it is cancelled with
+             amount 0.
+  S02  tx 1  cancel offer 1108032: sells 0.0000002 DUSTC for DUSTB
+             why: Open offer 1108032 sells 0.0000002 DUSTC for DUSTB. Offers are subentries that block the merge, and
+             their liabilities stop the balance from moving and the trustline from being removed; it is cancelled with
+             amount 0.
+  S03  tx 1  return 0.0000003 DUSTB to issuer GBMD...VOLX (burn)
+             why: Horizon found no strict-send path to XLM for the full balance. Pay the 0.0000003 DUSTB back to its
+             issuer GBMDIY4BHBRAVNQCD3CTRBD676XEP7A3N2I5MVDQ7DW34KSFP52MVOLX, which burns it.
+  S04  tx 1  remove trustline DUSTB
+             why: The DUSTB trustline is empty once the balance is disposed of; a trustline is a subentry that blocks
+             the merge. Removing it (limit 0) releases its 0.5 XLM reserve to this account.
+  S05  tx 1  return 0.0000005 DUSTC to issuer GBMD...VOLX (burn)
+             why: Horizon found no strict-send path to XLM for the full balance. Pay the 0.0000005 DUSTC back to its
+             issuer GBMDIY4BHBRAVNQCD3CTRBD676XEP7A3N2I5MVDQ7DW34KSFP52MVOLX, which burns it.
+  S06  tx 1  remove trustline DUSTC
+             why: The DUSTC trustline is empty once the balance is disposed of; a trustline is a subentry that blocks
+             the merge. Removing it (limit 0) releases its 0.5 XLM reserve to this account.
+  S07  tx 1  return 0.0000001 SPTA to issuer GBMD...VOLX (burn)
+             why: Horizon found no strict-send path to XLM for the full balance. Pay the 0.0000001 SPTA back to its
+             issuer GBMDIY4BHBRAVNQCD3CTRBD676XEP7A3N2I5MVDQ7DW34KSFP52MVOLX, which burns it.
+  S08  tx 1  remove trustline SPTA (reserve sponsored by GDU2...YHVK)
+             why: The SPTA trustline is empty once the balance is disposed of; a trustline is a subentry that blocks the
+             merge. Removing it (limit 0) needs only this account's signature and returns its 0.5 XLM reserve to the
+             reserve sponsor GDU2VOAX7KB3EGH4KXYQ6CJUKWENGHZV4J4MEBOCESISFLBRRYTNYHVK, not to this account.
+  S09  tx 1  delete data entry "dustin.fixture"
+             why: Data entry "dustin.fixture" is a subentry that blocks the merge; a manage-data operation without a
+             value deletes it.
+  S10  tx 2  sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006
+             why: Sell the full 0.0000007 DUSTA for about 0.0000007 XLM (at least 0.0000006) with a strict-send path
+             payment to this account; the XLM leaves with the merge. It runs in its own transaction so a moved market
+             cannot roll back the rest.
+  S11  tx 2  remove trustline DUSTA
+             why: The DUSTA trustline is empty once the balance is disposed of; a trustline is a subentry that blocks
+             the merge. Removing it (limit 0) releases its 0.5 XLM reserve to this account.
+  S12  tx 3  merge into GDSD...QZ73 (cannot be undone)
+             why: Every subentry is removed by the earlier steps; the account sponsors nothing, is not immutable and the
+             destination exists. The merge sends the whole XLM balance to
+             GDSD2Z2QE2QH3W2B7VJF2UUDOZFI5EVQDNXY4RCZQAVF2LB7AMPTQZ73 and deletes the account. It cannot be undone.
+
+Transactions (3, each fee-bumped by the sponsor; inner fee 0)
+  tx 1  cleanup    9 ops   bid 99,000 stroops
+             Deterministic cleanup with no market dependency (offer cancellations, returns to issuers, transfers to the
+             destination, removal of emptied trustlines and data entries), grouped into one fee-bumped transaction of at
+             most 100 operations.
+  tx 2  convert    2 ops   bid 29,700 stroops
+             Market-dependent sale of DUSTA isolated with its trustline removal, so a moved market cannot roll back the
+             rest of the close.
+  tx 3  merge      1 op    bid 19,800 stroops
+             The merge runs alone after a fresh preflight, because the path payments before it depend on the market and
+             could change the plan.
+
+If everything succeeds
+  4.0000007 XLM arrives at GDSD...QZ73 (balance 4.0000000 + sale 0.0000007)
+  Reserves released to sponsors: 0.5000000 XLM, never this account's
+    0.5000000 XLM reserve unlocked for sponsor GDU2...YHVK (trustline SPTA)
+  0.0000000 XLM paid by the account; every fee is sponsored
+  sequence guard ok: sequence at merge 26156501156495367 is below ledger 6,090,044 << 32
+  plan hash b06b24e23b876e6d82fb9346a43117d6eb727aa077e2a4136a62a8de2ba1ee52
+
+You are about to close GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4 on testnet.
+  destination  GDSD2Z2QE2QH3W2B7VJF2UUDOZFI5EVQDNXY4RCZQAVF2LB7AMPTQZ73
+  receives     4.0000007 XLM through the merge in tx 3, which cannot be undone
+  sponsor      GAA3DVYMNT22NKM42TNDD3SSVVYW4LLIJPCTFMF3FUTLSVSG2QSQEC4G
+               the sponsor server at http://127.0.0.1:52627, which signs each fee bump its policy allows
+  pays         every fee; the plan bids 0.0148500 XLM
+  at most      0.2000000 XLM, the close budget (the sponsor's limits); retries and re-plans can bid more than the plan, never more
+  can spend    9864.9997200 XLM
+  signs        3 fee-bumped transactions, 12 operations, signed by the account
+  unclosable   0 items
+
+CONFIRMATION SKIPPED: --yes was given, so the typed confirmation was not asked. Executing now.
+
+Closing GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4 on testnet.
+Every fee is paid by the sponsor GAA3DVYMNT22NKM42TNDD3SSVVYW4LLIJPCTFMF3FUTLSVSG2QSQEC4G; the account pays nothing.
+
+tx 1/3  cleanup  9 operations, signed by the account, fee-bumped by the sponsor
+        cancel 2 offers, dispose of 3 balances, remove 3 trustlines, delete 1 data entry
+        submitted  eb60313d3c98da3492c1c206ccf30ac134b88a5fc13961f5f359ef38f07d32a8
+        https://stellar.expert/explorer/testnet/tx/eb60313d3c98da3492c1c206ccf30ac134b88a5fc13961f5f359ef38f07d32a8
+        confirmed  ledger 6,090,045, fee charged to the sponsor 0.0001000 XLM (1,000 stroops)
+
+tx 2/3  convert  2 operations, signed by the account, fee-bumped by the sponsor
+        dispose of 1 balance, remove 1 trustline
+        submitted  3cd228c899a1fe48ebd272704ef1242c96c696af4a3592f14ff8905151059ff7
+        https://stellar.expert/explorer/testnet/tx/3cd228c899a1fe48ebd272704ef1242c96c696af4a3592f14ff8905151059ff7
+        confirmed  ledger 6,090,046, fee charged to the sponsor 0.0000300 XLM (300 stroops)
+
+tx 3/3  merge preflight ok: no subentries left, nothing sponsored, destination exists, sequence guard ok
+
+tx 3/3  merge  1 operation, signed by the account, fee-bumped by the sponsor
+        merge into GDSD...QZ73
+        submitted  88b9acbbb4e7e987821c95b67ba869c3af560e9e23b18c7e9adbe78d5d54af56
+        https://stellar.expert/explorer/testnet/tx/88b9acbbb4e7e987821c95b67ba869c3af560e9e23b18c7e9adbe78d5d54af56
+        confirmed  ledger 6,090,047, fee charged to the sponsor 0.0000200 XLM (200 stroops)
+
+Verifying    GET /accounts/GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4 -> 404: the account no longer exists
+
+Dustin close receipt   CLOSED: the account was merged and no longer exists
+Network      testnet, Horizon https://horizon-testnet.stellar.org
+Account      GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4
+Destination  GDSD2Z2QE2QH3W2B7VJF2UUDOZFI5EVQDNXY4RCZQAVF2LB7AMPTQZ73
+Sponsor      GAA3DVYMNT22NKM42TNDD3SSVVYW4LLIJPCTFMF3FUTLSVSG2QSQEC4G   paid every fee
+Run          started 2026-12-05T12:31:09.607Z, finished 2026-12-05T12:31:25.136Z
+Plan hash    b06b24e23b876e6d82fb9346a43117d6eb727aa077e2a4136a62a8de2ba1ee52
+
+Transactions (3 submitted; every fee was paid by the sponsor, the account paid nothing)
+  tx 1  cleanup  applied  ledger 6,090,045  fee 0.0001000 XLM (1,000 stroops) charged to the sponsor
+        outer hash  eb60313d3c98da3492c1c206ccf30ac134b88a5fc13961f5f359ef38f07d32a8
+        inner hash  57a05e540ca179ce8e107834cd63aa84dfa116523dfcdd455d75b4af521f5449
+        https://stellar.expert/explorer/testnet/tx/eb60313d3c98da3492c1c206ccf30ac134b88a5fc13961f5f359ef38f07d32a8
+        operations  cancel offer 1108031: sells 0.0000002 DUSTA for XLM
+                    cancel offer 1108032: sells 0.0000002 DUSTC for DUSTB
+                    return 0.0000003 DUSTB to issuer GBMD...VOLX (burn)
+                    remove trustline DUSTB
+                    return 0.0000005 DUSTC to issuer GBMD...VOLX (burn)
+                    remove trustline DUSTC
+                    return 0.0000001 SPTA to issuer GBMD...VOLX (burn)
+                    remove trustline SPTA (reserve sponsored by GDU2...YHVK)
+                    delete data entry "dustin.fixture"
+  tx 2  convert  applied  ledger 6,090,046  fee 0.0000300 XLM (300 stroops) charged to the sponsor
+        outer hash  3cd228c899a1fe48ebd272704ef1242c96c696af4a3592f14ff8905151059ff7
+        inner hash  eac594903fd77699efb3a225b67f1b7c03c60c58aac9b4bc05055acc474d1668
+        https://stellar.expert/explorer/testnet/tx/3cd228c899a1fe48ebd272704ef1242c96c696af4a3592f14ff8905151059ff7
+        operations  sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006
+                    remove trustline DUSTA
+  tx 3  merge  applied  ledger 6,090,047  fee 0.0000200 XLM (200 stroops) charged to the sponsor
+        outer hash  88b9acbbb4e7e987821c95b67ba869c3af560e9e23b18c7e9adbe78d5d54af56
+        inner hash  3c2235475eef8d6bc0bc4d453cd1d4178e702dff0db93b40716d84d7337a0f86
+        https://stellar.expert/explorer/testnet/tx/88b9acbbb4e7e987821c95b67ba869c3af560e9e23b18c7e9adbe78d5d54af56
+        operations  merge into GDSD...QZ73 (cannot be undone)
+
+Result
+  4.0000007 XLM merged into the destination GDSD...QZ73 (read from the merge result)
+  Reserves released to sponsors: 0.5000000 XLM, never this account's
+    0.5000000 XLM reserve returned to sponsor GDU2...YHVK, never this account's (trustline SPTA)
+      observed on Horizon: num_sponsoring 1 -> 0, minimum balance 1.5000000 -> 1.0000000 XLM (0.5000000 XLM released),
+      XLM balance 10.0000000 -> 10.0000000 (unchanged)
+  0.0000000 XLM in fees paid by the account
+  0.0001500 XLM (1,500 stroops) in fees paid by the sponsor
+
+Disposals (what became of each leftover balance)
+  DUSTB 0.0000003  burned: returned to its issuer GBMD...VOLX in tx 1
+  DUSTC 0.0000005  burned: returned to its issuer GBMD...VOLX in tx 1
+  SPTA 0.0000001  burned: returned to its issuer GBMD...VOLX in tx 1
+  DUSTA 0.0000007  sold for XLM by path payment to the account itself in tx 2; the XLM left with the merge
+
+Verify it yourself
+  account      https://stellar.expert/explorer/testnet/account/GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4
+               https://horizon-testnet.stellar.org/accounts/GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4
+  destination  https://stellar.expert/explorer/testnet/account/GDSD2Z2QE2QH3W2B7VJF2UUDOZFI5EVQDNXY4RCZQAVF2LB7AMPTQZ73
+               https://horizon-testnet.stellar.org/accounts/GDSD2Z2QE2QH3W2B7VJF2UUDOZFI5EVQDNXY4RCZQAVF2LB7AMPTQZ73
+  verified     account GDTBGCWUNJJFVMNCDSUQTJBPFMYBBA5UFL4UCPI23NLQCGBIJFBRZFL4 no longer exists on Horizon (404)
+               checked 2026-12-05T12:31:24.371Z at ledger 6,090,047
+Report written to report.json
+[exit code 0]
