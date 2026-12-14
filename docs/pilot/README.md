@@ -12,7 +12,7 @@ The SOW aims for 10 accounts, so steps 1, 4 and 5 can be repeated as often as yo
 
 Everything here happens on the Stellar **testnet**. Never use a mainnet key anywhere in this guide. Everything you create disappears at the testnet reset of **2026-12-16** ([Stellar networks](https://developers.stellar.org/docs/networks)).
 
-> **State on 2026-12-10.** Every step needs 0.2.0: `dustin sponsor serve`, `--sponsor-url`, the signing bundle (story E6-S3) and the page's execute panel (E6-S4). 0.2.0 is on the public repository's `dev` branch and not on npm yet, so build it as a tarball until it is (below). The page's execute panel is live on <https://dustin-pebk.onrender.com>. The first pilot ran this guide on 2026-12-10 ([its feedback](../../evidence/pilot/feedback-log.md)); the fixes it led to are in this version.
+> **State on 2026-12-14.** Every step needs 0.2.0: `dustin sponsor serve`, `--sponsor-url`, the signing bundle (story E6-S3) and the page's execute panel (E6-S4). 0.2.0 is on npm since 2026-12-14 ([npm](https://www.npmjs.com/package/@mkaya13/stellar-dustin/v/0.2.0)), so `npx @mkaya13/stellar-dustin@0.2.0` works as written; the tarball instructions below are kept for the record of the first pilot, which ran before the publish. The page's execute panel is live on <https://dustin-pebk.onrender.com>. The first pilot ran this guide on 2026-12-10 ([its feedback](../../evidence/pilot/feedback-log.md)); the fixes it led to are in this version.
 
 ## Before you start
 
