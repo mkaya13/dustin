@@ -45,7 +45,7 @@ For the builder to send once the steps below are done. The message submits the e
 >    - A finding: for an account with no spendable XLM, Varial 5.53.1 warns "INSUFFICIENT FUNDS FOR FEE" before its signing window. After "Got it", the window shows a fee of 0 XLM, which the sponsor pays. The pilot guide now says so.
 > 2. **Deliverable 2, sponsor limits and 0.2.0.**
 >    - The sponsor's rules on one page, readable without code: <https://github.com/mkaya13/dustin/blob/main/docs/sponsor-policy.md>.
->    - The tests in CI, with one test-matrix row per guard: <https://github.com/mkaya13/dustin/actions/runs/48310299899>. The screenshots and logs: <https://github.com/mkaya13/dustin/tree/main/evidence/tests>.
+>    - The tests in CI, with one test-matrix row per guard: <https://github.com/mkaya13/dustin/actions/runs/49299180061>. The screenshots and logs: <https://github.com/mkaya13/dustin/tree/main/evidence/tests>.
 >    - The npm page of 0.2.0 with its provenance: the link above.
 > 3. **Deliverable 3, pilot and customer discovery.**
 >    - **The pilot.** On 2026-12-10, a developer outside the project closed 10 messy testnet accounts from the pilot guide, on the command line, with their own sponsor key. All 30 transactions name their sponsor as the fee account (15,000 stroops in all), and the sponsor refused nothing: <https://github.com/mkaya13/dustin/blob/main/evidence/pilot/README.md#the-pilots-closes>.
@@ -91,7 +91,7 @@ For the builder to send once the steps below are done. The message submits the e
 >    - Bir bulgu: harcanabilir XLM'i olmayan bir hesapta Varial 5.53.1, imza penceresinden önce "INSUFFICIENT FUNDS FOR FEE" uyarısı gösteriyor; "Got it" denince açılan pencerede ücret 0 XLM görünüyor ve ücreti sponsor ödüyor. Pilot rehberi artık bunu anlatıyor.
 > 2. **Teslimat 2, sponsor limitleri ve 0.2.0.**
 >    - Sponsorun kuralları, kod okumadan anlaşılabilen tek bir sayfada: <https://github.com/mkaya13/dustin/blob/main/docs/sponsor-policy.md>.
->    - CI'daki testler, her koruma (guard) için test matrisinde bir satırla: <https://github.com/mkaya13/dustin/actions/runs/48310299899>. Ekran görüntüleri ve kayıtlar: <https://github.com/mkaya13/dustin/tree/main/evidence/tests>.
+>    - CI'daki testler, her koruma (guard) için test matrisinde bir satırla: <https://github.com/mkaya13/dustin/actions/runs/49299180061>. Ekran görüntüleri ve kayıtlar: <https://github.com/mkaya13/dustin/tree/main/evidence/tests>.
 >    - 0.2.0'ın provenance bilgisini gösteren npm sayfası: yukarıdaki link.
 > 3. **Teslimat 3, pilot ve müşteri keşfi.**
 >    - **Pilot.** 10 Aralık 2026'da proje dışından bir geliştirici, pilot rehberini izleyerek komut satırından ve kendi sponsor anahtarıyla 10 dağınık testnet hesabını kapattı. 30 işlemin hepsinde ücret hesabı (fee account) kendi sponsoru (toplam 15.000 stroop) ve sponsor hiçbir isteği reddetmedi: <https://github.com/mkaya13/dustin/blob/main/evidence/pilot/README.md#the-pilots-closes>.

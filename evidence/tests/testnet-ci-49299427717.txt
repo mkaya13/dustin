@@ -1,0 +1,1316 @@
+# Testnet tier, run 49299427717: https://github.com/mkaya13/dustin/actions/runs/49299427717
+# UTC 2026-12-14T13:39:31Z to 2026-12-14T13:47:08Z; job "Testnet tier" on GitHub's ubuntu-latest runner, dispatched by hand (workflow_dispatch) on main; commit b9a472b185008175845d4e241c7965d0e81fec64; conclusion success
+# Downloaded 2026-12-14 from the job's log. Changed only: the timestamp at the start of each line and the terminal colour codes removed.
+Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261111.635
+Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Build Date: 2026-11-11T01:49:01Z
+Worker ID: {7e6ec76c-4b97-4142-b98c-c880151aa32d}
+Region: westcentralus
+Cloud: Azure
+##[endgroup]
+##[group]Operating System
+Ubuntu
+26.04.1
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-26.04
+Version: 20261129.15.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+Download action repository 'actions/setup-node@820762786026740c76f36085b0efc47a31fe5020' (SHA:820762786026740c76f36085b0efc47a31fe5020)
+Complete job name: Testnet tier
+##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+with:
+  persist-credentials: false
+  repository: mkaya13/dustin
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+##[endgroup]
+Syncing repository: mkaya13/dustin
+##[group]Getting Git version info
+Working directory is '/home/runner/work/dustin/dustin'
+[command]/usr/bin/git version
+git version 2.56.1
+##[endgroup]
+Temporarily overriding HOME='/home/runner/work/_temp/4bfa98df-5811-4442-bfb6-f28008aff131' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/dustin/dustin
+Deleting the contents of '/home/runner/work/dustin/dustin'
+##[group]Determining repository object format
+##[endgroup]
+##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/dustin/dustin
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /home/runner/work/dustin/dustin/.git/
+[command]/usr/bin/git remote add origin https://github.com/mkaya13/dustin
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-f2fe5bca-43c0-4d6d-be3d-8026ee747549.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+[command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/dustin/dustin/.git.path /home/runner/work/_temp/git-credentials-f2fe5bca-43c0-4d6d-be3d-8026ee747549.config
+[command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/dustin/dustin/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-f2fe5bca-43c0-4d6d-be3d-8026ee747549.config
+[command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-f2fe5bca-43c0-4d6d-be3d-8026ee747549.config
+[command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-f2fe5bca-43c0-4d6d-be3d-8026ee747549.config
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +b9a472b185008175845d4e241c7965d0e81fec64:refs/remotes/origin/main
+From https://github.com/mkaya13/dustin
+ * [new ref]         b9a472b185008175845d4e241c7965d0e81fec64 -> origin/main
+[command]/usr/bin/git branch --list --remote origin/main
+  origin/main
+[command]/usr/bin/git rev-parse refs/remotes/origin/main
+b9a472b185008175845d4e241c7965d0e81fec64
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/usr/bin/git sparse-checkout disable
+[command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+Switched to a new branch 'main'
+branch 'main' set up to track 'origin/main'.
+##[endgroup]
+[command]/usr/bin/git log -1 --format=%H
+b9a472b185008175845d4e241c7965d0e81fec64
+##[group]Removing auth
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+includeif.gitdir:/home/runner/work/dustin/dustin/.git.path
+includeif.gitdir:/home/runner/work/dustin/dustin/.git/worktrees/*.path
+includeif.gitdir:/github/workspace/.git.path
+includeif.gitdir:/github/workspace/.git/worktrees/*.path
+[command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/dustin/dustin/.git.path
+/home/runner/work/_temp/git-credentials-f2fe5bca-43c0-4d6d-be3d-8026ee747549.config
+[command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/dustin/dustin/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-f2fe5bca\-43c0\-4d6d\-be3d\-8026ee747549\.config
+[command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/dustin/dustin/.git/worktrees/*.path
+/home/runner/work/_temp/git-credentials-f2fe5bca-43c0-4d6d-be3d-8026ee747549.config
+[command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/dustin/dustin/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-f2fe5bca\-43c0\-4d6d\-be3d\-8026ee747549\.config
+[command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+/github/runner_temp/git-credentials-f2fe5bca-43c0-4d6d-be3d-8026ee747549.config
+[command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-f2fe5bca\-43c0\-4d6d\-be3d\-8026ee747549\.config
+[command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+/github/runner_temp/git-credentials-f2fe5bca-43c0-4d6d-be3d-8026ee747549.config
+[command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-f2fe5bca\-43c0\-4d6d\-be3d\-8026ee747549\.config
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Removing credentials config '/home/runner/work/_temp/git-credentials-f2fe5bca-43c0-4d6d-be3d-8026ee747549.config'
+##[endgroup]
+##[group]Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+with:
+  node-version: 24
+  cache: npm
+  check-latest: false
+  token: ***
+  package-manager-cache: true
+##[endgroup]
+Found in cache @ /opt/hostedtoolcache/node/24.22.3/x64
+##[group]Environment details
+node: v24.22.3
+npm: 11.19.1
+yarn: 1.22.22
+##[endgroup]
+[command]/opt/hostedtoolcache/node/24.22.3/x64/bin/npm config get cache
+/home/runner/.npm
+npm cache is not found
+##[group]Run npm ci
+npm ci
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+
+added 218 packages, and audited 219 packages in 48s
+
+57 packages are looking for funding
+  run `npm fund` for details
+
+16 vulnerabilities (1 low, 12 moderate, 2 high, 1 critical)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues, run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.27.7 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+##[group]Run npm run build
+npm run build
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+
+> @mkaya13/stellar-dustin@0.2.0 build
+> node -e "require('node:fs').rmSync('dist',{recursive:true,force:true})" && tsup && node scripts/fix-sourcemaps.mjs
+
+CLI Building entry: {"index":"src/index.ts","testing":"src/testing.ts"}
+CLI Using tsconfig: tsconfig.json
+CLI Building entry: {"cli/main":"src/cli/main.ts"}
+CLI Using tsconfig: tsconfig.json
+CLI tsup v8.5.1
+CLI Using tsup config: /home/runner/work/dustin/dustin/tsup.config.ts
+CLI tsup v8.5.1
+CLI Using tsup config: /home/runner/work/dustin/dustin/tsup.config.ts
+CLI Target: node22
+ESM Build start
+CJS Build start
+CLI Target: node22
+ESM Build start
+ESM dist/index.js              292.74 KB
+ESM dist/testing.js            81.48 KB
+ESM dist/chunk-N2U3TYFJ.js     43.64 KB
+ESM dist/testing.js.map        186.07 KB
+ESM dist/chunk-N2U3TYFJ.js.map 116.28 KB
+ESM dist/index.js.map          662.92 KB
+ESM ⚡️ Build success in 211ms
+DTS Build start
+CJS dist/index.cjs              312.39 KB
+CJS dist/testing.cjs            89.55 KB
+CJS dist/chunk-AZHKPWPC.cjs     48.22 KB
+CJS dist/chunk-AZHKPWPC.cjs.map 104.70 KB
+CJS dist/index.cjs.map          561.48 KB
+CJS dist/testing.cjs.map        153.53 KB
+CJS ⚡️ Build success in 542ms
+ESM dist/cli/main.js     549.06 KB
+ESM dist/cli/main.js.map 1.25 MB
+ESM ⚡️ Build success in 539ms
+DTS ⚡️ Build success in 2737ms
+DTS dist/index.d.ts             55.99 KB
+DTS dist/testing.d.ts           22.79 KB
+DTS dist/network-C62M1Unw.d.ts  45.06 KB
+DTS dist/index.d.cts            55.99 KB
+DTS dist/testing.d.cts          22.79 KB
+DTS dist/network-C62M1Unw.d.cts 45.06 KB
+fix-sourcemaps: 3 map(s) rewritten
+##[group]Run npm run test:testnet
+npm run test:testnet
+shell: /usr/bin/bash -e {0}
+env:
+  DUSTIN_TESTNET: 1
+##[endgroup]
+
+> @mkaya13/stellar-dustin@0.2.0 test:testnet
+> vitest run --project testnet
+
+
+ RUN  v5.0.2 /home/runner/work/dustin/dustin
+
+stdout | test/testnet/edge.test.ts > edge fixture and the D3 edge rows (live testnet)
+Funding the fee sponsor GA3FFVNGFCKOF25XVPPKFPW6C5K73JUS6G4QANW36C3JTSJARM2GJHSV from Friendbot
+
+stdout | test/testnet/edge.test.ts > edge fixture and the D3 edge rows (live testnet)
+Fee bid 28559 stroops per operation; base reserve 0.5000000 XLM
+Building the edge variants
+
+stdout | test/testnet/edge.test.ts > edge fixture and the D3 edge rows (live testnet)
+  create-accounts  ok  ledger 6246397  026fb31db0fe5e194d2f73ca4e5fd6854134db955be6e7f4a7e89c66ab234490
+
+stdout | test/testnet/edge.test.ts > edge fixture and the D3 edge rows (live testnet)
+  issuer-flags     ok  ledger 6246398  47168407cbce9c296b8860f13f8cbdbcc3b6f4e7f8618a1bc87a9da58e8f04db
+
+stdout | test/testnet/edge.test.ts > edge fixture and the D3 edge rows (live testnet)
+  trustlines       ok  ledger 6246399  7218d74d7b64a1bec187eba8fd435620a01ae11f27b55cb154f1115a8c74dd69
+
+stdout | test/testnet/edge.test.ts > edge fixture and the D3 edge rows (live testnet)
+  authorize        ok  ledger 6246400  12205c6a4a276018c7133435b0ea94f60d8203b1c5062c8b50b2c9be4fb70424
+
+stdout | test/testnet/edge.test.ts > edge fixture and the D3 edge rows (live testnet)
+  dust-payments    ok  ledger 6246401  6e58c605dde365103bc0d29dc5e8785818be563a5eb04a2dc7ecbff1b126a471
+
+stdout | test/testnet/edge.test.ts > edge fixture and the D3 edge rows (live testnet)
+  holder-state     ok  ledger 6246402  ec8eb33990969c11dc3338f82910dd5cadc78b15ad6f29b0ad836454c671fed2
+
+stdout | test/testnet/edge.test.ts > edge fixture and the D3 edge rows (live testnet)
+  restrict         ok  ledger 6246403  6f264b830c6fe3547bd7f0cff5ab7ba742c4a5da16cc3b796cbe1d1be5681e4f
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a near bump, the executor waits and merges (AC-E3-S4-2)
+{"at":"2026-12-14T13:41:10.094Z","case":"S-04 near","fixture":"messy-20261214T134029Z-093414","accounts":{"sponsor":"GDTF6GTSKFE5J7PVJ3KZLWOVUQYGIOWTCX66DRQPAR6QVVMURZMFEBSV","reserveSponsor":"GB2PC637YGDFEDHG7K73VV4ODHFPEUBXIY3FMCERLTLWDRLP4TDHWW7E","issuer":"GANJLOF7SS7HTHVAST4J7ALNCTNWRMCN2OCTKOCO7DX6PBBSEQVIHN3F","marketMaker":"GCJJJUFQEI2YX5HQP4ECDXEFLRRCNMATWAEGWOFPPIT5Y4O6A2TUH2U7","destination":"GD3A7FZPW7B6QH5Z5XZPPX5MVW7YLIV2P7FCXZUVJW265HHTIA3N4GGK","fixture":"GDOE3JCDESEB54JRDK5KY643WPA3CL5CDXIRGRFR4CZ344XV7AKXQNMJ"}}
+{"at":"2026-12-14T13:41:10.095Z","case":"S-04 near","purpose":"fixture: create-accounts","hash":"7bbd77b5ec0a98ee823b87e465b9597c4d74cbf57c7ccf25358a0fd1b9b97cbe","ledger":6246397}
+{"at":"2026-12-14T13:41:10.095Z","case":"S-04 near","purpose":"fixture: trustlines","hash":"9fc208c29e1fabe0da119c6533f070176fa34fbf74e5b8e6bc7950170f1afd90","ledger":6246398}
+{"at":"2026-12-14T13:41:10.095Z","case":"S-04 near","purpose":"fixture: sponsored-trustline","hash":"23cd04bf6b89b83e5fb8bdf0283942d759a20496ad1261698d0a1ad3a585da11","ledger":6246399}
+{"at":"2026-12-14T13:41:10.095Z","case":"S-04 near","purpose":"fixture: dust-payments","hash":"15d5013f7e6119a259209e9e2a0f3687c08c7d78ffafa59d76a0670874959927","ledger":6246400}
+{"at":"2026-12-14T13:41:10.095Z","case":"S-04 near","purpose":"fixture: market-maker-bid","hash":"dc362623feb819fb63823ee48f63d43e80567109ff9e7bd842306faaccd54590","ledger":6246401}
+{"at":"2026-12-14T13:41:10.095Z","case":"S-04 near","purpose":"fixture: offers-and-data","hash":"3cba7fabd51c9b4c7b2242db69fec9a3bb56b78b24e35374c0513383d6ad2bc5","ledger":6246402}
+{"at":"2026-12-14T13:41:10.095Z","case":"S-04 near","purpose":"fixture: drain-to-minimum","hash":"c5e1fbb22b40d5b244a6387f570b4f10564e40d40dcdc5f9fd7f436f66d1ea06","ledger":6246403}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a near bump, the executor waits and merges (AC-E3-S4-2)
+{"at":"2026-12-14T13:41:13.678Z","case":"S-04 near","purpose":"BumpSequence to (6246403 + 16) << 32","hash":"b4d92ed2b87ccf16dbae4b16e915507f2c5ef7cfb8ced9f9042b1aafe2854314","innerHash":"18f3509ef41b4f2aa4fbef7ec286cf4e3f8667754759fed5effe720ef2ea6856","sequence":"26828070832832517","result":"applied","ledger":6246404}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a near bump, the executor waits and merges (AC-E3-S4-2)
+{"at":"2026-12-14T13:41:14.204Z","case":"S-04 near","plan":"closable","transactions":["cleanup","convert","merge"],"sequenceGuard":{"sequenceAtMerge":"26828165322113027","earliestLedger":6246405,"ok":false,"unblocksAtLedger":6246420,"etaSeconds":80}}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a near bump, the executor waits and merges (AC-E3-S4-2)
+{"at":"2026-12-14T13:41:24.290Z","case":"S-04 near","event":{"type":"wait","reason":"sequence","state":"start","index":2,"untilLedger":6246420,"currentLedger":6246406}}
+
+stdout | test/testnet/ladder.test.ts > E3-S1 live: the market vanishes between the fresh plan and the sale
+Dustin close receipt   CLOSED: the account was merged and no longer exists
+Network      testnet, Horizon https://horizon-testnet.stellar.org
+Account      GAUGUA3MFJ2JCGKYFDPFMJSTHWWPGK4RSLYAEWJVBGZA4XQE5CXZ6OJZ
+Destination  GAUJJIKTPNI4LD2VLOAXHCFTXTBC3UWYJTRI5D3WLQXPKUXBZ3FEFC4B
+Sponsor      GBQBUYCQNTQIECPQV2XKRL4ALOFWM2Q6US7HCTYROTYJQVOJEB5OGRRV   paid every fee
+Run          started 2026-12-14T13:41:11.096Z, finished 2026-12-14T13:41:29.381Z
+Plan hash    7fa3ddc3e8244785b0705ab870a1eb109dfbcbb8fda00713632c9d3c77e50d29
+
+Transactions (3 submitted; every fee was paid by the sponsor, the account paid nothing)
+  tx 1  cleanup  applied  ledger 6,246,404  fee 0.0001000 XLM (1,000 stroops) charged to the sponsor
+        outer hash  92a0192505e72c92158228b7e4af84c20801237cc0a7b1d6adc2e1e2f9869693
+        inner hash  efd683412fcdb9022740c09f5291f504225966dfb2f529e1441222748f85fb95
+        https://stellar.expert/explorer/testnet/tx/92a0192505e72c92158228b7e4af84c20801237cc0a7b1d6adc2e1e2f9869693
+        operations  cancel offer 1212387: sells 0.0000002 DUSTA for XLM
+                    cancel offer 1212388: sells 0.0000002 DUSTC for DUSTB
+                    return 0.0000003 DUSTB to issuer GDXL...B6DN (burn)
+                    remove trustline DUSTB
+                    return 0.0000005 DUSTC to issuer GDXL...B6DN (burn)
+                    remove trustline DUSTC
+                    return 0.0000001 SPTA to issuer GDXL...B6DN (burn)
+                    remove trustline SPTA (reserve sponsored by GBS4...E6FS)
+                    delete data entry "dustin.fixture"
+  tx 2 convert failed on the ledger (the sponsor paid the fee) ledger 6,246,406 fee 0.0000300 XLM (300 stroops) charged
+        to the sponsor
+        outer hash  2261e72df6f016a7e9d3ddcbf3c04df402d85bf3ee9509995cb445fd7cb08765
+        inner hash  2906fa1f97fa8305fed2cfec08864e0e952c9980a0eaae33b1450500a2c90cb4
+        https://stellar.expert/explorer/testnet/tx/2261e72df6f016a7e9d3ddcbf3c04df402d85bf3ee9509995cb445fd7cb08765
+        operations  sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006
+                    remove trustline DUSTA
+        result      tx_fee_bump_inner_failed, tx_failed, op_too_few_offers, op_invalid_limit
+        meaning     tx_fee_bump_inner_failed / tx_failed / op_too_few_offers, op_invalid_limit: No path of offers
+                    converts the asset to XLM any more, so the sale falls to the next rung of the ladder.
+  tx 1  cleanup  round 1  applied  ledger 6,246,407  fee 0.0000400 XLM (400 stroops) charged to the sponsor
+        outer hash  60a52947802eb08b6401da2e0a9bb113380caebe0877d132e3ebec2f0d3079ad
+        inner hash  c97515ca2d2f852977ec25f2103aa092ad135f8efbf6613ee10786f3fe987285
+        https://stellar.expert/explorer/testnet/tx/60a52947802eb08b6401da2e0a9bb113380caebe0877d132e3ebec2f0d3079ad
+        operations  return 0.0000007 DUSTA to issuer GDXL...B6DN (burn)
+                    remove trustline DUSTA
+                    merge into GAUJ...FC4B (cannot be undone)
+
+Re-plans (1; the ledger was read again after a failure)
+  round 1 after tx 2 of round 0 failed (tx_fee_bump_inner_failed, tx_failed, op_too_few_offers, op_invalid_limit): No
+    path of offers converts the asset to XLM any more, so the sale falls to the next rung of the ladder. No more path
+    payments for DUSTA. 1 transaction left.
+
+Result
+  4.0000000 XLM merged into the destination GAUJ...FC4B (read from the merge result)
+  Reserves released to sponsors: 0.5000000 XLM, never this account's
+    0.5000000 XLM reserve returned to sponsor GBS4...E6FS, never this account's (trustline SPTA)
+      observed on Horizon: num_sponsoring 1 -> 0, minimum balance 1.5000000 -> 1.0000000 XLM (0.5000000 XLM released),
+      XLM balance 10.0000000 -> 10.0000000 (unchanged)
+  0.0000000 XLM in fees paid by the account
+  0.0001700 XLM (1,700 stroops) in fees paid by the sponsor
+
+Disposals (what became of each leftover balance)
+  DUSTB 0.0000003  burned: returned to its issuer GDXL...B6DN in tx 1
+  DUSTC 0.0000005  burned: returned to its issuer GDXL...B6DN in tx 1
+  SPTA 0.0000001  burned: returned to its issuer GDXL...B6DN in tx 1
+  DUSTA 0.0000007  burned: returned to its issuer GDXL...B6DN in tx 1 of round 1, after the sale by path payment failed
+    with op_too_few_offers
+
+Verify it yourself
+  account      https://stellar.expert/explorer/testnet/account/GAUGUA3MFJ2JCGKYFDPFMJSTHWWPGK4RSLYAEWJVBGZA4XQE5CXZ6OJZ
+               https://horizon-testnet.stellar.org/accounts/GAUGUA3MFJ2JCGKYFDPFMJSTHWWPGK4RSLYAEWJVBGZA4XQE5CXZ6OJZ
+  destination  https://stellar.expert/explorer/testnet/account/GAUJJIKTPNI4LD2VLOAXHCFTXTBC3UWYJTRI5D3WLQXPKUXBZ3FEFC4B
+               https://horizon-testnet.stellar.org/accounts/GAUJJIKTPNI4LD2VLOAXHCFTXTBC3UWYJTRI5D3WLQXPKUXBZ3FEFC4B
+  verified     account GAUGUA3MFJ2JCGKYFDPFMJSTHWWPGK4RSLYAEWJVBGZA4XQE5CXZ6OJZ no longer exists on Horizon (404)
+               checked 2026-12-14T13:41:29.165Z at ledger 6,246,407
+
+
+stdout | test/testnet/ladder.test.ts > E3-S2 live: --prefer-destination (canonical decision 8)
+Dustin close receipt   CLOSED: the account was merged and no longer exists
+Network      testnet, Horizon https://horizon-testnet.stellar.org
+Account      GALE5GJKKQIH2PRLFUHZEJZAM5SWJOR5OYFMCKCI5OOJSE5HGKI37DCM
+Destination  GCDWFB5BCXMKFX3FBTH3QXJKVSRNVOPPTMEGMINRFU3EYELGBMNYLSOK
+Sponsor      GDM5RH44GWMQDJTKZ7I6H2I2U7HQWYTW6LXB4MIHSHZXGK7OZV42ICP3   paid every fee
+Run          started 2026-12-14T13:42:11.164Z, finished 2026-12-14T13:42:24.380Z
+Plan hash    ef28ef23a6fd1aada003fcd28d7ff2018869fd7e9cc6bed75f9025049f41cd8b
+
+Transactions (3 submitted; every fee was paid by the sponsor, the account paid nothing)
+  tx 1  cleanup  applied  ledger 6,246,416  fee 0.0001000 XLM (1,000 stroops) charged to the sponsor
+        outer hash  3c9ec6986bc0ab1dd423bbdf8c0f63e6d5cbe1ddb1700571617d98539feedb3e
+        inner hash  63b6114564d77483b922a1acce91f5b78a9ef753f56368e550f57aa9b918a9da
+        https://stellar.expert/explorer/testnet/tx/3c9ec6986bc0ab1dd423bbdf8c0f63e6d5cbe1ddb1700571617d98539feedb3e
+        operations  cancel offer 1212390: sells 0.0000002 DUSTA for XLM
+                    cancel offer 1212391: sells 0.0000002 DUSTC for DUSTB
+                    return 0.0000003 DUSTB to issuer GDVS...XQSG (burn)
+                    remove trustline DUSTB
+                    send 0.0000005 DUSTC to destination GCDW...LSOK
+                    remove trustline DUSTC
+                    return 0.0000001 SPTA to issuer GDVS...XQSG (burn)
+                    remove trustline SPTA (reserve sponsored by GD7X...GB32)
+                    delete data entry "dustin.fixture"
+  tx 2  convert  applied  ledger 6,246,417  fee 0.0000300 XLM (300 stroops) charged to the sponsor
+        outer hash  0c7babe14cb7e48c414f7dc32f4369405f9a5256b3a6b1dcc71e9e384fd91e74
+        inner hash  102604bfc6c3882fcedd8af76ba6045ea5066225ccb874e71aa582b8ee6b7902
+        https://stellar.expert/explorer/testnet/tx/0c7babe14cb7e48c414f7dc32f4369405f9a5256b3a6b1dcc71e9e384fd91e74
+        operations  sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006
+                    remove trustline DUSTA
+  tx 3  merge  applied  ledger 6,246,418  fee 0.0000200 XLM (200 stroops) charged to the sponsor
+        outer hash  b360c38300fce0ce86bab077053e3a260e8d407c68636ff563722fb47e7b65d0
+        inner hash  fa9f913f2d2d84055d0362a47d626b501b97ee0a505aa4efb5689a132b33e750
+        https://stellar.expert/explorer/testnet/tx/b360c38300fce0ce86bab077053e3a260e8d407c68636ff563722fb47e7b65d0
+        operations  merge into GCDW...LSOK (cannot be undone)
+
+Result
+  4.0000007 XLM merged into the destination GCDW...LSOK (read from the merge result)
+  Reserves released to sponsors: 0.5000000 XLM, never this account's
+    0.5000000 XLM reserve returned to sponsor GD7X...GB32, never this account's (trustline SPTA)
+      observed on Horizon: num_sponsoring 1 -> 0, minimum balance 1.5000000 -> 1.0000000 XLM (0.5000000 XLM released),
+      XLM balance 10.0000000 -> 10.0000000 (unchanged)
+  0.0000000 XLM in fees paid by the account
+  0.0001500 XLM (1,500 stroops) in fees paid by the sponsor
+
+Disposals (what became of each leftover balance)
+  DUSTB 0.0000003  burned: returned to its issuer GDVS...XQSG in tx 1
+  DUSTC 0.0000005  sent to the destination GCDW...LSOK in tx 1
+  SPTA 0.0000001  burned: returned to its issuer GDVS...XQSG in tx 1
+  DUSTA 0.0000007  sold for XLM by path payment to the account itself in tx 2; the XLM left with the merge
+
+Verify it yourself
+  account      https://stellar.expert/explorer/testnet/account/GALE5GJKKQIH2PRLFUHZEJZAM5SWJOR5OYFMCKCI5OOJSE5HGKI37DCM
+               https://horizon-testnet.stellar.org/accounts/GALE5GJKKQIH2PRLFUHZEJZAM5SWJOR5OYFMCKCI5OOJSE5HGKI37DCM
+  destination  https://stellar.expert/explorer/testnet/account/GCDWFB5BCXMKFX3FBTH3QXJKVSRNVOPPTMEGMINRFU3EYELGBMNYLSOK
+               https://horizon-testnet.stellar.org/accounts/GCDWFB5BCXMKFX3FBTH3QXJKVSRNVOPPTMEGMINRFU3EYELGBMNYLSOK
+  verified     account GALE5GJKKQIH2PRLFUHZEJZAM5SWJOR5OYFMCKCI5OOJSE5HGKI37DCM no longer exists on Horizon (404)
+               checked 2026-12-14T13:42:24.168Z at ledger 6,246,418
+
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a near bump, the executor waits and merges (AC-E3-S4-2)
+{"at":"2026-12-14T13:42:30.103Z","case":"S-04 near","event":{"type":"wait","reason":"sequence","state":"end","index":2,"untilLedger":6246420,"currentLedger":6246419}}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a near bump, the executor waits and merges (AC-E3-S4-2)
+{"at":"2026-12-14T13:42:30.494Z","case":"S-04 near","event":{"type":"preflight","index":2,"ok":true,"detail":"no subentries left, nothing sponsored, destination exists, sequence guard ok"}}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a near bump, the executor waits and merges (AC-E3-S4-2)
+{"at":"2026-12-14T13:42:34.294Z","case":"S-04 near","purpose":"close tx 1 (cleanup), round 0, attempt 1: applied","hash":"ab81c21668b30e2786407ecbe3496bcf0e473d9691cb2f69f037c2a91b227f66","innerHash":"f81297ef661cb81bdfc1c9215f248a1fc452997fa3c9fcea80ce23f26e51ce62","sequence":"26828165322113025","ledger":6246405}
+{"at":"2026-12-14T13:42:34.294Z","case":"S-04 near","purpose":"close tx 2 (convert), round 0, attempt 1: applied","hash":"d28200096df5b5de5a8f47cde2db0156fda69837f490c942ad6f6c7d7ea1871c","innerHash":"872e76572d63c99760189753bb6f33b8640207e77cec21df10fdcf9797f85bb7","sequence":"26828165322113026","ledger":6246406}
+{"at":"2026-12-14T13:42:34.294Z","case":"S-04 near","purpose":"close tx 3 (merge), round 0, attempt 1: applied","hash":"50279070942e9313b70caa34de288d56823e0ed17ba1e1b480a7eaa023eed22a","innerHash":"565a06758ee7c05ec01b8af68782b795faaff6bf3f3cd28c130cd76bb017c322","sequence":"26828165322113027","ledger":6246420}
+{"at":"2026-12-14T13:42:34.294Z","case":"S-04 near","status":"closed","stop":null,"message":null}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a near bump, the executor waits and merges (AC-E3-S4-2)
+Dustin close receipt   CLOSED: the account was merged and no longer exists
+Network      testnet, Horizon https://horizon-testnet.stellar.org
+Account      GDOE3JCDESEB54JRDK5KY643WPA3CL5CDXIRGRFR4CZ344XV7AKXQNMJ
+Destination  GD3A7FZPW7B6QH5Z5XZPPX5MVW7YLIV2P7FCXZUVJW265HHTIA3N4GGK
+Sponsor      GDTF6GTSKFE5J7PVJ3KZLWOVUQYGIOWTCX66DRQPAR6QVVMURZMFEBSV   paid every fee
+Run          started 2026-12-14T13:41:14.493Z, finished 2026-12-14T13:42:34.294Z
+Plan hash    dcc3b6c84a1b2ee0f70ee0bfd82666e63674f766579bc5cf2378dc7a1efc3ce7
+
+Transactions (3 submitted; every fee was paid by the sponsor, the account paid nothing)
+  tx 1  cleanup  applied  ledger 6,246,405  fee 0.0001000 XLM (1,000 stroops) charged to the sponsor
+        outer hash  ab81c21668b30e2786407ecbe3496bcf0e473d9691cb2f69f037c2a91b227f66
+        inner hash  f81297ef661cb81bdfc1c9215f248a1fc452997fa3c9fcea80ce23f26e51ce62
+        https://stellar.expert/explorer/testnet/tx/ab81c21668b30e2786407ecbe3496bcf0e473d9691cb2f69f037c2a91b227f66
+        operations  cancel offer 1212385: sells 0.0000002 DUSTA for XLM
+                    cancel offer 1212386: sells 0.0000002 DUSTC for DUSTB
+                    return 0.0000003 DUSTB to issuer GANJ...HN3F (burn)
+                    remove trustline DUSTB
+                    return 0.0000005 DUSTC to issuer GANJ...HN3F (burn)
+                    remove trustline DUSTC
+                    return 0.0000001 SPTA to issuer GANJ...HN3F (burn)
+                    remove trustline SPTA (reserve sponsored by GB2P...WW7E)
+                    delete data entry "dustin.fixture"
+  tx 2  convert  applied  ledger 6,246,406  fee 0.0000300 XLM (300 stroops) charged to the sponsor
+        outer hash  d28200096df5b5de5a8f47cde2db0156fda69837f490c942ad6f6c7d7ea1871c
+        inner hash  872e76572d63c99760189753bb6f33b8640207e77cec21df10fdcf9797f85bb7
+        https://stellar.expert/explorer/testnet/tx/d28200096df5b5de5a8f47cde2db0156fda69837f490c942ad6f6c7d7ea1871c
+        operations  sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006
+                    remove trustline DUSTA
+  tx 3  merge  applied  ledger 6,246,420  fee 0.0000200 XLM (200 stroops) charged to the sponsor
+        outer hash  50279070942e9313b70caa34de288d56823e0ed17ba1e1b480a7eaa023eed22a
+        inner hash  565a06758ee7c05ec01b8af68782b795faaff6bf3f3cd28c130cd76bb017c322
+        https://stellar.expert/explorer/testnet/tx/50279070942e9313b70caa34de288d56823e0ed17ba1e1b480a7eaa023eed22a
+        operations  merge into GD3A...4GGK (cannot be undone)
+
+Result
+  4.0000007 XLM merged into the destination GD3A...4GGK (read from the merge result)
+  Reserves released to sponsors: 0.5000000 XLM, never this account's
+    0.5000000 XLM reserve returned to sponsor GB2P...WW7E, never this account's (trustline SPTA)
+      observed on Horizon: num_sponsoring 1 -> 0, minimum balance 1.5000000 -> 1.0000000 XLM (0.5000000 XLM released),
+      XLM balance 10.0000000 -> 10.0000000 (unchanged)
+  0.0000000 XLM in fees paid by the account
+  0.0001500 XLM (1,500 stroops) in fees paid by the sponsor
+
+Disposals (what became of each leftover balance)
+  DUSTB 0.0000003  burned: returned to its issuer GANJ...HN3F in tx 1
+  DUSTC 0.0000005  burned: returned to its issuer GANJ...HN3F in tx 1
+  SPTA 0.0000001  burned: returned to its issuer GANJ...HN3F in tx 1
+  DUSTA 0.0000007  sold for XLM by path payment to the account itself in tx 2; the XLM left with the merge
+
+Warnings
+  - The account's sequence number is ahead of the ledger: the merge must wait until ledger 6246420 (about 80 s). The
+    cleanup and the sale run first; the executor waits before submitting the merge.
+
+Verify it yourself
+  account      https://stellar.expert/explorer/testnet/account/GDOE3JCDESEB54JRDK5KY643WPA3CL5CDXIRGRFR4CZ344XV7AKXQNMJ
+               https://horizon-testnet.stellar.org/accounts/GDOE3JCDESEB54JRDK5KY643WPA3CL5CDXIRGRFR4CZ344XV7AKXQNMJ
+  destination  https://stellar.expert/explorer/testnet/account/GD3A7FZPW7B6QH5Z5XZPPX5MVW7YLIV2P7FCXZUVJW265HHTIA3N4GGK
+               https://horizon-testnet.stellar.org/accounts/GD3A7FZPW7B6QH5Z5XZPPX5MVW7YLIV2P7FCXZUVJW265HHTIA3N4GGK
+  verified     account GDOE3JCDESEB54JRDK5KY643WPA3CL5CDXIRGRFR4CZ344XV7AKXQNMJ no longer exists on Horizon (404)
+               checked 2026-12-14T13:42:34.183Z at ledger 6,246,420
+
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a near bump, the executor waits and merges (AC-E3-S4-2) > S-04, AC-E3-S4-2: the merge applies in or after the unblocking ledger, and the account is gone
+{"at":"2026-12-14T13:42:34.421Z","case":"S-04 near","unblocksAtLedger":6246420,"mergeLedger":6246420,"firstValidLedgerIsolated":true}
+
+stdout | test/testnet/edge.test.ts > edge fixture and the D3 edge rows (live testnet)
+{
+  "fixture": "edge-20261214T134029Z-6d6bab",
+  "variants": {
+    "auth-frozen": "GAOGRGKWPPUXKIM6PM5DDQK747MHFTDBMIOAC3U65Z23QRFOWUTMEVJ7",
+    "auth-maintain": "GAQZFE5QMGSLVBX52B37HBCSSHF6H2YUPN5FJ5DBNE6BWSVUND7WOXAO",
+    "auth-authorized": "GCJMOCDTOR2J75RJ4EKQLGRVDQBINSACMJOMJEL36WEQAKF2Y24FKJ2B",
+    "auth-revoke": "GC2WFD25LV77GGOARQMIXXW4PC2WTYKLP7XFWWUPOLDNRMGTDRSLEPMT",
+    "clawback": "GD73ZVNFIJZBAAL27KWW3LURGQL5VXBYEQBOQNGBEHE3R626ZTTEHC6R",
+    "clawback-drift": "GBQ66WCQTK65EKOEV4LXMCLDGZKLGXVOHBPYKIINYZRNHWU6ZQB6BDCG",
+    "pool-share": "GDH33WYZTMLWD4HQUXDDEPIDDBY4RYQMHLNDT6DCWKCTI43BV3B24M7P",
+    "multisig": "GC4UO7J5MENCTKAR65L4ZOONDECZ3KJMRWLEORUP6JVDA74652DWJ6TL",
+    "claimable": "GAMLIWEIHWJCAEZ4TNVXLCNMWDX5QSGLBO6CJOE7TM7PIMRJ54VHC6IX",
+    "immutable": "GBOFTPBB6UOWOP2JKIVBNAWTSR7WZHWSCLZAKCSU2VBF5ZXPEO72THUF",
+    "offer-types": "GDB47N7UOHXZ5UXD7UYWFGGXGTWW3LU2ZEAYVMBB2IQU5KD6YORKD2VJ",
+    "offer-stale": "GDIVB7KPKK2HJ2H5JECHAUVJG3XOWMNETGGCEMD5QVE45JJJPTLKH6KS",
+    "claimant": "GB2SNTTSNOO3XASOE6EI2IWFXES4TR4BXEDDVS6IDPCFJCK4UAI37G7B"
+  },
+  "helpers": {
+    "sponsor": "GA3FFVNGFCKOF25XVPPKFPW6C5K73JUS6G4QANW36C3JTSJARM2GJHSV",
+    "destination": "GB4T2DSZBJ542WMRTTGIZQZSMDE4X4E54RC5SFISR7YBWCA5HWABQSA6",
+    "authIssuer": "GAORBUNCVYS4AKUBDHUROQ6CNJZVS5RW2M4L7FDVZXVOLSNGYYEU7E2W",
+    "clawbackIssuer": "GBK5CVOTIYYS5WKOZIIZMKF46AAX3IVRJ3W4NWU4NQGIQOGNX54IINZW",
+    "plainIssuer": "GCKK72P4EBBA6E4GY6S4CHZXDYBIANG74XOU7POFKN6447L26PRK6F2D",
+    "multisigSigner": "GC5QEL3D3VCK75NUGPNUPZHVVG3ZGJHDUL26O3Z3QPO4O6IVAUXKMDTR"
+  },
+  "pool": "fcaf3b8230a2420b2b4870c773d8dfbecd7f6fd9647869c2f123a5bad6bae58c",
+  "hashes": [
+    {
+      "row": "build",
+      "purpose": "edge build: create-accounts",
+      "hash": "026fb31db0fe5e194d2f73ca4e5fd6854134db955be6e7f4a7e89c66ab234490",
+      "ledger": 6246397
+    },
+    {
+      "row": "build",
+      "purpose": "edge build: issuer-flags",
+      "hash": "47168407cbce9c296b8860f13f8cbdbcc3b6f4e7f8618a1bc87a9da58e8f04db",
+      "ledger": 6246398
+    },
+    {
+      "row": "build",
+      "purpose": "edge build: trustlines",
+      "hash": "7218d74d7b64a1bec187eba8fd435620a01ae11f27b55cb154f1115a8c74dd69",
+      "ledger": 6246399
+    },
+    {
+      "row": "build",
+      "purpose": "edge build: authorize",
+      "hash": "12205c6a4a276018c7133435b0ea94f60d8203b1c5062c8b50b2c9be4fb70424",
+      "ledger": 6246400
+    },
+    {
+      "row": "build",
+      "purpose": "edge build: dust-payments",
+      "hash": "6e58c605dde365103bc0d29dc5e8785818be563a5eb04a2dc7ecbff1b126a471",
+      "ledger": 6246401
+    },
+    {
+      "row": "build",
+      "purpose": "edge build: holder-state",
+      "hash": "ec8eb33990969c11dc3338f82910dd5cadc78b15ad6f29b0ad836454c671fed2",
+      "ledger": 6246402
+    },
+    {
+      "row": "build",
+      "purpose": "edge build: restrict",
+      "hash": "6f264b830c6fe3547bd7f0cff5ab7ba742c4a5da16cc3b796cbe1d1be5681e4f",
+      "ledger": 6246403
+    },
+    {
+      "row": "S-02",
+      "purpose": "auth-frozen partial close (cleanup, applied)",
+      "hash": "98b1ccbaef7b26aaeff7bdbe57a3c4364ec1aa0eecbc17fda5f9aca3083d8901",
+      "ledger": 6246405
+    },
+    {
+      "row": "S-02",
+      "purpose": "negative probe: pay frozen FRZ to its issuer",
+      "hash": "984f81a340629fdc3230703114908112b808b4dd0a81cbceb214505f3ab374dc",
+      "ledger": 6246406
+    },
+    {
+      "row": "S-02",
+      "purpose": "negative probe: remove FRZ with its balance",
+      "hash": "ecd25781430d935b7f65a5b3d8fe050d4bd176d7fdc4f5f9ac9959204555b08d",
+      "ledger": 6246407
+    },
+    {
+      "row": "S-02",
+      "purpose": "issuer revokes RVK after the plan (C-04)",
+      "hash": "b4c0e84db97dbe2ffb79232d231bbaa4e1d4da4d0f3ec6835ee9e46183dc5d09",
+      "ledger": 6246408
+    },
+    {
+      "row": "S-02",
+      "purpose": "auth-revoke close forced with allowPartial (cleanup, failed)",
+      "hash": "10ebc7b4fb3bbeacbd1cb8e181110f71117f5e7c130fa062e3fa8bd41353e17e",
+      "ledger": 6246409
+    },
+    {
+      "row": "S-02",
+      "purpose": "auth-revoke close forced with allowPartial (cleanup, applied)",
+      "hash": "b18953b82dd5d8b48fcaff18759064a661163e775bbcf986dbc7c907644f1182",
+      "ledger": 6246410
+    },
+    {
+      "row": "S-05",
+      "purpose": "auth-authorized full close (cleanup, applied)",
+      "hash": "77b8cc64932731633ad26435bb2cd2cb5d11de5ab3441e7fbb3ad28b91634f96",
+      "ledger": 6246411
+    },
+    {
+      "row": "S-06",
+      "purpose": "auth-maintain partial close (cancel the offer) (cleanup, applied)",
+      "hash": "24e2b46004bdebee33f3df828a5e5fa512ed1a83d29890d30fb90e610f9a3f39",
+      "ledger": 6246412
+    },
+    {
+      "row": "S-07",
+      "purpose": "clawback full close (cleanup, applied)",
+      "hash": "d3b3f41c23ab745adf95eb59fb7ea13825c4204f8733c20ea287e174fcd40483",
+      "ledger": 6246413
+    },
+    {
+      "row": "S-07",
+      "purpose": "issuer claws back CLAW after the plan (S-07b)",
+      "hash": "0606d7b652c57a53ddc876f03f42c477544cee081fedf5d133e7b017fff29a7c",
+      "ledger": 6246414
+    },
+    {
+      "row": "S-07",
+      "purpose": "clawback-drift close (S-07b) (cleanup, failed)",
+      "hash": "3d5297d6e05484387045c200a54817979f7a3500d1f9e13c97bceee82872d343",
+      "ledger": 6246415
+    },
+    {
+      "row": "S-07",
+      "purpose": "clawback-drift close (S-07b) (cleanup, applied)",
+      "hash": "1b8c9fd94daea4c9bff34a3cdf484185061b082c1f72dc4c7b06205aaa980d9a",
+      "ledger": 6246416
+    },
+    {
+      "row": "S-08",
+      "purpose": "negative probe: remove LPA while the pool share exists",
+      "hash": "508f368071fe75a0e1aa78f5461952c71ba1d47fcae0ce73ace6d8867d9f543e",
+      "ledger": 6246417
+    },
+    {
+      "row": "S-08",
+      "purpose": "pool-share partial close (data entry only) (cleanup, applied)",
+      "hash": "00b9f60e808341e06a97bf883e6efd1139a227bfb0a2c4bd23b70b7e23df31fe",
+      "ledger": 6246418
+    },
+    {
+      "row": "S-09",
+      "purpose": "multisig partial close (data entry only) (cleanup, applied)",
+      "hash": "415fe8e85536513f809e3a6c00520fac90dedada378df15f7d5dfd5e4f3d45ed",
+      "ledger": 6246419
+    },
+    {
+      "row": "X-01",
+      "purpose": "negative probe: merge while sponsoring a claimable balance",
+      "hash": "1c908f7bab699fc1a10a88c1f4106040c3d989539d7aa8230e1b01afcda5a579",
+      "ledger": 6246420
+    },
+    {
+      "row": "X-04",
+      "purpose": "negative probe: merge an AUTH_IMMUTABLE account",
+      "hash": "6dee402423e00a20bae219e7736000240d50ac981b96385b556e68f7faf7c1a2",
+      "ledger": 6246421
+    },
+    {
+      "row": "X-11",
+      "purpose": "negative probe: sell OFA through the account's own offer",
+      "hash": "e6c0206fee1a38b8cafda72a439cd73320e9b3f6352c5f69c7d3aec4c057ff12",
+      "ledger": 6246422
+    },
+    {
+      "row": "X-07",
+      "purpose": "offer-types full close (3 offer types cancelled) (cleanup, applied)",
+      "hash": "fbe2cba39baad7146bdb3e02983164856bb3c27586a0b8c7647633495a475979",
+      "ledger": 6246423
+    },
+    {
+      "row": "X-08",
+      "purpose": "counterparty takes the OFC offer after the plan (C-04)",
+      "hash": "87eda1fbef6d1592836224531804317677c4913abf7857b153601c27e40074f9",
+      "ledger": 6246424
+    },
+    {
+      "row": "X-08",
+      "purpose": "offer-stale close (the offer was taken after the plan) (cleanup, failed)",
+      "hash": "47eef2596df3e50a6489bf7c29b11c83c3aaf24d64b139e199e19ac9c64e8972",
+      "ledger": 6246425
+    },
+    {
+      "row": "X-08",
+      "purpose": "offer-stale close (the offer was taken after the plan) (cleanup, applied)",
+      "hash": "38fedc034ad8320985644b197234ed693d9eea6f6fb6abb20877e7c12d9355b7",
+      "ledger": 6246426
+    },
+    {
+      "row": "X-03",
+      "purpose": "claimant full close (its claimable balances stay) (merge, applied)",
+      "hash": "0508364ab58a49c749aa83e634bf709b90ab4d36bb96b36161655254a889723e",
+      "ledger": 6246427
+    },
+    {
+      "row": "X-03",
+      "purpose": "the issuer claims the CBA balance after the merge",
+      "hash": "aba1e3dad7afc6865701af7dff8f94533da10bc4aff15d71832902b99130fe18",
+      "ledger": 6246428
+    }
+  ]
+}
+
+ ✓  testnet  test/testnet/edge.test.ts (17 tests) 165188ms
+   ✓ edge fixture and the D3 edge rows (live testnet) (17)
+     ✓ builds every variant as its recipe says, and the planner makes of each what the manifest expects 2188ms
+     ✓ S-02 (with S-01 applied): the frozen FRZ is unclosable before any submission; the partial close burns ILQX, removes it and the data entry, and stops before the merge 5142ms
+     ✓ S-02 negative probe (AC-E3-S6-3): a payment of the frozen FRZ to its issuer fails with op_src_not_authorized 10484ms
+     ✓ S-02 forced with allowPartial (AC-E3-S6-3): the trustline is revoked after planning, the planned return fails with op_src_not_authorized and is reported, and the rest runs 14857ms
+     ✓ S-05: an authorized trustline of an AUTH_REQUIRED issuer is returned to the issuer and the account closes 5208ms
+     ✓ S-06: the maintain-liabilities MNT stays unclosable while its open offer is cancelled; the account keeps only the MNT trustline 4458ms
+     ✓ S-07 (AC-E3-S6-4): the inspector surfaces is_clawback_enabled, the planner warns, and the return to the issuer closes the account 4884ms
+     ✓ S-07b: the issuer claws the dust back after planning; the return fails with op_underfunded, the executor re-plans and closes 14999ms
+     ✓ S-08: pool shares block the merge with the pool id in the remedy; ChangeTrust(0) on LPA fails with op_cannot_delete; the partial close removes only the data entry 10465ms
+     ✓ S-09 (AC-E3-S5-5): THRESHOLD_UNMET names both weights; without allowPartial nothing is signed; with it the data entry goes and the merge is left out 4591ms
+     ✓ X-01: a claimable balance the account created blocks the merge (IS_SPONSOR); a merge attempt fails with op_is_sponsor 5076ms
+     ✓ X-04: AUTH_IMMUTABLE_SET is reported first and nothing is submitted; a merge attempt fails with op_immutable_set 5034ms
+     ✓ X-11: Horizon quotes OFA to XLM only through the account's own offer; the plan burns OFA instead, and a sale forced through the offer fails with op_cross_self 4938ms
+     ✓ X-07: the buy offer, the passive offer and the offer selling XLM are cancelled with manageSellOffer amount 0 and their own assets and price; the account closes, every transaction a fee bump paid by the sponsor 5165ms
+     ✓ X-08: a counterparty takes the open offer after the plan; the cancellation fails with op_offer_not_found, the executor re-plans and closes, and the report records both 15006ms
+     ✓ X-03: the plan warns about the two claimable balances that name the account; the account closes; both stay on the ledger and another claimant can still claim one 10238ms
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a far bump, refused, partial, and a forced merge (AC-E3-S4-1, AC-E3-S4-3)
+{"at":"2026-12-14T13:43:15.390Z","case":"S-04 far","fixture":"messy-20261214T134234Z-709613","accounts":{"sponsor":"GALW4OIOD7T5VJPNVDDP6PHPTO2C46IZRCDEM4EV2YKHFJ24ZZSOAA2A","reserveSponsor":"GAUBUREV6VBOTAVE377ZMZ7E64DMQJU7YKWE3VJ7S27WM4NFGNW7NY7S","issuer":"GCOYPYPRWXV6NFLLQMAZPQS3OIGZBQJXGGMCCMST6RB2J2N4NJHFYQO4","marketMaker":"GCMPBRWQ5533YZ4J24RAPUPXXVJZ6OXAPN7W65HULGZCCRBSLYSDJREY","destination":"GAF2LM3G2LFWHJC2AICNOIAYOHHHRBYKI53UR6VUZTGXLCXJ4XWZSE2H","fixture":"GAS5XZCJEJFXWZQHUA4HOXXQ2RS6N4TSJNJLVJF7W35HUAW26ZFCSGNR"}}
+{"at":"2026-12-14T13:43:15.390Z","case":"S-04 far","purpose":"fixture: create-accounts","hash":"e14a0bbe4da412abd37811bc5676e927f4c93f3bbf7627f8e2782783142080c3","ledger":6246422}
+{"at":"2026-12-14T13:43:15.390Z","case":"S-04 far","purpose":"fixture: trustlines","hash":"050966df271e8213fd2e2391b8ea5999015759d7515f5bc453649b4e2e645b05","ledger":6246423}
+{"at":"2026-12-14T13:43:15.390Z","case":"S-04 far","purpose":"fixture: sponsored-trustline","hash":"7ad80db36feb57ab062e319486810fdf751a5a299811f63ff76f38b6897ba8da","ledger":6246424}
+{"at":"2026-12-14T13:43:15.390Z","case":"S-04 far","purpose":"fixture: dust-payments","hash":"eaba38618ef0c96f6484ff2ef00f3b161067cbe55bfd4d930b34813faf22482a","ledger":6246425}
+{"at":"2026-12-14T13:43:15.390Z","case":"S-04 far","purpose":"fixture: market-maker-bid","hash":"246303cb23f13940399b558916fcf7f5d4046ac97b72723fac1f35daa7db839c","ledger":6246426}
+{"at":"2026-12-14T13:43:15.390Z","case":"S-04 far","purpose":"fixture: offers-and-data","hash":"55937db782dca75f49f9fa9810eac3dffa023b83c6bca816985057569325cf29","ledger":6246427}
+{"at":"2026-12-14T13:43:15.390Z","case":"S-04 far","purpose":"fixture: drain-to-minimum","hash":"f271d02ba372726a74acab0bb392b7f089a54d87527722e7193028a6bc30aa2b","ledger":6246428}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a far bump, refused, partial, and a forced merge (AC-E3-S4-1, AC-E3-S4-3)
+{"at":"2026-12-14T13:43:18.672Z","case":"S-04 far","purpose":"BumpSequence to (6246428 + 720) << 32","hash":"95004455a6742197d457857bbacf9bd850a7ae61dc7b0c7a2e1882a975c3aa8e","innerHash":"eee588f1b8ab2e3fcba20b1a832c599a0afb9d67401a07e3337e60a958e4797f","sequence":"26828178207014917","result":"applied","ledger":6246429}
+
+stdout | test/testnet/ladder.test.ts > E3-S2 live: an issuer that requires a memo, and no memo (AC-E3-S2-3)
+Dustin close receipt   PARTIAL: everything possible was done; the account still exists
+Why          Everything that could run has run; the account still exists because 2 item(s) block the merge (see
+             unclosable and blockers).
+Network      testnet, Horizon https://horizon-testnet.stellar.org
+Account      GCB2SBBE2OOBFM4BDUQBQJPJR74K5UPZGLOGUMOFQ27WGSELXVAAXAEN
+Destination  GCR3DVDUC75AGYAWKYX5JSXAAT457C6PPZ44OZRGBAP7TQY74R3UNLMS
+Sponsor      GBMTULURTDFJJIUK52CG27TVCJYQHXEWHROJNEPDSA4BZ5ORM3MC6EVI   paid every fee
+Run          started 2026-12-14T13:43:10.293Z, finished 2026-12-14T13:43:18.790Z
+Plan hash    acb0f137c3ca52e39a02f21f8d78e84b7a76e4a6269bde97eb0cb0816d4c6148
+
+Transactions (2 submitted; every fee was paid by the sponsor, the account paid nothing)
+  tx 1  cleanup  applied  ledger 6,246,428  fee 0.0000600 XLM (600 stroops) charged to the sponsor
+        outer hash  4691641a542cd4f1ac83734269e96b1800c54ecfcbc52aad60004a0df87252e3
+        inner hash  a80c99d72482dd041fee62b0c8ad48080e1f47f1f4247f28aa532d59f3025313
+        https://stellar.expert/explorer/testnet/tx/4691641a542cd4f1ac83734269e96b1800c54ecfcbc52aad60004a0df87252e3
+        operations  cancel offer 1212393: sells 0.0000002 DUSTA for XLM
+                    cancel offer 1212394: sells 0.0000002 DUSTC for DUSTB
+                    send 0.0000005 DUSTC to destination GCR3...NLMS
+                    remove trustline DUSTC
+                    delete data entry "dustin.fixture"
+  tx 2  convert  applied  ledger 6,246,429  fee 0.0000300 XLM (300 stroops) charged to the sponsor
+        outer hash  41caef9ed88bfb3b77ba557d7735be2af71e80041ad919b8bdfeeecd9e119919
+        inner hash  f42a492b59f21723e88935be1de51bcfec0d6b8a1f32c16abd3b696bef76de68
+        https://stellar.expert/explorer/testnet/tx/41caef9ed88bfb3b77ba557d7735be2af71e80041ad919b8bdfeeecd9e119919
+        operations  sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006
+                    remove trustline DUSTA
+
+Result
+  No merge: the account was not merged, so no XLM moved through a merge.
+  Reserves released to sponsors: none
+  0.0000000 XLM in fees paid by the account
+  0.0000900 XLM (900 stroops) in fees paid by the sponsor
+
+Disposals (what became of each leftover balance)
+  DUSTC 0.0000005  sent to the destination GCR3...NLMS in tx 1
+  DUSTA 0.0000007  sold for XLM by path payment to the account itself in tx 2; the XLM stays on the account
+
+Not closed (the account is not merged while these remain)
+  NO_DISPOSAL_ROUTE  0.0000003 DUSTB (issuer GAKY...NEEN)
+    No route disposes of 0.0000003 DUSTB; every rung of the ladder is ruled out:
+      - path payment: Horizon found no strict-send path to XLM for the full balance
+      - return to issuer: issuer GAKYDXQWZIWUVL6YB24FFF7BRGILPFEIAPS25YPNJ6P7M6HXJ54TNEEN requires a memo (SEP-29) and
+        none was given
+      - send to destination: the destination holds no DUSTB trustline
+    remedy: Make one route possible, then run the plan again: wait for a market that buys DUSTB for XLM; or pass the
+    memo that issuer GAKYDXQWZIWUVL6YB24FFF7BRGILPFEIAPS25YPNJ6P7M6HXJ54TNEEN requires (--memo; SEP-29); or open a
+    DUSTB:GAKYDXQWZIWUVL6YB24FFF7BRGILPFEIAPS25YPNJ6P7M6HXJ54TNEEN trustline on the destination account
+    GCR3DVDUC75AGYAWKYX5JSXAAT457C6PPZ44OZRGBAP7TQY74R3UNLMS, or close into a destination that holds one.
+  NO_DISPOSAL_ROUTE  0.0000001 SPTA (issuer GAKY...NEEN)
+    No route disposes of 0.0000001 SPTA; every rung of the ladder is ruled out:
+      - path payment: Horizon found no strict-send path to XLM for the full balance
+      - return to issuer: issuer GAKYDXQWZIWUVL6YB24FFF7BRGILPFEIAPS25YPNJ6P7M6HXJ54TNEEN requires a memo (SEP-29) and
+        none was given
+      - send to destination: the destination holds no SPTA trustline
+    remedy: Make one route possible, then run the plan again: wait for a market that buys SPTA for XLM; or pass the memo
+    that issuer GAKYDXQWZIWUVL6YB24FFF7BRGILPFEIAPS25YPNJ6P7M6HXJ54TNEEN requires (--memo; SEP-29); or open a
+    SPTA:GAKYDXQWZIWUVL6YB24FFF7BRGILPFEIAPS25YPNJ6P7M6HXJ54TNEEN trustline on the destination account
+    GCR3DVDUC75AGYAWKYX5JSXAAT457C6PPZ44OZRGBAP7TQY74R3UNLMS, or close into a destination that holds one.
+
+Verify it yourself
+  account      https://stellar.expert/explorer/testnet/account/GCB2SBBE2OOBFM4BDUQBQJPJR74K5UPZGLOGUMOFQ27WGSELXVAAXAEN
+               https://horizon-testnet.stellar.org/accounts/GCB2SBBE2OOBFM4BDUQBQJPJR74K5UPZGLOGUMOFQ27WGSELXVAAXAEN
+  destination  https://stellar.expert/explorer/testnet/account/GCR3DVDUC75AGYAWKYX5JSXAAT457C6PPZ44OZRGBAP7TQY74R3UNLMS
+               https://horizon-testnet.stellar.org/accounts/GCR3DVDUC75AGYAWKYX5JSXAAT457C6PPZ44OZRGBAP7TQY74R3UNLMS
+  verified     account GCB2SBBE2OOBFM4BDUQBQJPJR74K5UPZGLOGUMOFQ27WGSELXVAAXAEN still exists on Horizon (200)
+               checked 2026-12-14T13:43:18.790Z at ledger 6,246,429
+
+Next         The account still exists. Resolve the items above, then run the same command again: Dustin re-reads the
+             account and plans only what is left.
+
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a far bump, refused, partial, and a forced merge (AC-E3-S4-1, AC-E3-S4-3)
+{"at":"2026-12-14T13:43:19.246Z","case":"S-04 far","plan":"blocked","blockers":[{"code":"SEQNUM_TOO_FAR","reason":"The account's sequence number is ahead of the ledger, so a merge is refused (ACCOUNT_MERGE_SEQNUM_TOO_FAR) until ledger 6247149, about 60 minutes from now.","remedy":"Wait until that ledger and run the plan again; a sequence number can only go up, so nothing else helps. The cleanup and the sale can run now with --partial.","permanent":false}]}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a far bump, refused, partial, and a forced merge (AC-E3-S4-1, AC-E3-S4-3)
+{"at":"2026-12-14T13:43:19.462Z","case":"S-04 far","refused":"aborted","stop":{"code":"PLAN_NOT_CLOSABLE","stage":"plan","verdict":"stop","detail":"The plan cannot end in a merge (status blocked); nothing was submitted. Allow a partial close (--partial) to run everything else."}}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a far bump, refused, partial, and a forced merge (AC-E3-S4-1, AC-E3-S4-3)
+{"at":"2026-12-14T13:43:28.881Z","case":"S-04 far","purpose":"close tx 1 (cleanup), round 0, attempt 1: applied","hash":"8a8e33ecd27476d6a666066af0fcd1d0610c246b295fde5fbb262053f26ff7b2","innerHash":"11e02c3394d0e13cf8a4506207180dc99cd3ab8014e25df0bd6a519c4fd119a9","sequence":"26831296353271809","ledger":6246430}
+{"at":"2026-12-14T13:43:28.881Z","case":"S-04 far","purpose":"close tx 2 (convert), round 0, attempt 1: applied","hash":"e19229d1f9d483810bf51ffd7c89a12527ef819f1692b149b1221eff7915c5df","innerHash":"0bafba92ff185def43598166436cf289399edaadcce1e547e544b6b36cc7c2fd","sequence":"26831296353271810","ledger":6246431}
+{"at":"2026-12-14T13:43:28.881Z","case":"S-04 far","status":"partial","stop":null,"message":"Everything that could run has run; the account still exists because 1 item(s) block the merge (see unclosable and blockers)."}
+Dustin close receipt   PARTIAL: everything possible was done; the account still exists
+Why          Everything that could run has run; the account still exists because 1 item(s) block the merge (see
+             unclosable and blockers).
+Network      testnet, Horizon https://horizon-testnet.stellar.org
+Account      GAS5XZCJEJFXWZQHUA4HOXXQ2RS6N4TSJNJLVJF7W35HUAW26ZFCSGNR
+Destination  GAF2LM3G2LFWHJC2AICNOIAYOHHHRBYKI53UR6VUZTGXLCXJ4XWZSE2H
+Sponsor      GALW4OIOD7T5VJPNVDDP6PHPTO2C46IZRCDEM4EV2YKHFJ24ZZSOAA2A   paid every fee
+Run          started 2026-12-14T13:43:19.672Z, finished 2026-12-14T13:43:28.881Z
+Plan hash    b07654d98c3463f3cc42ecef31b3c12e38bb534bc70023362f6b8c2e579a2cc3
+
+Transactions (2 submitted; every fee was paid by the sponsor, the account paid nothing)
+  tx 1  cleanup  applied  ledger 6,246,430  fee 0.0001000 XLM (1,000 stroops) charged to the sponsor
+        outer hash  8a8e33ecd27476d6a666066af0fcd1d0610c246b295fde5fbb262053f26ff7b2
+        inner hash  11e02c3394d0e13cf8a4506207180dc99cd3ab8014e25df0bd6a519c4fd119a9
+        https://stellar.expert/explorer/testnet/tx/8a8e33ecd27476d6a666066af0fcd1d0610c246b295fde5fbb262053f26ff7b2
+        operations  cancel offer 1212396: sells 0.0000002 DUSTA for XLM
+                    cancel offer 1212397: sells 0.0000002 DUSTC for DUSTB
+                    return 0.0000003 DUSTB to issuer GCOY...YQO4 (burn)
+                    remove trustline DUSTB
+                    return 0.0000005 DUSTC to issuer GCOY...YQO4 (burn)
+                    remove trustline DUSTC
+                    return 0.0000001 SPTA to issuer GCOY...YQO4 (burn)
+                    remove trustline SPTA (reserve sponsored by GAUB...NY7S)
+                    delete data entry "dustin.fixture"
+  tx 2  convert  applied  ledger 6,246,431  fee 0.0000300 XLM (300 stroops) charged to the sponsor
+        outer hash  e19229d1f9d483810bf51ffd7c89a12527ef819f1692b149b1221eff7915c5df
+        inner hash  0bafba92ff185def43598166436cf289399edaadcce1e547e544b6b36cc7c2fd
+        https://stellar.expert/explorer/testnet/tx/e19229d1f9d483810bf51ffd7c89a12527ef819f1692b149b1221eff7915c5df
+        operations  sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006
+                    remove trustline DUSTA
+
+Result
+  No merge: the account was not merged, so no XLM moved through a merge.
+  Reserves released to sponsors: 0.5000000 XLM, never this account's
+    0.5000000 XLM reserve returned to sponsor GAUB...NY7S, never this account's (trustline SPTA)
+      observed on Horizon: num_sponsoring 1 -> 0, minimum balance 1.5000000 -> 1.0000000 XLM (0.5000000 XLM released),
+      XLM balance 10.0000000 -> 10.0000000 (unchanged)
+  0.0000000 XLM in fees paid by the account
+  0.0001300 XLM (1,300 stroops) in fees paid by the sponsor
+
+Disposals (what became of each leftover balance)
+  DUSTB 0.0000003  burned: returned to its issuer GCOY...YQO4 in tx 1
+  DUSTC 0.0000005  burned: returned to its issuer GCOY...YQO4 in tx 1
+  SPTA 0.0000001  burned: returned to its issuer GCOY...YQO4 in tx 1
+  DUSTA 0.0000007  sold for XLM by path payment to the account itself in tx 2; the XLM stays on the account
+
+Not closed (the account is not merged while these remain)
+  SEQNUM_TOO_FAR
+    The account's sequence number is ahead of the ledger, so a merge is refused (ACCOUNT_MERGE_SEQNUM_TOO_FAR) until
+    ledger 6247149, about 60 minutes from now.
+    remedy: Wait until that ledger and run the plan again; a sequence number can only go up, so nothing else helps. The
+    cleanup and the sale can run now with --partial.
+
+Verify it yourself
+  account      https://stellar.expert/explorer/testnet/account/GAS5XZCJEJFXWZQHUA4HOXXQ2RS6N4TSJNJLVJF7W35HUAW26ZFCSGNR
+               https://horizon-testnet.stellar.org/accounts/GAS5XZCJEJFXWZQHUA4HOXXQ2RS6N4TSJNJLVJF7W35HUAW26ZFCSGNR
+  destination  https://stellar.expert/explorer/testnet/account/GAF2LM3G2LFWHJC2AICNOIAYOHHHRBYKI53UR6VUZTGXLCXJ4XWZSE2H
+               https://horizon-testnet.stellar.org/accounts/GAF2LM3G2LFWHJC2AICNOIAYOHHHRBYKI53UR6VUZTGXLCXJ4XWZSE2H
+  verified     account GAS5XZCJEJFXWZQHUA4HOXXQ2RS6N4TSJNJLVJF7W35HUAW26ZFCSGNR still exists on Horizon (200)
+               checked 2026-12-14T13:43:28.780Z at ledger 6,246,431
+
+Next         The account still exists: the sequence guard holds the merge (SEQNUM_TOO_FAR above). Run the same command
+             again once that ledger has closed: Dustin re-reads the account and merges it.
+
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: a far bump, refused, partial, and a forced merge (AC-E3-S4-1, AC-E3-S4-3)
+{"at":"2026-12-14T13:43:33.957Z","case":"S-04 far","purpose":"probe: a merge submitted anyway","hash":"54905c9c6b37d2ea88d9b4dacae88f56ff51357bc3fd4f3bc9dd8cd71d9cb683","innerHash":"bf25f9a3229891da9ea9f13be22b4032bd9aa9359b861700239be799b6ab9783","sequence":"26831296353271811","result":"failed","ledger":6246432,"codes":{"transaction":"tx_fee_bump_inner_failed","innerTransaction":"tx_failed","operations":["op_seq_num_too_far"]}}
+
+stdout | test/testnet/sponsored-unwind.test.ts > S-03 live: the sponsored trustline is removed by the account alone (AC-E3-S3-1, AC-E3-S3-2)
+{"at":"2026-12-14T13:43:55.504Z","case":"S-03","fixture":"messy-20261214T134314Z-d5e6e9","accounts":{"sponsor":"GDFI47QB45YWZZZRUYW2EOI4ZTIWNY3WHPVJCB5LDLOBWNY7IWVQZU6K","reserveSponsor":"GC42HRNGJMXMYPKW3MUBUQF6TQVCKTF2ITJKMIMBQFXPO7RIYMPLMWHV","issuer":"GANGA7TF22NERQFGTADD22VZBSX4OBTPO4NZAOYZ2JBNFOFFEPPYXGIY","marketMaker":"GB3MUYI65HPEXQN3OARNQPHK4YV4WLG3FTIICHJTBIKF26ALVULBGXQT","destination":"GDPBU7UJFBPAUOFRRAZIF34UEWCKBF5J3DMVJUD24TL3QQNJPOJV7DAA","fixture":"GC3ZZYKV36APC7OIYPWLROLHXPX4Q7VSONPYGLKTSX3X6HVE6NBTUKGQ"}}
+{"at":"2026-12-14T13:43:55.505Z","case":"S-03","purpose":"fixture: create-accounts","hash":"79ea28cce297068ead69f6f5c70c4aacafe74b5450358cfb8181c5deea56301a","ledger":6246430}
+{"at":"2026-12-14T13:43:55.505Z","case":"S-03","purpose":"fixture: trustlines","hash":"a67356480dda17f0b272d1a8efd1a05d77d52ecb04b48c5cc7871b461d20207b","ledger":6246431}
+{"at":"2026-12-14T13:43:55.505Z","case":"S-03","purpose":"fixture: sponsored-trustline","hash":"269d9329e6aa1ecb5eb3da9531e1d5c4948b239fc543b3fb4451c12d494270da","ledger":6246432}
+{"at":"2026-12-14T13:43:55.505Z","case":"S-03","purpose":"fixture: dust-payments","hash":"689938500854a8736a9c62b59810a1b6fe5fe14d222c9fc99584485e8bb01b0e","ledger":6246433}
+{"at":"2026-12-14T13:43:55.505Z","case":"S-03","purpose":"fixture: market-maker-bid","hash":"98984c7be4fd18875e2b5b4e2566cf78727ec22a41a03c04783c886a584f982d","ledger":6246434}
+{"at":"2026-12-14T13:43:55.505Z","case":"S-03","purpose":"fixture: offers-and-data","hash":"b0cf20585f34e2dc9ab583c4fa4a743325abbd77ee501dc0e7fcd85fc7ee240c","ledger":6246435}
+{"at":"2026-12-14T13:43:55.505Z","case":"S-03","purpose":"fixture: drain-to-minimum","hash":"a07b3891cebef705589471b8ddfb26f55ade22bb1137e3603204ca9e08842ebc","ledger":6246436}
+
+stdout | test/testnet/sponsored-unwind.test.ts > S-03 live: the sponsored trustline is removed by the account alone (AC-E3-S3-1, AC-E3-S3-2)
+{"at":"2026-12-14T13:43:55.615Z","case":"S-03","reserveSponsorBefore":{"numSponsoring":1,"balance":"10.0000000","minimumBalance":"1.5000000","ledger":6246436}}
+
+stdout | test/testnet/sponsored-unwind.test.ts > S-03 live: the sponsored trustline is removed by the account alone (AC-E3-S3-1, AC-E3-S3-2)
+{"at":"2026-12-14T13:43:55.897Z","case":"S-03","purpose":"negative control: SPTA burned and removed, the inner transaction also signed by the reserve sponsor","hash":"7000552deaaab282101600a768eea75b2a420f76123512a5b9326bcbefdebfc5","innerHash":"62e4975eb30f997f7d7d8cdea693cf70e1ef1206c3ede1b1e1aad338e5f6d9f2","result":"rejected","codes":{"transaction":"tx_fee_bump_inner_failed","innerTransaction":"tx_bad_auth_extra"}}
+
+stdout | test/testnet/sponsored-unwind.test.ts > S-03 live: the sponsored trustline is removed by the account alone (AC-E3-S3-1, AC-E3-S3-2)
+{"at":"2026-12-14T13:44:09.404Z","case":"S-03","purpose":"close tx 1 (cleanup), round 0, attempt 1: applied","hash":"b912960d69a8db6a0665f75c3f2d4103377f4edf58a0f8f646c70c713e89bb2d","innerHash":"f42ddd18159aa639750a8c748bfe6e22625a0774cd8f4ef2daa5142e117f0bb7","ledger":6246437}
+{"at":"2026-12-14T13:44:09.404Z","case":"S-03","purpose":"close tx 2 (convert), round 0, attempt 1: applied","hash":"35f4058b0f380015491de2c4e79e8e9511edb652d652cdb95f8f014825cfa6d7","innerHash":"d4dcd0a634f0ff688f3da22c80219d191624f0a7b6cb92a2cb195475e2d04a7d","ledger":6246438}
+{"at":"2026-12-14T13:44:09.404Z","case":"S-03","purpose":"close tx 3 (merge), round 0, attempt 1: applied","hash":"377c6152c3d1074b2a350893e4c6c5bc70c4137276190ac40991c1fcf042a5ed","innerHash":"30badff8f0865ed274be345bc4c0deddd36dc77a744bccbec27809b70d52bfb8","ledger":6246439}
+{"at":"2026-12-14T13:44:09.404Z","case":"S-03","status":"closed","recovery":{"mergedXlm":"4.0000007","reservesReturnedToSponsors":[{"sponsor":"GC42HRNGJMXMYPKW3MUBUQF6TQVCKTF2ITJKMIMBQFXPO7RIYMPLMWHV","xlm":"0.5000000","entries":["trustline SPTA:GANGA7TF22NERQFGTADD22VZBSX4OBTPO4NZAOYZ2JBNFOFFEPPYXGIY"]}],"feesPaidByAccount":"0","feesPaidBySponsorStroops":1500,"sponsorsObserved":[{"sponsor":"GC42HRNGJMXMYPKW3MUBUQF6TQVCKTF2ITJKMIMBQFXPO7RIYMPLMWHV","before":{"numSponsoring":1,"balance":"10.0000000","minimumBalance":"1.5000000","ledger":6246436},"after":{"numSponsoring":0,"balance":"10.0000000","minimumBalance":"1.0000000","ledger":6246439}}]}}
+
+stdout | test/testnet/sponsored-unwind.test.ts > S-03 live: the sponsored trustline is removed by the account alone (AC-E3-S3-1, AC-E3-S3-2)
+{"at":"2026-12-14T13:44:09.519Z","case":"S-03","reserveSponsorAfter":{"numSponsoring":0,"balance":"10.0000000","minimumBalance":"1.0000000","ledger":6246439}}
+Dustin close receipt   CLOSED: the account was merged and no longer exists
+Network      testnet, Horizon https://horizon-testnet.stellar.org
+Account      GC3ZZYKV36APC7OIYPWLROLHXPX4Q7VSONPYGLKTSX3X6HVE6NBTUKGQ
+Destination  GDPBU7UJFBPAUOFRRAZIF34UEWCKBF5J3DMVJUD24TL3QQNJPOJV7DAA
+Sponsor      GDFI47QB45YWZZZRUYW2EOI4ZTIWNY3WHPVJCB5LDLOBWNY7IWVQZU6K   paid every fee
+Run          started 2026-12-14T13:43:56.535Z, finished 2026-12-14T13:44:09.404Z
+Plan hash    01e72bfc9031e341f4604d2b03732266fa8fb82b0d5bd11764ab5c8b7dc86678
+
+Transactions (3 submitted; every fee was paid by the sponsor, the account paid nothing)
+  tx 1  cleanup  applied  ledger 6,246,437  fee 0.0001000 XLM (1,000 stroops) charged to the sponsor
+        outer hash  b912960d69a8db6a0665f75c3f2d4103377f4edf58a0f8f646c70c713e89bb2d
+        inner hash  f42ddd18159aa639750a8c748bfe6e22625a0774cd8f4ef2daa5142e117f0bb7
+        https://stellar.expert/explorer/testnet/tx/b912960d69a8db6a0665f75c3f2d4103377f4edf58a0f8f646c70c713e89bb2d
+        operations  cancel offer 1212400: sells 0.0000002 DUSTA for XLM
+                    cancel offer 1212401: sells 0.0000002 DUSTC for DUSTB
+                    return 0.0000003 DUSTB to issuer GANG...XGIY (burn)
+                    remove trustline DUSTB
+                    return 0.0000005 DUSTC to issuer GANG...XGIY (burn)
+                    remove trustline DUSTC
+                    return 0.0000001 SPTA to issuer GANG...XGIY (burn)
+                    remove trustline SPTA (reserve sponsored by GC42...MWHV)
+                    delete data entry "dustin.fixture"
+  tx 2  convert  applied  ledger 6,246,438  fee 0.0000300 XLM (300 stroops) charged to the sponsor
+        outer hash  35f4058b0f380015491de2c4e79e8e9511edb652d652cdb95f8f014825cfa6d7
+        inner hash  d4dcd0a634f0ff688f3da22c80219d191624f0a7b6cb92a2cb195475e2d04a7d
+        https://stellar.expert/explorer/testnet/tx/35f4058b0f380015491de2c4e79e8e9511edb652d652cdb95f8f014825cfa6d7
+        operations  sell 0.0000007 DUSTA for XLM: path payment, quote 0.0000007, at least 0.0000006
+                    remove trustline DUSTA
+  tx 3  merge  applied  ledger 6,246,439  fee 0.0000200 XLM (200 stroops) charged to the sponsor
+        outer hash  377c6152c3d1074b2a350893e4c6c5bc70c4137276190ac40991c1fcf042a5ed
+        inner hash  30badff8f0865ed274be345bc4c0deddd36dc77a744bccbec27809b70d52bfb8
+        https://stellar.expert/explorer/testnet/tx/377c6152c3d1074b2a350893e4c6c5bc70c4137276190ac40991c1fcf042a5ed
+        operations  merge into GDPB...7DAA (cannot be undone)
+
+Result
+  4.0000007 XLM merged into the destination GDPB...7DAA (read from the merge result)
+  Reserves released to sponsors: 0.5000000 XLM, never this account's
+    0.5000000 XLM reserve returned to sponsor GC42...MWHV, never this account's (trustline SPTA)
+      observed on Horizon: num_sponsoring 1 -> 0, minimum balance 1.5000000 -> 1.0000000 XLM (0.5000000 XLM released),
+      XLM balance 10.0000000 -> 10.0000000 (unchanged)
+  0.0000000 XLM in fees paid by the account
+  0.0001500 XLM (1,500 stroops) in fees paid by the sponsor
+
+Disposals (what became of each leftover balance)
+  DUSTB 0.0000003  burned: returned to its issuer GANG...XGIY in tx 1
+  DUSTC 0.0000005  burned: returned to its issuer GANG...XGIY in tx 1
+  SPTA 0.0000001  burned: returned to its issuer GANG...XGIY in tx 1
+  DUSTA 0.0000007  sold for XLM by path payment to the account itself in tx 2; the XLM left with the merge
+
+Verify it yourself
+  account      https://stellar.expert/explorer/testnet/account/GC3ZZYKV36APC7OIYPWLROLHXPX4Q7VSONPYGLKTSX3X6HVE6NBTUKGQ
+               https://horizon-testnet.stellar.org/accounts/GC3ZZYKV36APC7OIYPWLROLHXPX4Q7VSONPYGLKTSX3X6HVE6NBTUKGQ
+  destination  https://stellar.expert/explorer/testnet/account/GDPBU7UJFBPAUOFRRAZIF34UEWCKBF5J3DMVJUD24TL3QQNJPOJV7DAA
+               https://horizon-testnet.stellar.org/accounts/GDPBU7UJFBPAUOFRRAZIF34UEWCKBF5J3DMVJUD24TL3QQNJPOJV7DAA
+  verified     account GC3ZZYKV36APC7OIYPWLROLHXPX4Q7VSONPYGLKTSX3X6HVE6NBTUKGQ no longer exists on Horizon (404)
+               checked 2026-12-14T13:44:09.184Z at ledger 6,246,439
+
+
+stdout | test/testnet/sponsored-unwind.test.ts > S-03 live: the sponsored trustline is removed by the account alone (AC-E3-S3-1, AC-E3-S3-2) > S-03: the transaction that removed SPTA carries the account's signature only, and Horizon shows trustline_sponsorship_removed
+{"at":"2026-12-14T13:44:09.689Z","case":"S-03","removalTx":"b912960d69a8db6a0665f75c3f2d4103377f4edf58a0f8f646c70c713e89bb2d","sponsorshipEffects":[{"_links":{"operation":{"href":"https://horizon-testnet.stellar.org/operations/26828242631540744"},"succeeds":{"href":"https://horizon-testnet.stellar.org/effects?order=desc&cursor=26828242631540744-2"},"precedes":{"href":"https://horizon-testnet.stellar.org/effects?order=asc&cursor=26828242631540744-2"}},"id":"0026828242631540744-0000000002","paging_token":"26828242631540744-2","account":"GC3ZZYKV36APC7OIYPWLROLHXPX4Q7VSONPYGLKTSX3X6HVE6NBTUKGQ","type":"trustline_sponsorship_removed","type_i":65,"created_at":"2026-12-14T13:43:58Z","asset_type":"credit_alphanum4","asset":"SPTA:GANGA7TF22NERQFGTADD22VZBSX4OBTPO4NZAOYZ2JBNFOFFEPPYXGIY","former_sponsor":"GC42HRNGJMXMYPKW3MUBUQF6TQVCKTF2ITJKMIMBQFXPO7RIYMPLMWHV"}]}
+
+ ✓  testnet  test/testnet/ladder.test.ts (14 tests) 225335ms
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: the boundary on the ledger (AC-E3-S4-4)
+{"at":"2026-12-14T13:44:15.092Z","case":"S-04 boundary","fixture":"messy-20261214T134334Z-2abc6a","accounts":{"sponsor":"GCVFCH6KHH6HLO7KYGNLJEGRYUXGV3SF4YWWJOUHC3XN6UUMVKX6YA3U","reserveSponsor":"GCLSCOB457URE5UUFNF5B3RZRXTK3SHOVHYWXRMQSH6OX6VL7EKJE5YN","issuer":"GDTK5XBYEKSYSQWFSYTEMPPMRRHSWFQAODVLJAHQ2TG26SBX6EJLOSQN","marketMaker":"GAWPLGBUH6LYVE3QVGCMORLKBB5Z4GF4GBXQ5D75JM4E44YLRDWBIG63","destination":"GA5LF3EBBNQYEOIYGAGUIAM7SXCPUOJFTTSQ53WBAKFVMEMCHL6XAHRD","fixture":"GCLUKA4ILCIFFCOAKTLB3ASSLC5I2KF2BUQNQWY6PGJGIOZLALDU4UFG"}}
+{"at":"2026-12-14T13:44:15.092Z","case":"S-04 boundary","purpose":"fixture: create-accounts","hash":"cd38bf028eb36ef2fc61f93bb358321f668850c755b556c8a1570153f8187715","ledger":6246434}
+{"at":"2026-12-14T13:44:15.092Z","case":"S-04 boundary","purpose":"fixture: trustlines","hash":"d9cf84a1d97d2e3ed2650ac401fb2b14254a754ae4496073aa64712d09603a33","ledger":6246435}
+{"at":"2026-12-14T13:44:15.092Z","case":"S-04 boundary","purpose":"fixture: sponsored-trustline","hash":"e9626b447fe62d853657ac5836b2107c5589894332774ae67b2f0aa9703a9747","ledger":6246436}
+{"at":"2026-12-14T13:44:15.092Z","case":"S-04 boundary","purpose":"fixture: dust-payments","hash":"41919b30eec689c9f85afb2983d9a60b77ddd9430b011df73acefef8afd502f0","ledger":6246437}
+{"at":"2026-12-14T13:44:15.092Z","case":"S-04 boundary","purpose":"fixture: market-maker-bid","hash":"bf828adec97545e18467f19f08c7d13f97158b15c6fadff3a47ac3e2d59e9f7e","ledger":6246438}
+{"at":"2026-12-14T13:44:15.092Z","case":"S-04 boundary","purpose":"fixture: offers-and-data","hash":"91838028ea4b4dd638d2088ab59b7462357541c9c54f88c64a6b989e697f7ad7","ledger":6246439}
+{"at":"2026-12-14T13:44:15.092Z","case":"S-04 boundary","purpose":"fixture: drain-to-minimum","hash":"1ef6c036f6b6a73431aa2d525f09715340be61354d0aa40357392bc5ebf2342b","ledger":6246440}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: the boundary on the ledger (AC-E3-S4-4)
+{"at":"2026-12-14T13:44:18.675Z","case":"S-04 boundary","purpose":"BumpSequence to (6246440 + 10) << 32","hash":"5d34d073d2fb578042c66b01ca9d241d710b23a4283549de9fdbea404f0807ee","innerHash":"cbdf0e69b3e0f146364e27fd2b6fd69b9cf72424505aaa5a928cdfc07edbfd67","sequence":"26828229746622469","result":"applied","ledger":6246441}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: the boundary on the ledger (AC-E3-S4-4)
+{"at":"2026-12-14T13:44:28.913Z","case":"S-04 boundary cleanup","purpose":"close tx 1 (cleanup), round 0, attempt 1: applied","hash":"cd82bdc4461ca35c658244dd424686209af0bff33473be649af4d072b2c008c4","innerHash":"aca63d9f914fd916a31e2954d3476e66e7f29143e8e8d15517dbf46a7df3e618","sequence":"26828298466099201","ledger":6246442}
+{"at":"2026-12-14T13:44:28.913Z","case":"S-04 boundary cleanup","purpose":"close tx 2 (convert), round 0, attempt 1: applied","hash":"f1012db9a8ae690bdb4be1d323b5166b10d6521d29997eeb02345cad8a89b79c","innerHash":"fa6063b5f4f5df002624decd699ffad648c61f1dac944342841d963430bd3cc5","sequence":"26828298466099202","ledger":6246443}
+{"at":"2026-12-14T13:44:28.913Z","case":"S-04 boundary cleanup","status":"partial","stop":null,"message":"Everything that could run has run; the account still exists because 1 item(s) block the merge (see unclosable and blockers)."}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: the boundary on the ledger (AC-E3-S4-4)
+{"at":"2026-12-14T13:44:28.970Z","case":"S-04 boundary","nextSequence":"26828298466099203","unblocksAtLedger":6246451}
+
+stdout | test/testnet/pool-share-removal.test.ts > pool-share trustline removal (live testnet) > removes an empty pool-share trustline before its asset trustlines and merges, every fee paid by the sponsor
+{
+  "holder": "GBEYZODBZO43PUX4JKJOPREZ55CZGTPEYY7CW4M74XB5RTLZ5YXLT7MB",
+  "destination": "GBCG4PIW4O7MWRZPUDXUF6F7SYQ7X5CUVDVSHEN4777UT4QT3RJXXEV2",
+  "sponsor": "GDRZGMJRALGR62KDLDTLDWRICHWI2GIEMBILVSXV66754Y3EBDOGZXGJ",
+  "issuer": "GA3GOA5NW2UVWGOM2P4FKVMQ6UFS5BIVDZCXPVQWPVFCRCGBIXZPISZT",
+  "poolId": "e23b73677b5e95b0b663a2a4cb8afee9a3b47efbb96dbef40d688cdf593f0fc8",
+  "setup": "1dcfdba38faba37c8fbb901ebc6f9584e9591c15d24612a00069c0db38b85a3d",
+  "cannotDeleteProbe": "dcc87877e4f2655294a9dc45a62cb730577a02959ba67bcde1676eedd1f77fae",
+  "close": [
+    {
+      "hash": "a61c285e1384f72b1bf4fa973bfb224f5d54e799daf5ebad1e964ed41bdc5030",
+      "ledger": 6246444
+    }
+  ]
+}
+
+ ✓  testnet  test/testnet/pool-share-removal.test.ts (1 test) 19406ms
+   ✓ pool-share trustline removal (live testnet) (1)
+     ✓ removes an empty pool-share trustline before its asset trustlines and merges, every fee paid by the sponsor 19405ms
+stdout | test/testnet/sponsored-unwind.test.ts > X-18 live: a signer sponsored by the reserve sponsor is removed by the merge
+{"at":"2026-12-14T13:44:50.369Z","case":"X-18","fixture":"messy-20261214T134409Z-9b09ff","accounts":{"sponsor":"GAI3WLTPA3T3IY7KTSO2U3UCWR7RLC5U2YADOPHTWDCODOM32JAKQKOD","reserveSponsor":"GAWZHIOX4W5RDRF4PDB3WQFMIKHBSFFKSB475GG5JM7ZHGRSDG2IDOWD","issuer":"GCPPWWKMCWMIRFTYVFYBUF7AQVK3IGPRX37K4URPGAGTJ5GSZPAJPBF6","marketMaker":"GBJJKG5XAX4R77RBQ2Z5YSMWOMLQ7R6BA5TVE7YGSJ3UUFAB3RL4ENNJ","destination":"GDFU75AOT4WEDRSDOK6VINSKPODNFSYIMKPCVDA7CHFBKX5RZ6GMYEI3","fixture":"GB4AZIDMFMNK6RAYQJ7VQFRUQCZE72BLR7GYDSALZECATZNMPKPA4CNM"}}
+{"at":"2026-12-14T13:44:50.369Z","case":"X-18","purpose":"fixture: create-accounts","hash":"eee2d37e683722158c0aed03339313ad030d4fb2a19a9e562189a1f286ea0f37","ledger":6246441}
+{"at":"2026-12-14T13:44:50.369Z","case":"X-18","purpose":"fixture: trustlines","hash":"43574ccfbf69fed615892028a79a928ae76795373ef788b6af5acd7ddb265012","ledger":6246442}
+{"at":"2026-12-14T13:44:50.369Z","case":"X-18","purpose":"fixture: sponsored-trustline","hash":"6c9524e52c9a87f6f048659f148064cd2f9be14bf609cf41901db8ea6ebd5ff7","ledger":6246443}
+{"at":"2026-12-14T13:44:50.369Z","case":"X-18","purpose":"fixture: dust-payments","hash":"84268d4043375045ea0ff33ab327d6cb43cad5550c2d7ed7af77b60bd534d9d1","ledger":6246444}
+{"at":"2026-12-14T13:44:50.369Z","case":"X-18","purpose":"fixture: market-maker-bid","hash":"c3b02364ef406a82ab4034d41fb98b3f4d27504222d1a85fbca59c7517c3af11","ledger":6246445}
+{"at":"2026-12-14T13:44:50.369Z","case":"X-18","purpose":"fixture: offers-and-data","hash":"3df160ad8d44687d9cb4b060db6eb986d720c01babb0240ee7b1863a88b2ee1d","ledger":6246446}
+{"at":"2026-12-14T13:44:50.369Z","case":"X-18","purpose":"fixture: drain-to-minimum","hash":"d297ab5d9c1493baec9ad9dd11b1128d155d13b2d7c42b90e2a0c5f58e791254","ledger":6246447}
+
+stdout | test/testnet/sponsored-unwind.test.ts > X-18 live: a signer sponsored by the reserve sponsor is removed by the merge
+{"at":"2026-12-14T13:44:54.068Z","case":"X-18","purpose":"fixture: the reserve sponsor sponsors signer K3 on the fixture","hash":"785660238db4225def54513bb8dc9119c5c58d30de3981b97e6379980d623d4a","innerHash":"4fe15a188b4ec4e7492f2759c303c846e05e1f08bb71ebc1a547f88e647ed65c","result":"applied","ledger":6246448}
+
+stdout | test/testnet/sponsored-unwind.test.ts > X-18 live: a signer sponsored by the reserve sponsor is removed by the merge
+{"at":"2026-12-14T13:44:54.069Z","case":"X-18","sponsoredSigner":"GC27CAKDGOLUADDSWBNEN6BMXJQT7WKXZIN7AIRYQUJJSRBL4JUWWILO"}
+
+stdout | test/testnet/sponsored-unwind.test.ts > X-18 live: a signer sponsored by the reserve sponsor is removed by the merge
+{"at":"2026-12-14T13:44:54.170Z","case":"X-18","reserveSponsorBefore":{"numSponsoring":2,"balance":"10.0000000","minimumBalance":"2.0000000","ledger":6246448}}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: the boundary on the ledger (AC-E3-S4-4)
+{"at":"2026-12-14T13:45:04.241Z","case":"S-04 boundary","purpose":"probe: a merge aimed at ledger 6246450","hash":"5fca73b8406a024431d6c01f743b49e7385248e8c0b7584df7ada1eebad0f08c","innerHash":"62749336c93e4e23d416cd329d6725e43f334b1658b5e9af50d8d12c60a07c92","sequence":"26828298466099203","result":"failed","ledger":6246450,"codes":{"transaction":"tx_fee_bump_inner_failed","innerTransaction":"tx_failed","operations":["op_seq_num_too_far"]}}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: the boundary on the ledger (AC-E3-S4-4)
+{"at":"2026-12-14T13:45:08.783Z","case":"S-04 boundary close","purpose":"close tx 1 (merge), round 0, attempt 1: applied","hash":"33ea95c8be1010b4af0cb2e6b863cc4ad0071507e1b72051f8e0ce1276efcf9b","innerHash":"071237a97f3c1bbfdbe1a626747bf09323af8078116dfdf89227a7ccf8f36e4a","sequence":"26828298466099204","ledger":6246451}
+{"at":"2026-12-14T13:45:08.783Z","case":"S-04 boundary close","status":"closed","stop":null,"message":null}
+
+stdout | test/testnet/sequence-guard.test.ts > S-04 live: the boundary on the ledger (AC-E3-S4-4) > S-04, AC-E3-S4-4 live: a merge applies only from the ledger (s >> 32) + 1, where s is its sequence number
+{"at":"2026-12-14T13:45:08.784Z","case":"S-04 boundary","probeLedger":6246450,"mergeLedger":6246451,"unblocksAtLedger":6246451,"firstValidLedgerIsolated":true}
+
+ ✓  testnet  test/testnet/sequence-guard.test.ts (9 tests) 279693ms
+stdout | test/testnet/sponsored-unwind.test.ts > X-18 live: a signer sponsored by the reserve sponsor is removed by the merge
+{"at":"2026-12-14T13:45:09.437Z","case":"X-18","purpose":"close tx 1 (cleanup), round 0, attempt 1: applied","hash":"f37bb747a77aaf1bd48be6a580188d9441ba2e4599e7449f0667ae4094ac99be","innerHash":"1531bcffca66468babcedae22aeb6f9c221e1b0b59de4f7bfc88f554b1b3c5e4","ledger":6246449}
+{"at":"2026-12-14T13:45:09.437Z","case":"X-18","purpose":"close tx 2 (convert), round 0, attempt 1: applied","hash":"a3110424d0c315a6b544a186ddeb1a494e6a6c61fdeebd4d39b465033452e591","innerHash":"ceb5f85404d0d5ecb3d7f663973c535acc779679357a636b0608dd71ccf99a60","ledger":6246450}
+{"at":"2026-12-14T13:45:09.437Z","case":"X-18","purpose":"close tx 3 (merge), round 0, attempt 1: applied","hash":"ebc607b643d88bff8f6ce787f3d261d44ba08520855197a351db41bf4e67fe5f","innerHash":"26dbe721d71c7458f6bb084976ccbef5811ae08e345151dba3a539dcd4dd21d7","ledger":6246451}
+{"at":"2026-12-14T13:45:09.437Z","case":"X-18","status":"closed","recovery":{"mergedXlm":"4.0000007","reservesReturnedToSponsors":[{"sponsor":"GAWZHIOX4W5RDRF4PDB3WQFMIKHBSFFKSB475GG5JM7ZHGRSDG2IDOWD","xlm":"1.0000000","entries":["trustline SPTA:GCPPWWKMCWMIRFTYVFYBUF7AQVK3IGPRX37K4URPGAGTJ5GSZPAJPBF6","signer GC27CAKDGOLUADDSWBNEN6BMXJQT7WKXZIN7AIRYQUJJSRBL4JUWWILO"]}],"feesPaidByAccount":"0","feesPaidBySponsorStroops":1500,"sponsorsObserved":[{"sponsor":"GAWZHIOX4W5RDRF4PDB3WQFMIKHBSFFKSB475GG5JM7ZHGRSDG2IDOWD","before":{"numSponsoring":2,"balance":"10.0000000","minimumBalance":"2.0000000","ledger":6246448},"after":{"numSponsoring":0,"balance":"10.0000000","minimumBalance":"1.0000000","ledger":6246451}}]}}
+
+stdout | test/testnet/sponsored-unwind.test.ts > X-18 live: a signer sponsored by the reserve sponsor is removed by the merge
+{"at":"2026-12-14T13:45:09.546Z","case":"X-18","reserveSponsorAfter":{"numSponsoring":0,"balance":"10.0000000","minimumBalance":"1.0000000","ledger":6246451}}
+
+stdout | test/testnet/sponsored-unwind.test.ts > X-18 live: a signer sponsored by the reserve sponsor is removed by the merge > X-18: the merge transaction shows signer_sponsorship_removed
+{"at":"2026-12-14T13:45:09.597Z","case":"X-18","mergeTx":"ebc607b643d88bff8f6ce787f3d261d44ba08520855197a351db41bf4e67fe5f","sponsorshipEffects":[{"_links":{"operation":{"href":"https://horizon-testnet.stellar.org/operations/26828302761074689"},"succeeds":{"href":"https://horizon-testnet.stellar.org/effects?order=desc&cursor=26828302761074689-4"},"precedes":{"href":"https://horizon-testnet.stellar.org/effects?order=asc&cursor=26828302761074689-4"}},"id":"0026828302761074689-0000000004","paging_token":"26828302761074689-4","account":"GB4AZIDMFMNK6RAYQJ7VQFRUQCZE72BLR7GYDSALZECATZNMPKPA4CNM","type":"signer_sponsorship_removed","type_i":74,"created_at":"2026-12-14T13:45:08Z","signer":"GC27CAKDGOLUADDSWBNEN6BMXJQT7WKXZIN7AIRYQUJJSRBL4JUWWILO","former_sponsor":"GAWZHIOX4W5RDRF4PDB3WQFMIKHBSFFKSB475GG5JM7ZHGRSDG2IDOWD"}]}
+
+ ✓  testnet  test/testnet/sponsored-unwind.test.ts (9 tests) 114847ms
+stdout | test/testnet/literal-zero.test.ts > X-16: a fully sponsored account with 0.0000000 XLM (live testnet)
+{
+  "accounts": {
+    "zero": "GCGFWHGATLTMKMPM6MCW5PGTOY3NBFDNWMU7FMQJ3I7XDGD6KUYZTQAC",
+    "feeSponsor": "GB2APCDNST7KZDDFLBSHND2KBTNXJ6E7ZBOK2KM7Y2GSDFD5EDGDFVLD",
+    "reserveSponsor": "GA3QPDKCPXW32KHINCUNL4CRML7Q4IVVN7IU257UGNJ53YIFFSUE5P3Z",
+    "issuer": "GB3COTGQ4TPVDICSWWVCPUML6QAYI7WWS6HGWJH3RTRMPOAZ5IX5JDGI",
+    "destination": "GCO25AJYZLZH4NVNQSHVVLAASYRVJR5354YNBXD6KWINEEWFZZRJKNQG"
+  },
+  "hashes": [
+    {
+      "purpose": "create the reserve sponsor, the issuer and the destination",
+      "hash": "13f090bbf83b778d2e6bbbd2585bee404bfe6a91b059724dafc62a60a0934a1f",
+      "ledger": 6246453
+    },
+    {
+      "purpose": "sponsorship sandwich: create the account with startingBalance 0 and a sponsored ZTL trustline",
+      "hash": "e829a25c2d7d0af2605c6857edf9e5753b0a0bc5580cef53250a8fc478a0b35b",
+      "ledger": 6246454
+    },
+    {
+      "purpose": "close (cleanup, applied)",
+      "hash": "7ce8e5f48ad09feda5c768359659bafe79c0a85f636452b52d046ba50fc13bcc",
+      "ledger": 6246455
+    }
+  ]
+}
+
+ ✓  testnet  test/testnet/literal-zero.test.ts (3 tests) 19966ms
+   ✓ X-16: a fully sponsored account with 0.0000000 XLM (live testnet) (3)
+     ✓ X-16: the plan is closable: it removes the trustline and merges 0 XLM, and returns 1.5 XLM of reserves to the reserve sponsor 367ms
+     ✓ X-16: the close merges 0 XLM in one fee bump paid by the fee sponsor; the reserve sponsor's num_sponsoring falls by 3 (the account entry's 2 and the trustline's 1), its XLM unchanged 4521ms
+stdout | test/testnet/sponsor-serve.test.ts > sponsor serve (live testnet) > closes a fresh messy fixture with close --execute --sponsor-url: only the account's secret is read, the server signs every fee bump
+{
+  "account": "GCPYHOEBGXUTOAHME4ODKYGI47BUEJGB7WJAKLVJVWXODB2IRWKQNWGO",
+  "sponsor": "GBIJENRD7OQXSFPKLO4KW4ZJKWHD353U4RWDXWZAQTATJNREDRY2WCEU",
+  "destination": "GDPJAFLU55MWY3VTEKR2TFTRDMVQ2GMLV7Q7DZARBIX4VEH5B7UA24PT",
+  "server": "http://127.0.0.1:37417",
+  "exit": 0,
+  "status": "closed",
+  "transactions": [
+    {
+      "phase": "cleanup",
+      "result": "applied",
+      "hash": "be83c478477251159010ddb85381d45c968ee3bf8344558d163b218a4607029e",
+      "ledger": 6246453
+    },
+    {
+      "phase": "convert",
+      "result": "applied",
+      "hash": "d7193af42498106ff6d1d73b0f0b0361f800ea49bafc083f0ee2b08f74676695",
+      "ledger": 6246454
+    },
+    {
+      "phase": "merge",
+      "result": "applied",
+      "hash": "11e482b9add96a49c1e70d86eed5a372fface79a898c5b374a3218b162534aff",
+      "ledger": 6246455
+    }
+  ],
+  "audit": [
+    {
+      "decision": "signed",
+      "guard": null,
+      "hash": "be83c478477251159010ddb85381d45c968ee3bf8344558d163b218a4607029e"
+    },
+    {
+      "decision": "signed",
+      "guard": null,
+      "hash": "d7193af42498106ff6d1d73b0f0b0361f800ea49bafc083f0ee2b08f74676695"
+    },
+    {
+      "decision": "signed",
+      "guard": null,
+      "hash": "11e482b9add96a49c1e70d86eed5a372fface79a898c5b374a3218b162534aff"
+    }
+  ]
+}
+
+ ✓  testnet  test/testnet/execute-close.test.ts (1 test) 54774ms
+   ✓ executeClose (live testnet) (1)
+     ✓ closes a fresh zero-spendable messy fixture with every fee paid by the sponsor 54773ms
+ ✓  testnet  test/testnet/fee-bump-engine.test.ts (1 test) 18625ms
+   ✓ fee-bump engine (live testnet) (1)
+     ✓ submits sponsor-paid transactions from a zero-spendable account without charging it 18624ms
+stdout | test/testnet/split-signer.test.ts > split signer (live testnet) > closes a fresh messy fixture with a wallet signing for the account and the sponsor service paying
+{
+  "account": "GB2UJIOMNHNZXBZ56ZBU26L7CXYEQXA23YJTPKLMKVOR74ADZ6XWOEXB",
+  "sponsor": "GDSQJFMLN3Y64LUBRFJSBYS2XITO76GWMICWI5F35L2G6U5NG7IQ6KUW",
+  "destination": "GC4HBPJJHYCWQLMNZG7QWHYGSF4TPQ6YAGPIQUTJ5GJGS53532MTOA7V",
+  "status": "closed",
+  "transactions": [
+    {
+      "phase": "cleanup",
+      "result": "applied",
+      "hash": "ce35a6513b8d34f93f69c137b042f101bd95497ab85c269512736cdbc00f4945",
+      "ledger": 6246464
+    },
+    {
+      "phase": "convert",
+      "result": "applied",
+      "hash": "ac9784789d3d534f8a10dcd001db6d62c78428f1f1d3256a111464829d406efc",
+      "ledger": 6246465
+    },
+    {
+      "phase": "merge",
+      "result": "applied",
+      "hash": "ea00ace742a3de3af28928e6ad61597f4ee9f79fcb3843a19ab193f10ae57be7",
+      "ledger": 6246466
+    }
+  ],
+  "audit": [
+    {
+      "decision": "signed",
+      "guard": null,
+      "hash": "ce35a6513b8d34f93f69c137b042f101bd95497ab85c269512736cdbc00f4945"
+    },
+    {
+      "decision": "signed",
+      "guard": null,
+      "hash": "ac9784789d3d534f8a10dcd001db6d62c78428f1f1d3256a111464829d406efc"
+    },
+    {
+      "decision": "signed",
+      "guard": null,
+      "hash": "ea00ace742a3de3af28928e6ad61597f4ee9f79fcb3843a19ab193f10ae57be7"
+    }
+  ]
+}
+
+ ✓  testnet  test/testnet/split-signer.test.ts (1 test) 54621ms
+   ✓ split signer (live testnet) (1)
+     ✓ closes a fresh messy fixture with a wallet signing for the account and the sponsor service paying 54620ms
+stdout | test/testnet/sponsor-serve.test.ts > sponsor serve (live testnet) > closes a fresh messy fixture with a signing bundle: exported with no secret, signed elsewhere, submitted through the server; found again by inner hash
+{
+  "account": "GAECTKW44QC4557HKHSIFPGW25ZV7Y4WUCN2YXDOY5SYF2FGYBDDE7TI",
+  "sponsor": "GDE45FDESOPSVQLJL4ISWOURLAECCTZWEZ5G47AQI7J3DVIJEXZ2J5DV",
+  "destination": "GCTOH2N3IXXMLVCM34L2GYYKIAMON5QUKWAFTA5IVWOQFCX47KQ4EA6K",
+  "bundle": {
+    "transactions": 3,
+    "validUntil": "2026-12-14T14:46:08.000Z"
+  },
+  "exit": 0,
+  "status": "closed",
+  "transactions": [
+    {
+      "index": 0,
+      "result": "applied",
+      "hash": "969be8bb98c881ae533fd0a75c457ecbe0799d4b6eb3258cfb85e013a3c26e00",
+      "ledger": 6246464
+    },
+    {
+      "index": 1,
+      "result": "applied",
+      "hash": "5586af8e70e96bdd43b9ab5a40e75259ce19943f2d2373de1b5e464e20e43427",
+      "ledger": 6246465
+    },
+    {
+      "index": 2,
+      "result": "applied",
+      "hash": "2cf8bb035c0495b006fba18d75f16f20c5bea002ddbc394e4b768d54a631fc3a",
+      "ledger": 6246466
+    }
+  ],
+  "again": {
+    "exit": 0,
+    "status": "closed",
+    "appliedEarlier": [
+      {
+        "index": 0,
+        "innerHash": "3f9f8e3dc9d8bfd2c4a37a807794cdfd97f76d0722e9eb304a38231ee1a8e6bb",
+        "hash": "969be8bb98c881ae533fd0a75c457ecbe0799d4b6eb3258cfb85e013a3c26e00",
+        "ledger": 6246464
+      },
+      {
+        "index": 1,
+        "innerHash": "7c95a6d33634f9c1fc20ca48e2057567428b4518fe0c3a590a4f6ac14b6ea657",
+        "hash": "5586af8e70e96bdd43b9ab5a40e75259ce19943f2d2373de1b5e464e20e43427",
+        "ledger": 6246465
+      },
+      {
+        "index": 2,
+        "innerHash": "beb82958e125d42de8cc8847ca1693cc4ce309a7b9f306a8ba31bf0970df06af",
+        "hash": "2cf8bb035c0495b006fba18d75f16f20c5bea002ddbc394e4b768d54a631fc3a",
+        "ledger": 6246466
+      }
+    ]
+  },
+  "audit": [
+    {
+      "decision": "signed",
+      "guard": null,
+      "hash": "969be8bb98c881ae533fd0a75c457ecbe0799d4b6eb3258cfb85e013a3c26e00"
+    },
+    {
+      "decision": "signed",
+      "guard": null,
+      "hash": "5586af8e70e96bdd43b9ab5a40e75259ce19943f2d2373de1b5e464e20e43427"
+    },
+    {
+      "decision": "signed",
+      "guard": null,
+      "hash": "2cf8bb035c0495b006fba18d75f16f20c5bea002ddbc394e4b768d54a631fc3a"
+    }
+  ]
+}
+
+ ✓  testnet  test/testnet/sponsor-serve.test.ts (2 tests) 109696ms
+   ✓ sponsor serve (live testnet) (2)
+     ✓ closes a fresh messy fixture with close --execute --sponsor-url: only the account's secret is read, the server signs every fee bump 54634ms
+     ✓ closes a fresh messy fixture with a signing bundle: exported with no secret, signed elsewhere, submitted through the server; found again by inner hash 55061ms
+ ✓  testnet  test/testnet/horizon.test.ts (1 test) 263ms
+ ✓  testnet  test/testnet/fixture-messy.test.ts (1 test) 41201ms
+   ✓ messy fixture (live testnet) (1)
+     ✓ builds a fresh fixture that meets SOW Appendix B and holds zero spendable XLM 41199ms
+ ✓  testnet  test/testnet/plan-readonly.test.ts (1 test) 40965ms
+   ✓ planClose on a live fixture (testnet) (1)
+     ✓ plans a closable close and leaves the account untouched 40964ms
+
+ Test Files  13 passed (13)
+      Tests  61 passed (61)
+   Start at  13:40:28
+   Duration  397.40s (tests 100%)
+
+Post job cleanup.
+[command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/dustin/dustin --files-from manifest.txt --use-compress-program zstdmt
+Failed to save: Unable to reserve cache with key node-cache-Linux-x64-npm-19ae312bd91cd5723562bc75159c57c9171549abc8ec9348fd37863dab951dc0, another job may be creating this cache.
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/ea9e1c2e-08b7-474e-ae00-25eca171e316' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/dustin/dustin
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes

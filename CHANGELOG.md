@@ -6,7 +6,7 @@ All notable changes to `@mkaya13/stellar-dustin` are listed here. The format fol
 
 Nothing yet.
 
-## [0.2.0] - Unreleased
+## [0.2.0] - 2026-12-14
 
 The release candidate of the second Instaward ([`docs/instaward-2/README.md`](docs/instaward-2/README.md)): wallet signing, sponsor limits and the pilot kit. Prepared on 2026-12-05 on the branch `instaward-2` and not yet published; the builder publishes it from `main` with the release workflow and writes the publish date in place of "Unreleased" in the release commit ([`docs/runbooks/release-0.2.0.md`](docs/runbooks/release-0.2.0.md), step 1). It also holds the changes made on `main` after 0.1.0 (the web demo's favicon and top bar, its hosting, and the two fixes). The closing review of 2026-12-05 ([`docs/reviews/2026-12-05-instaward-2-review.md`](docs/reviews/2026-12-05-instaward-2-review.md)) was settled before this section was closed: the entries below describe the code after its fixes.
 
