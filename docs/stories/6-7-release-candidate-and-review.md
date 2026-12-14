@@ -26,7 +26,7 @@ The hub's story E6-S7 ([`../instaward-2/README.md`](../instaward-2/README.md)): 
 
      The format check and lint pass again on the final commit, which changes documents and evidence only. The review's section "Gates on the final code" has the figures.
 5. AC-E6-S7-5: **Then** 0.2.0 is on npm with its provenance.
-   - The builder's action, after the branch is on `main` ([`../runbooks/release-0.2.0.md`](../runbooks/release-0.2.0.md)): `<pending: the npm page of 0.2.0 with its provenance>`.
+   - The builder's action, after the branch is on `main` ([`../runbooks/release-0.2.0.md`](../runbooks/release-0.2.0.md)): <https://www.npmjs.com/package/@mkaya13/stellar-dustin/v/0.2.0>, published on 2026-12-14 by [the release workflow's run 49305580488](https://github.com/mkaya13/dustin/actions/runs/49305580488) from the tag `v0.2.0`; its provenance names the commit `65101c7` on `main` and `.github/workflows/release.yml`.
 
 ## Dev Agent Record
 
