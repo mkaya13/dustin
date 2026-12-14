@@ -46,6 +46,33 @@ The close itself, with its accounts, hashes, fees and Horizon records, is in [th
 
 [Frame 09](frames/09-closed.png) (the page's close list with the three hashes) is kept for the record; the cut uses the receipt instead.
 
+## The voiced version
+
+The builder recorded a voice-over on 2026-12-14, reading one line per shot. It was laid over the video on the same day; the picture, the cut and the captions are unchanged (the video stream is copied, not encoded again).
+
+| Field | Value |
+|---|---|
+| File | `dustin-wallet-close-voiced.mp4`, not in git; this is the file to upload |
+| Duration | 60.00 s; H.264 as above, with one AAC sound track |
+| SHA-256 | `2a9ac000616172e819d6994a7f9f3302a5c3d58a30cb23ff40c66efd5037df90` |
+| The recording | One take of 65.2 s. Its first 33 s are used as recorded. After that the take ran 1 to 3 s behind the picture and ended 2 s after it, so the pauses between the later lines were shortened and each line was moved to its shot. No line was sped up, slowed down or cut |
+| Loudness | Normalised to -16 LUFS, true peak -1.5 dB |
+
+Where each line falls in the voiced file, from a transcript of the final sound track:
+
+| Time | Shot | Spoken |
+|---|---|---|
+| 0.8 to 4.9 s | title | This is Dustin: closing a Stellar testnet account from the browser |
+| 6.1 to 11.4 s | explorer before | This account holds four XLM, all locked as reserve; it can't pay a single fee |
+| 12.8 to 21.0 s | plan, scrolled | Dustin plans first; every step comes with its reason, and nothing is signed yet, as the screen shows |
+| 22.7 to 26.2 s | the sponsor and its limits | A sponsor pays every fee, under limits that are published |
+| 28.6 to 32.8 s | the wallet connects; the last 4 characters | I connect my wallet and confirm the destination on the screen |
+| 33.2 to 38.5 s | the wallet's warning; Fee 0 XLM | The wallet warns there's no XLM for fees; none is needed: the sponsor pays |
+| 38.6 to 43.3 s | progress; signature 3 | The key stays in the wallet; three signatures, the last is the merge |
+| 44.1 to 48.2 s | the receipt; "Account (deleted)" | Closed; the sponsor paid, the account paid nothing, and it's gone |
+| 49.6 to 51.3 s | the merge's page | The fee source is the sponsor |
+| 52.0 to 59.8 s | end card | Dustin 0.2.0, on npm; testnet only; read the plan, then close the account |
+
 ## Where it differs from the storyboard
 
 The storyboard is in [`docs/runbooks/wallet-close-recording.md`](../../../docs/runbooks/wallet-close-recording.md) section 7.
