@@ -12,14 +12,14 @@ The SOW aims for 10 accounts, so steps 1, 4 and 5 can be repeated as often as yo
 
 Everything here happens on the Stellar **testnet**. Never use a mainnet key anywhere in this guide. Everything you create disappears at the testnet reset of **2026-12-16** ([Stellar networks](https://developers.stellar.org/docs/networks)).
 
-> **State on 2026-12-05.** Step 1 works today with the published 0.1.0. Steps 2 to 4 need 0.2.0: `dustin sponsor serve`, `--sponsor-url`, the signing bundle (story E6-S3) and the page's execute panel (E6-S4) are built on the release branch, and 0.2.0 is not on npm yet. The page's panel reaches <https://dustin-pebk.onrender.com> when the builder deploys the release branch.
+> **State on 2026-12-10.** Every step needs 0.2.0: `dustin sponsor serve`, `--sponsor-url`, the signing bundle (story E6-S3) and the page's execute panel (E6-S4). 0.2.0 is on the public repository's `dev` branch and not on npm yet, so build it as a tarball until it is (below). The page's execute panel is live on <https://dustin-pebk.onrender.com>. The first pilot ran this guide on 2026-12-10 ([its feedback](../../evidence/pilot/feedback-log.md)); the fixes it led to are in this version.
 
 ## Before you start
 
 - **Node.js 22.12 or newer**, with npm.
 - **Dustin 0.2.0.** In the commands below, `dustin` means `npx @mkaya13/stellar-dustin@0.2.0`; with the alias below you can type `dustin` directly. Until 0.2.0 is on npm, the builder gives you a release candidate in one of two ways, and says which:
-  - a tarball made with `npm pack` from the release branch: `alias dustin='npx --yes --package ./mkaya13-stellar-dustin-0.2.0.tgz dustin'`, with the file in your working directory;
-  - or a release candidate on npm under the dist-tag `next` ([release runbook](../runbooks/release-0.2.0.md)): `alias dustin='npx --yes @mkaya13/stellar-dustin@next'`.
+  - a tarball built from the public repository's `dev` branch: `git clone https://github.com/mkaya13/dustin.git`, then `npm ci` and `npm pack` in it, and the file `mkaya13-stellar-dustin-0.2.0.tgz` copied into your working directory. From that directory: `alias dustin="npx --yes --package $PWD/mkaya13-stellar-dustin-0.2.0.tgz dustin"`. Give the absolute path, as here: with a relative one (`./...`), npm looks for the file in the nearest parent directory that holds a `package.json` or a `node_modules`, and fails with `ENOENT` when there is one;
+  - or a release candidate on npm under the dist-tag `next` ([release runbook](../runbooks/release-0.2.0.md)), only if the builder has published one: `npm view @mkaya13/stellar-dustin dist-tags` lists it. Then `alias dustin='npx --yes @mkaya13/stellar-dustin@next'`.
 
   Once 0.2.0 is published:
 
@@ -35,8 +35,10 @@ Everything here happens on the Stellar **testnet**. Never use a mainnet key anyw
 ## 1. Build a messy testnet account (one command)
 
 ```bash
-npx @mkaya13/stellar-dustin fixture create --profile messy
+dustin fixture create --profile messy
 ```
+
+Use `dustin`, the 0.2.0 of the alias above: `npx @mkaya13/stellar-dustin` without a version runs the latest on npm, which is 0.1.0 until 0.2.0 is published.
 
 This funds a set of accounts from Friendbot and builds the fixture: an account with zero spendable XLM, four trustlines with dust (one of them sponsored), two open offers and a data entry. It also creates a destination, an issuer, a market maker, a reserve sponsor, and the fixture's own fee sponsor, which pays only for building the fixture. Then it checks the result.
 
@@ -54,7 +56,7 @@ Keep two addresses for the next steps, the account and the destination. You can 
 ```bash
 node -p "require('./.fixture/<id>/manifest.json').accounts.fixture"       # the account to close
 node -p "require('./.fixture/<id>/manifest.json').accounts.destination"   # where its XLM goes
-npx @mkaya13/stellar-dustin fixture verify .fixture/<id>/manifest.json    # re-check the account, read-only
+dustin fixture verify .fixture/<id>/manifest.json                         # re-check the account, read-only
 ```
 
 The fixture's own fee sponsor is **not** your sponsor. A close paid by it does not count for the pilot.
@@ -163,7 +165,9 @@ What happens:
    - Chrome 142 and later ask whether the page may reach apps on your device ([Local Network Access](https://developer.chrome.com/blog/local-network-access)): allow it for this page.
    - If your browser blocks the request outright, use the CLI path instead ([`support.md`](support.md)).
 5. In **2. The wallet that holds the account**, press **Connect Varial (formerly Freighter)**, or your wallet's button. The page checks that the wallet holds the planned account and is set to the testnet.
-6. In **3. Confirm and close**, type the last 4 characters of the destination and press **Close the account**. Approve each transaction when the wallet asks: one prompt per transaction, three for a messy fixture. The page shows each hash as it lands; **Stop the close** stops at the next safe point.
+6. In **3. Confirm and close**, type the last 4 characters of the destination and press **Close the account**. Approve each transaction when the wallet asks: one prompt per transaction, three for a messy fixture.
+   - Varial 5.53.1 may first show **INSUFFICIENT FUNDS FOR FEE** ("Your available XLM balance is not enough to pay for the transaction fee") with one button, **Got it**. The account has no spendable XLM, and it does not need any: its own fee is 0, and your sponsor pays the fee bump. Press **Got it**; the signing window that follows shows **Fee 0 XLM** on **Test Net**, and **Confirm** signs. In the run of 2026-12-10 the warning came before the first two transactions and not before the merge ([the run](../../evidence/runs/20261210T193210Z-e6-wallet-close/summary.md)).
+   - The page shows each hash as it lands; **Stop the close** stops at the next safe point.
 7. Keep the receipt: the page stores nothing, so it is gone once you leave. Under **Receipt**, open **Report JSON** and copy it into a file such as `close-<id>.json`; **As the CLI prints it** holds the same receipt as text.
 
 ## 5. Check on the explorer that your sponsor paid

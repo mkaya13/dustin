@@ -1,0 +1,52 @@
+1
+00:00:00,000 --> 00:00:05,000
+Close a Stellar testnet account from the browser. The wallet signs; a sponsor pays.
+
+2
+00:00:05,000 --> 00:00:12,000
+Zero spendable XLM: this account cannot pay a single fee.
+
+3
+00:00:12,000 --> 00:00:22,000
+Plan first. Every step says why. Nothing is signed yet.
+
+4
+00:00:22,000 --> 00:00:28,000
+A sponsor pays every fee, under published limits.
+
+5
+00:00:28,000 --> 00:00:30,500
+The wallet connects on the testnet. The page never sees a key.
+
+6
+00:00:30,500 --> 00:00:32,500
+Type the destination's last 4 characters, then close.
+
+7
+00:00:32,500 --> 00:00:35,500
+Varial warns that the account has no XLM for fees. It needs none:
+
+8
+00:00:35,500 --> 00:00:38,500
+the fee is 0 XLM for the account. The sponsor's fee bump pays it.
+
+9
+00:00:38,500 --> 00:00:41,000
+The key never leaves the wallet. It signs each transaction.
+
+10
+00:00:41,000 --> 00:00:44,000
+Three signatures in all; the third is the merge.
+
+11
+00:00:44,000 --> 00:00:49,500
+Closed. The sponsor paid; the account paid nothing.
+
+12
+00:00:49,500 --> 00:00:52,000
+The merge's fee source account is the sponsor, GAJQ...Y7VE.
+
+13
+00:00:52,000 --> 00:01:00,000
+Testnet only. Dustin 0.2.0.
+

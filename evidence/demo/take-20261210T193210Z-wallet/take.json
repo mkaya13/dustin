@@ -1,0 +1,468 @@
+{
+  "kind": "dustin-wallet-close-take",
+  "recordedOn": "2026-12-10",
+  "network": "testnet",
+  "page": "https://dustin-pebk.onrender.com",
+  "driver": "Playwright 1.63, Chromium, headless",
+  "wallet": "Varial Wallet 5.53.1",
+  "fixture": "messy-20261210T192217Z-9440c6",
+  "account": "GAHZ7LAVXD7FHBL3PCZQQHBPVSJBXLQTBVLPLR3PR2WQ5ZP75LOE5JMA",
+  "destination": "GDOFOVRZJJE5N22QBEJLR645MBBRGCNLLBWSBEOJLNTVTBG7ZCBDR3NW",
+  "note": "t is seconds since the script started; the wallet's set-up (password, network, key import) ran before 29.2 and is not on camera",
+  "log": [
+    {
+      "t": "12.2",
+      "event": "network screen",
+      "text": "Network | Current Network | Main Net | Test Net | Network settings | Main Net | Test Net | Add custom network"
+    },
+    {
+      "t": "22.3",
+      "event": "wallet ready",
+      "network": "network text not on home",
+      "head": "Account 2 | $0.00 | Add | Send | Swap | Tokens | Collectibles | You are in fullscreen mode | Note that you will need to reload this tab "
+    },
+    {
+      "t": "29.2",
+      "event": "shot",
+      "file": "001-explorer-before.png"
+    },
+    {
+      "t": "30.8",
+      "event": "shot",
+      "file": "002-explorer-before-2.png"
+    },
+    {
+      "t": "33.0",
+      "event": "shot",
+      "file": "003-page-open.png"
+    },
+    {
+      "t": "33.1",
+      "event": "shot",
+      "file": "004-page-filled.png"
+    },
+    {
+      "t": "35.5",
+      "event": "shot",
+      "file": "005-plan-top.png"
+    },
+    {
+      "t": "36.5",
+      "event": "shot",
+      "file": "006-plan-scroll-1.png"
+    },
+    {
+      "t": "37.5",
+      "event": "shot",
+      "file": "007-plan-scroll-2.png"
+    },
+    {
+      "t": "38.5",
+      "event": "shot",
+      "file": "008-plan-scroll-3.png"
+    },
+    {
+      "t": "39.5",
+      "event": "shot",
+      "file": "009-plan-scroll-4.png"
+    },
+    {
+      "t": "40.8",
+      "event": "shot",
+      "file": "010-panel-open.png"
+    },
+    {
+      "t": "51.7",
+      "event": "sponsor",
+      "text": "Connected: the demo sponsor GAJQ...Y7VE pays the fees."
+    },
+    {
+      "t": "51.8",
+      "event": "shot",
+      "file": "011-sponsor-connected.png"
+    },
+    {
+      "t": "55.2",
+      "event": "shot",
+      "file": "012-popup-connect.png"
+    },
+    {
+      "t": "55.2",
+      "event": "grant popup",
+      "text": "dustin-pebk.onrender.com |  | Connection Request |  | Allow dustin-pebk.onrender.com to view your wallet address, balance, activity and request approval for transactions | Wallet | GAHZ\u20265JMA | Network | Test Net | Only confirm if you trust this site | Cancel | Connect",
+      "buttons": [
+        "Cancel",
+        "Connect"
+      ]
+    },
+    {
+      "t": "56.3",
+      "event": "wallet",
+      "text": "Connected: Varial (formerly Freighter) holds GAHZ...5JMA and is set to the testnet."
+    },
+    {
+      "t": "56.4",
+      "event": "shot",
+      "file": "013-wallet-connected.png"
+    },
+    {
+      "t": "57.2",
+      "event": "shot",
+      "file": "014-confirm-typed.png"
+    },
+    {
+      "t": "57.2",
+      "event": "close pressed"
+    },
+    {
+      "t": "57.3",
+      "event": "shot",
+      "file": "015-progress-1.png"
+    },
+    {
+      "t": "58.8",
+      "event": "shot",
+      "file": "016-progress-2.png"
+    },
+    {
+      "t": "60.4",
+      "event": "shot",
+      "file": "017-progress-3.png"
+    },
+    {
+      "t": "61.9",
+      "event": "shot",
+      "file": "018-progress-4.png"
+    },
+    {
+      "t": "62.5",
+      "event": "sign popup 1",
+      "text": "INSUFFICIENT FUNDS FOR FEE |  | Your available XLM balance is not enough to pay for the transaction fee. |  | Got it",
+      "buttons": [
+        "Got it"
+      ]
+    },
+    {
+      "t": "62.5",
+      "event": "shot",
+      "file": "019-popup-sign-1.png"
+    },
+    {
+      "t": "63.5",
+      "event": "shot",
+      "file": "020-progress-5.png"
+    },
+    {
+      "t": "65.0",
+      "event": "after got it 1",
+      "closed": false,
+      "text": "Confirm Transaction | dustin-pebk.onrender.com | DUSTB | Remove Trustline | DUSTC | Remove Trustline | SPTA | Remove Trustline | Wallet | GAHZ\u20265JMA | Network | Test Net | Fee | 0 XLM | Memo | None | Transaction details | Cancel | Confirm",
+      "buttons": [
+        "Cancel",
+        "Confirm"
+      ]
+    },
+    {
+      "t": "65.0",
+      "event": "shot",
+      "file": "021-progress-6.png"
+    },
+    {
+      "t": "65.0",
+      "event": "shot",
+      "file": "022-popup-sign-1-after.png"
+    },
+    {
+      "t": "65.1",
+      "event": "signed",
+      "n": 1
+    },
+    {
+      "t": "66.6",
+      "event": "shot",
+      "file": "023-progress-7.png"
+    },
+    {
+      "t": "68.1",
+      "event": "shot",
+      "file": "024-progress-8.png"
+    },
+    {
+      "t": "69.7",
+      "event": "shot",
+      "file": "025-progress-9.png"
+    },
+    {
+      "t": "70.0",
+      "event": "sign popup 2",
+      "text": "INSUFFICIENT FUNDS FOR FEE |  | Your available XLM balance is not enough to pay for the transaction fee. |  | Got it",
+      "buttons": [
+        "Got it"
+      ]
+    },
+    {
+      "t": "70.1",
+      "event": "shot",
+      "file": "026-popup-sign-2.png"
+    },
+    {
+      "t": "71.2",
+      "event": "shot",
+      "file": "027-progress-10.png"
+    },
+    {
+      "t": "72.6",
+      "event": "after got it 2",
+      "closed": false,
+      "text": "Confirm Transaction | dustin-pebk.onrender.com | DUSTA | Remove Trustline | Wallet | GAHZ\u20265JMA | Network | Test Net | Fee | 0 XLM | Memo | None | Transaction details | Cancel | Confirm",
+      "buttons": [
+        "Cancel",
+        "Confirm"
+      ]
+    },
+    {
+      "t": "72.6",
+      "event": "shot",
+      "file": "028-popup-sign-2-after.png"
+    },
+    {
+      "t": "72.7",
+      "event": "signed",
+      "n": 2
+    },
+    {
+      "t": "72.8",
+      "event": "shot",
+      "file": "029-progress-11.png"
+    },
+    {
+      "t": "74.4",
+      "event": "shot",
+      "file": "030-progress-12.png"
+    },
+    {
+      "t": "75.9",
+      "event": "shot",
+      "file": "031-progress-13.png"
+    },
+    {
+      "t": "77.5",
+      "event": "shot",
+      "file": "032-progress-14.png"
+    },
+    {
+      "t": "79.0",
+      "event": "shot",
+      "file": "033-progress-15.png"
+    },
+    {
+      "t": "80.0",
+      "event": "sign popup 3",
+      "text": "Confirm Transaction | dustin-pebk.onrender.com | Wallet | GAHZ\u20265JMA | Network | Test Net | Fee | 0 XLM | Memo | None | Transaction details | Cancel | Confirm",
+      "buttons": [
+        "Cancel",
+        "Confirm"
+      ]
+    },
+    {
+      "t": "80.1",
+      "event": "shot",
+      "file": "034-popup-sign-3.png"
+    },
+    {
+      "t": "80.1",
+      "event": "signed",
+      "n": 3
+    },
+    {
+      "t": "80.6",
+      "event": "shot",
+      "file": "035-progress-16.png"
+    },
+    {
+      "t": "82.1",
+      "event": "shot",
+      "file": "036-progress-17.png"
+    },
+    {
+      "t": "82.4",
+      "event": "console error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "t": "83.7",
+      "event": "shot",
+      "file": "037-progress-18.png"
+    },
+    {
+      "t": "85.3",
+      "event": "shot",
+      "file": "038-progress-19.png"
+    },
+    {
+      "t": "86.8",
+      "event": "shot",
+      "file": "039-progress-20.png"
+    },
+    {
+      "t": "88.4",
+      "event": "shot",
+      "file": "040-progress-21.png"
+    },
+    {
+      "t": "89.9",
+      "event": "shot",
+      "file": "041-progress-22.png"
+    },
+    {
+      "t": "91.4",
+      "event": "shot",
+      "file": "042-progress-23.png"
+    },
+    {
+      "t": "93.0",
+      "event": "shot",
+      "file": "043-progress-24.png"
+    },
+    {
+      "t": "94.5",
+      "event": "shot",
+      "file": "044-progress-25.png"
+    },
+    {
+      "t": "96.1",
+      "event": "shot",
+      "file": "045-progress-26.png"
+    },
+    {
+      "t": "97.6",
+      "event": "shot",
+      "file": "046-progress-27.png"
+    },
+    {
+      "t": "99.2",
+      "event": "shot",
+      "file": "047-progress-28.png"
+    },
+    {
+      "t": "100.8",
+      "event": "shot",
+      "file": "048-progress-29.png"
+    },
+    {
+      "t": "102.3",
+      "event": "shot",
+      "file": "049-progress-30.png"
+    },
+    {
+      "t": "103.9",
+      "event": "shot",
+      "file": "050-progress-31.png"
+    },
+    {
+      "t": "105.5",
+      "event": "shot",
+      "file": "051-progress-32.png"
+    },
+    {
+      "t": "107.0",
+      "event": "shot",
+      "file": "052-progress-33.png"
+    },
+    {
+      "t": "108.6",
+      "event": "shot",
+      "file": "053-progress-34.png"
+    },
+    {
+      "t": "110.2",
+      "event": "shot",
+      "file": "054-progress-35.png"
+    },
+    {
+      "t": "111.7",
+      "event": "shot",
+      "file": "055-progress-36.png"
+    },
+    {
+      "t": "113.3",
+      "event": "shot",
+      "file": "056-progress-37.png"
+    },
+    {
+      "t": "114.9",
+      "event": "shot",
+      "file": "057-progress-38.png"
+    },
+    {
+      "t": "116.5",
+      "event": "shot",
+      "file": "058-progress-39.png"
+    },
+    {
+      "t": "118.0",
+      "event": "shot",
+      "file": "059-progress-40.png"
+    },
+    {
+      "t": "119.6",
+      "event": "shot",
+      "file": "060-progress-41.png"
+    },
+    {
+      "t": "121.2",
+      "event": "shot",
+      "file": "061-progress-42.png"
+    },
+    {
+      "t": "122.8",
+      "event": "shot",
+      "file": "062-progress-43.png"
+    },
+    {
+      "t": "124.3",
+      "event": "shot",
+      "file": "063-progress-44.png"
+    },
+    {
+      "t": "125.9",
+      "event": "shot",
+      "file": "064-progress-45.png"
+    },
+    {
+      "t": "128.9",
+      "event": "closed",
+      "status": "CLOSED: The account is closed: Horizon answers 404 for GAHZ7LAVXD7FHBL3PCZQQHBPVSJBXLQTBVLPLR3PR2WQ5ZP75LOE5JMA."
+    },
+    {
+      "t": "129.0",
+      "event": "shot",
+      "file": "065-closed.png"
+    },
+    {
+      "t": "129.1",
+      "event": "shot",
+      "file": "066-receipt.png"
+    },
+    {
+      "t": "129.3",
+      "event": "shot",
+      "file": "067-receipt-audit.png"
+    },
+    {
+      "t": "130.3",
+      "event": "console error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "t": "130.3",
+      "event": "console error",
+      "text": "s: Not Found\n    at _handleNetworkError (https://stellar.expert/768.b9f086b5335127774b85241c1c5639f0.js:1:109449)\n    at async De.loadAccount (https://stellar.expert/768.b9f086b5335127774b85241c1c5639"
+    },
+    {
+      "t": "135.7",
+      "event": "shot",
+      "file": "068-explorer-after.png"
+    }
+  ]
+}

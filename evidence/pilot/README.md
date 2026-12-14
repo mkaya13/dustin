@@ -7,22 +7,21 @@ This folder holds the evidence for Deliverable 3 of the second Instaward's SOW (
 - the call notes, summarised without names (the full notes go to the chapter lead directly);
 - the link to a recording of one demo session.
 
-**State on 2026-12-09: the conversations and the recorded sessions are in; the pilot is not.**
+**State on 2026-12-10: the pilot, the conversations and the recorded sessions are in; the calls with teams on the fixed questions are not.**
 
 - **Conversations:** five, held in 2026-11 about 0.1.0 and the plan-only page, are summarised in [`call-notes.md`](call-notes.md). They were not calls with the fixed questions, and no team of the candidate list was called.
 - **Recorded sessions:** two, with a developer outside the project, are linked [below](#the-recorded-demo-sessions). They show 0.1.0 and the plan-only page, before wallet signing existed.
-- **Pilot:** no developer outside the project has closed an account with their own sponsor key, and no feedback form has come back. The builder's own run of the pilot guide is recorded [below](#the-builders-rehearsal-of-the-pilot-guide); it is not a pilot close and is not counted as one.
-
-A table that is empty is empty on purpose. Nothing is filled in until it has happened.
+- **Pilot:** one developer outside the project, P1, ran the pilot on 2026-12-10. On the CLI path, P1 closed 10 messy testnet accounts with their own sponsor key, which paid every fee: 30 transactions, 15,000 stroops in all. The closes are [below](#the-pilots-closes), the run's record is in [`p1/`](p1/summary.md), and P1's feedback is summarised, with their consent, in the [feedback log](feedback-log.md). The builder's own run of the pilot guide is recorded [below](#the-builders-rehearsal-of-the-pilot-guide); it is not a pilot close and is not counted as one.
 
 ## What goes where
 
 | File | What it holds | Written by | State |
 |---|---|---|---|
-| [`feedback-log.md`](feedback-log.md) | One row per pilot session: what the pilot developer ran, what worked, what they hit, what changed in the guide or the code. A summary without names, with consent | the builder, after each session ([support guide](../../docs/pilot/support.md#after-each-pilot-session)) | no entries yet |
+| [`feedback-log.md`](feedback-log.md) | One row per pilot session: what the pilot developer ran, what worked, what they hit, what changed in the guide or the code. A summary without names, with consent | the builder, after each session ([support guide](../../docs/pilot/support.md#after-each-pilot-session)) | one entry, P1 |
 | [`call-notes.md`](call-notes.md) | One summary per conversation, without names | the builder | five entries, from the conversations of 2026-11 |
-| `closes/<n>/` (one folder per pilot close, created when it happens) | `summary.md` (the accounts, the hashes, the explorer and Horizon links); Horizon's record of each transaction, `tx-<k>.json`; the closed account's 404, `account-after.json`; the close report if the CLI wrote one | the builder or the agent, from the hashes the pilot developer sends | no closes yet |
-| This page | The table of the pilot's closes, the builder's rehearsal and the links to the recorded demo sessions | the builder or the agent | the sessions and the rehearsal are in; no pilot close |
+| `closes/<n>/` (one folder per pilot close, created when it happens) | `summary.md` (the accounts, the hashes, the explorer and Horizon links); Horizon's record of each transaction, `tx-<k>.json`; the closed account's 404, `account-after.json`; the close report if the CLI wrote one | the builder or the agent, from the hashes the pilot developer sends | ten closes, by P1 |
+| [`p1/`](p1/summary.md) | P1's record of the run: its summary (the version, the sponsor, every close, the errors met, what in the guide was wrong or unclear), the sponsor's start-up output, `GET /info` before and after, the sponsor's account before and after, the secret scan and the two scripts that ran the closes. P1's feedback form itself is not committed | the pilot developer, copied by the builder | in |
+| This page | The table of the pilot's closes, the builder's rehearsal and the links to the recorded demo sessions | the builder or the agent | the pilot's closes, the sessions and the rehearsal are in |
 
 ## The pilot's closes
 
@@ -30,8 +29,18 @@ Each row is a close by a developer outside the project, on testnet, with their o
 
 | # | Date | Path (CLI, page and wallet, or bundle) | Closed account | Pilot's sponsor (`fee_account`) | Transactions | Result | Record |
 |---|---|---|---|---|---|---|---|
+| 1 | 2026-12-10 | CLI, `--sponsor-url` | [`GD4WIDM4KK3XE25MRZF7OCRJF6TSZIS35O54JUHXAJU5MPWLHOABO3GD`](https://stellar.expert/explorer/testnet/account/GD4WIDM4KK3XE25MRZF7OCRJF6TSZIS35O54JUHXAJU5MPWLHOABO3GD) | `GCSZSTXD5TXRR6LKZY2XTI67EY56GWVTFBHERNRBS7JSFM45OOWT55CG` | 3, all successful, 1,500 stroops in fees | Closed; Horizon answers 404 for the account | [`closes/1/`](closes/1/summary.md) |
+| 2 | 2026-12-10 | CLI, `--sponsor-url` | [`GAOPAYY6X4JHARKQE4TR67SSXUZFD2X6EUVAYZN4LY453ZQH7CYLGHM5`](https://stellar.expert/explorer/testnet/account/GAOPAYY6X4JHARKQE4TR67SSXUZFD2X6EUVAYZN4LY453ZQH7CYLGHM5) | `GCSZSTXD5TXRR6LKZY2XTI67EY56GWVTFBHERNRBS7JSFM45OOWT55CG` | 3, all successful, 1,500 stroops in fees | Closed; Horizon answers 404 for the account | [`closes/2/`](closes/2/summary.md) |
+| 3 | 2026-12-10 | CLI, `--sponsor-url` | [`GCJFAWTJJRMC6IWPK6AGR7L46Q6QA432ACE74D7R7HCUIVWN5POCZA3K`](https://stellar.expert/explorer/testnet/account/GCJFAWTJJRMC6IWPK6AGR7L46Q6QA432ACE74D7R7HCUIVWN5POCZA3K) | `GCSZSTXD5TXRR6LKZY2XTI67EY56GWVTFBHERNRBS7JSFM45OOWT55CG` | 3, all successful, 1,500 stroops in fees | Closed; Horizon answers 404 for the account | [`closes/3/`](closes/3/summary.md) |
+| 4 | 2026-12-10 | CLI, `--sponsor-url` | [`GBMHJKIKXR4I77NWZKWZ2LG7LCA4JZKKGZSKOAH6DZKK4YGQDQMY7UHK`](https://stellar.expert/explorer/testnet/account/GBMHJKIKXR4I77NWZKWZ2LG7LCA4JZKKGZSKOAH6DZKK4YGQDQMY7UHK) | `GCSZSTXD5TXRR6LKZY2XTI67EY56GWVTFBHERNRBS7JSFM45OOWT55CG` | 3, all successful, 1,500 stroops in fees | Closed; Horizon answers 404 for the account | [`closes/4/`](closes/4/summary.md) |
+| 5 | 2026-12-10 | CLI, `--sponsor-url` | [`GDSZGXA6AFJIIAVYX7N5Y2YZ4UCLRTJ2G5CLDMVYHGBB2CURWXPLLKDA`](https://stellar.expert/explorer/testnet/account/GDSZGXA6AFJIIAVYX7N5Y2YZ4UCLRTJ2G5CLDMVYHGBB2CURWXPLLKDA) | `GCSZSTXD5TXRR6LKZY2XTI67EY56GWVTFBHERNRBS7JSFM45OOWT55CG` | 3, all successful, 1,500 stroops in fees | Closed; Horizon answers 404 for the account | [`closes/5/`](closes/5/summary.md) |
+| 6 | 2026-12-10 | CLI, `--sponsor-url` | [`GDDZV4U4JV3CV57W2AO7OGOXEJAVOP6YYB3MITVUWNZGYVISSN6MHH7P`](https://stellar.expert/explorer/testnet/account/GDDZV4U4JV3CV57W2AO7OGOXEJAVOP6YYB3MITVUWNZGYVISSN6MHH7P) | `GCSZSTXD5TXRR6LKZY2XTI67EY56GWVTFBHERNRBS7JSFM45OOWT55CG` | 3, all successful, 1,500 stroops in fees | Closed; Horizon answers 404 for the account | [`closes/6/`](closes/6/summary.md) |
+| 7 | 2026-12-10 | CLI, `--sponsor-url` | [`GA5SCVBGIW5T3YNXMET4WF2YNYFTES6J4SZHIIIHVISEWVJMI24H4X42`](https://stellar.expert/explorer/testnet/account/GA5SCVBGIW5T3YNXMET4WF2YNYFTES6J4SZHIIIHVISEWVJMI24H4X42) | `GCSZSTXD5TXRR6LKZY2XTI67EY56GWVTFBHERNRBS7JSFM45OOWT55CG` | 3, all successful, 1,500 stroops in fees | Closed; Horizon answers 404 for the account | [`closes/7/`](closes/7/summary.md) |
+| 8 | 2026-12-10 | CLI, `--sponsor-url` | [`GA66DHJESONSK6455CTP7BLTCHDIQ6ONL7AXOKWI4RCHHRZZIRYG5YDQ`](https://stellar.expert/explorer/testnet/account/GA66DHJESONSK6455CTP7BLTCHDIQ6ONL7AXOKWI4RCHHRZZIRYG5YDQ) | `GCSZSTXD5TXRR6LKZY2XTI67EY56GWVTFBHERNRBS7JSFM45OOWT55CG` | 3, all successful, 1,500 stroops in fees | Closed; Horizon answers 404 for the account | [`closes/8/`](closes/8/summary.md) |
+| 9 | 2026-12-10 | CLI, `--sponsor-url` | [`GDWS6L22H24OVA4CM7P4MFURUYFFW4M5RCJPE37ANZMUPS4GYQ7PFTZH`](https://stellar.expert/explorer/testnet/account/GDWS6L22H24OVA4CM7P4MFURUYFFW4M5RCJPE37ANZMUPS4GYQ7PFTZH) | `GCSZSTXD5TXRR6LKZY2XTI67EY56GWVTFBHERNRBS7JSFM45OOWT55CG` | 3, all successful, 1,500 stroops in fees | Closed; Horizon answers 404 for the account | [`closes/9/`](closes/9/summary.md) |
+| 10 | 2026-12-10 | CLI, `--sponsor-url` | [`GB2AV4XTPZ3OSX6NANOJ5SUPO2JD4JJVZKHVSOBHEKMGBYLUDULQ4BAH`](https://stellar.expert/explorer/testnet/account/GB2AV4XTPZ3OSX6NANOJ5SUPO2JD4JJVZKHVSOBHEKMGBYLUDULQ4BAH) | `GCSZSTXD5TXRR6LKZY2XTI67EY56GWVTFBHERNRBS7JSFM45OOWT55CG` | 3, all successful, 1,500 stroops in fees | Closed; Horizon answers 404 for the account | [`closes/10/`](closes/10/summary.md) |
 
-No entries: no developer outside the project has run the pilot.
+Ten accounts of the SOW's ten. Every one of the 30 transactions succeeded, with P1's sponsor as `fee_account` and the closed account as `source_account`. P1's sponsor paid 15,000 stroops in all. Its balance fell from 10000.0000000 to 9999.9985000 XLM, exactly that sum ([`p1/sponsor-before.json`](p1/sponsor-before.json), [`p1/sponsor-after.json`](p1/sponsor-after.json)). Its audit log has one `signed` line per transaction and no refusal.
 
 ## The builder's rehearsal of the pilot guide
 

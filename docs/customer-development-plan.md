@@ -83,33 +83,33 @@ Five conversations held by the builder in 2026-11, before this Instaward's calls
 
 ## What this round taught us (week 4)
 
-Written on 2026-12-09 from the [call notes](../evidence/pilot/call-notes.md) and the [feedback log](../evidence/pilot/feedback-log.md), and from nothing else.
+Written on 2026-12-09 from the [call notes](../evidence/pilot/call-notes.md) and the [feedback log](../evidence/pilot/feedback-log.md), and from nothing else. Updated on 2026-12-10 with the pilot (P1) and the invitations to the ten candidate teams.
 
-**What the round was, against what it planned.** The plan was five calls with teams, on fixed questions, and a pilot by an outside developer. What happened is less:
+**What the round was, against what it planned.** The plan was five calls with teams, on fixed questions, and a pilot by an outside developer. The pilot ran; the calls did not:
 
-| Measure | Target | Result on 2026-12-09 |
+| Measure | Target | Result on 2026-12-10 |
 |---|---|---|
-| Teams talked to with the fixed questions | at least 5 | 0. Five individuals gave feedback in 2026-11, before the questions were written (C-01 to C-05) |
+| Teams talked to with the fixed questions | at least 5 | 0. The ten candidate teams were invited on 2026-12-10, and none replied. Five individuals gave feedback in 2026-11, before the questions were written (C-01 to C-05) |
 | Segments covered | 4 | 0 of the four: none of the five spoke for a wallet, an onboarding SDK, an anchor or a bootcamp organiser |
-| Developers outside the project who ran Dustin with their own sponsor key | at least 1 | 0 |
-| Accounts closed with a pilot's own sponsor as `fee_account` | aiming for 10 | 0 |
-| Written feedback from a pilot | at least 1 | 0 |
+| Developers outside the project who ran Dustin with their own sponsor key | at least 1 | 1, P1 ([feedback log](../evidence/pilot/feedback-log.md)) |
+| Accounts closed with a pilot's own sponsor as `fee_account` | aiming for 10 | 10 ([the closes](../evidence/pilot/README.md#the-pilots-closes)) |
+| Written feedback from a pilot | at least 1 | 1, P1's feedback form |
 | Recorded sessions with an outside developer | 1 | 2, both on 0.1.0 and the plan-only page ([links](../evidence/pilot/README.md#the-recorded-demo-sessions)) |
 
-So no hypothesis below was tested the way its "wrong if" line asks. What follows is what five conversations suggest, and no more.
+So one hypothesis below, H4, was tested, once. The rest is what five conversations and one pilot suggest, and no more.
 
 ### Hypotheses held or refuted
 
 | # | Verdict | What the notes say |
 |---|---|---|
-| H1, key handling blocks adoption | Not tested; one voice for it | C-04 called any tool that touches a secret key a risk and named the page's refusal to ask for one as the right design. No team was asked questions 7 and 9, and no pilot developer chose a path |
+| H1, key handling blocks adoption | Not tested; one voice for it | C-04 called any tool that touches a secret key a risk and named the page's refusal to ask for one as the right design. No team was asked questions 7 and 9. The pilot developer used the CLI path, with each key in its command's environment |
 | H2, no fee-paying key without limits | Not tested; one voice for it | C-04 asked how the sponsor's key is protected and for documentation of its management. Nobody who sponsors fees was asked |
 | H3, leftover accounts are a recurring cost | Not tested against its threshold | C-01, C-02 and C-05 described abandoned accounts piling up, and C-01 named the support questions they cause. All three spoke of testnet accounts, where nothing of value is locked, and none spoke for a team |
-| H4, an outside developer can close an account from the guide alone | Not tested | No pilot ran. The builder's rehearsal shows that the guide's commands work, which is not the same claim |
+| H4, an outside developer can close an account from the guide alone | Held once, on the CLI path | P1 closed 10 accounts with their own sponsor key, following the guide and the run instructions sent with it. The run met three faults in the guide, none of which stopped it; all three are fixed ([feedback log](../evidence/pilot/feedback-log.md), row 1). One developer and one path: the page with a wallet was not part of the pilot |
 | H5, someone would pay for a part of it | Not tested | Nobody was asked question 14, and nobody raised payment unasked |
 | H6, bootcamp organisers want a scripted teardown | Not tested | No organiser was asked. C-02's wish for a cleanup step at the end of a test run points the same way, from a different seat |
 
-Nothing was refuted, and nothing held.
+Nothing was refuted. H4 held once.
 
 ### What surprised us
 
@@ -117,12 +117,14 @@ Nothing was refuted, and nothing held.
 - **Mainnet came up twice in five conversations** (C-01, C-05), unprompted, as the first request. Testnet-only reads as a demo to the people asked.
 - **The requests were about running it at scale:** a batch mode and a run without prompts (C-02), usage metrics and a list of users (C-05). These are an operator's needs, not a single user's.
 - **The plan's reasons taught someone the ledger** (C-03). The plan output works as documentation for a beginner, which nobody designed it for.
+- **The pilot's hardest step was getting 0.2.0, not closing.** P1 named the npm installation as the longest and most confusing part, and the run met an npm path failure before Dustin ran at all. Every close then ran without a failure.
+- **The pilot developer wants a front end.** To P1, Dustin looks like an npm package only, which is what would stop an integration, and it is "a hard project to explain". P1 would use it again, mostly because they hold many wallets.
 - **Every problem described was a testnet problem.** A testnet reset removes it without any tool. Whether the same people would describe a mainnet cost was not asked.
 
 ### What changes next
 
-- **Hold the round that was planned.** The fixed questions and the ten candidate teams are written and unused. Nothing else on this list should be built on five conversations alone.
-- **Run the pilot on 0.2.0.** The guide, the feedback form and the support page are ready; the testnet reset of 2026-12-16 means a pilot after that day starts from new fixtures, which one command builds.
+- **Hold the round that was planned.** The fixed questions are written and unused. The ten candidate teams were invited on 2026-12-10, and none has replied; the invitations stay open. Nothing else on this list should be built on five conversations and one pilot alone.
+- **Widen the pilot.** P1 ran the CLI path only. The next pilots should take the page with a wallet, and more developers. Publishing 0.2.0 on npm removes the step P1 found hardest. The testnet reset of 2026-12-16 means a pilot after that day starts from new fixtures, which one command builds.
 - **A batch mode is the most concrete request not yet met** (C-02), and it is hypothesis H6's product. It waits for one organiser or operator to confirm it.
 - **Mainnet stays behind its [readiness gate](next-steps/mainnet-readiness.md).** Two requests do not change what must be true first, but they say what a wallet will ask before anything else.
 - **No hosted relay.** Nobody asked for one, and the SOW's rule stands: it is not built before someone does.
