@@ -61,6 +61,15 @@ The public history of the repository was republished on 2026-10-10. The runs cit
 
 `a2e3605` (`a2e36054b7422d89da83b8c15875a0a08b27c917`) is the commit npm recorded for `@mkaya13/stellar-dustin` 0.1.0 and the commit of the tag `v0.1.0`.
 
+## The CI screenshots of the 0.2.0 code (second Instaward)
+
+Two screenshots of GitHub Actions run pages on `main` at `b9a472b`, the merge of the second Instaward's work, taken on 2026-12-14 with a headless browser that was not signed in, so each frame is the public page and nothing else.
+
+| Run | File | What the frame shows |
+|---|---|---|
+| [CI, run 49299180061](https://github.com/mkaya13/dustin/actions/runs/49299180061) | [`ci-run-49299180061.png`](ci-run-49299180061.png) | The run's title ("Merge pull request #13 from mkaya13/dev #23"), the status "Success", the commit `b9a472b` on `main`, and the four jobs green: the offline tier on Node 22.12.0, 22 and 24, and the web demo |
+| [Testnet tier, run 49299427717](https://github.com/mkaya13/dustin/actions/runs/49299427717) | [`ci-run-49299427717.png`](ci-run-49299427717.png) | The live tier dispatched by hand on `main`, status "Success". Its complete log is [`testnet-ci-49299427717.txt`](testnet-ci-49299427717.txt): 13 files, 61 tests, 397.40 s |
+
 ## The CI screenshot
 
 A screenshot of a GitHub Actions run page, taken by the builder in a browser, completes story E4-S3 (PRD decision D-16). Its place is this directory, and its name is `ci-run-<run id>.png`, after the number at the end of the run's URL.
