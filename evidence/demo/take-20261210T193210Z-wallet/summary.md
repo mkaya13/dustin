@@ -23,7 +23,7 @@ The close itself, with its accounts, hashes, fees and Horizon records, is in [th
 | Size | 1920 x 1080, H.264, 30 frames per second, no sound; 12,926,317 bytes |
 | SHA-256 | `65f810b3b81ba2dd3eaa47b455ce674542dbd26659f6f205264c63061b9baf42` |
 | Captions | burned in on a band at the bottom, and [`dustin-wallet-close.srt`](dustin-wallet-close.srt) |
-| YouTube | pending: the link goes here, in Deliverable 1 of [`evidence/instaward-2/README.md`](../../instaward-2/README.md) and in [`evidence/demo/README.md`](../README.md) once the channel's owner uploads it |
+| YouTube | <https://www.youtube.com/watch?v=fs1WzzXedf8>, the voiced version (below), uploaded by the builder on 2026-12-15 to the first video's channel; public, 60 s. The link is also in Deliverable 1 of [`evidence/instaward-2/README.md`](../../instaward-2/README.md) and in [`evidence/demo/README.md`](../README.md#the-second-video-the-close-from-a-wallet) |
 
 ## The cut
 
@@ -52,7 +52,7 @@ The builder recorded a voice-over on 2026-12-14, reading one line per shot. It w
 
 | Field | Value |
 |---|---|
-| File | `dustin-wallet-close-voiced.mp4`, not in git; this is the file to upload |
+| File | `dustin-wallet-close-voiced.mp4`, not in git; this is the file that was uploaded |
 | Duration | 60.00 s; H.264 as above, with one AAC sound track |
 | SHA-256 | `2a9ac000616172e819d6994a7f9f3302a5c3d58a30cb23ff40c66efd5037df90` |
 | The recording | One take of 65.2 s. Its first 33 s are used as recorded. After that the take ran 1 to 3 s behind the picture and ended 2 s after it, so the pauses between the later lines were shortened and each line was moved to its shot. No line was sped up, slowed down or cut |

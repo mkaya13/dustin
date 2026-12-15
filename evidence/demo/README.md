@@ -20,6 +20,10 @@ SOW Deliverable 2 and the documentation row of SOW 6.1 ask for a 60-second video
 
 ![The close from the typed confirmation to the receipt](dustin-demo.gif)
 
+## The second video: the close from a wallet
+
+The second Instaward's 60-second video shows a close from the hosted page, each transaction signed in the Varial wallet and every fee paid by the sponsor: <https://www.youtube.com/watch?v=fs1WzzXedf8>, uploaded by the builder on 2026-12-15 to the same channel, with the builder's voice-over. It was cut from the screenshots of a real testnet close of 2026-12-10 that a script drove, and it says so on its end card. Its record, with the file's SHA-256, the cut and the voice-over's timetable, is [`take-20261210T193210Z-wallet/summary.md`](take-20261210T193210Z-wallet/summary.md); the close itself is [`../runs/20261210T193210Z-e6-wallet-close/summary.md`](../runs/20261210T193210Z-e6-wallet-close/summary.md).
+
 ## The earlier takes
 
 The take of 2026-09-30 ([`take-20260930T170141Z/summary.md`](take-20260930T170141Z/summary.md)) showed the same close on fixture `messy-20260930T170147Z-b5d6bd` with StellarExpert's pages (59.80 s, SHA-256 `6d2fe4c0afc2be94cb2b5cf056fcda4c1bb5a314a34903d87cda13b8538740dc`); its video file is not in the working copy the hosted take was made from. The take of 2026-09-29 ([`take-20260929T184550Z/summary.md`](take-20260929T184550Z/summary.md)) showed the same close on another fresh fixture, with its browser shots from Stellar Explorer (https://testnet.steexp.com) and Horizon, because StellarExpert's testnet explorer had stopped ingesting ledgers that day. Its video is kept, not in git, as `evidence/demo/dustin-demo-60s-take-20260929T184550Z.mp4` on the machine that made it (14,290,298 bytes, 59.80 s, SHA-256 `7de0640d94ccc669efa14fdcc3d46af177874a79eaa76152c2f5ca16cdbc2f1b`); its captions and GIF moved into its take directory on 2026-09-30. It stays usable if the builder prefers it.
