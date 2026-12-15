@@ -33,7 +33,7 @@ For the builder to send once the steps below are done. The message submits the e
 > - Repository: <https://github.com/mkaya13/dustin>
 > - The npm package 0.2.0, with its provenance: <https://www.npmjs.com/package/@mkaya13/stellar-dustin/v/0.2.0>
 > - The evidence package, mapped row by row to the SOW (6.1, 6.2 and the tracker): <https://github.com/mkaya13/dustin/blob/main/evidence/instaward-2/README.md>
-> - The 60-second video of a close from the browser, signed in a wallet: `<pending: the YouTube link of the wallet-close video>`
+> - The 60-second video of a close from the browser, signed in a wallet: <https://www.youtube.com/watch?v=fs1WzzXedf8>
 >
 > **The three deliverables of SOW 6.1:**
 >
@@ -79,7 +79,7 @@ For the builder to send once the steps below are done. The message submits the e
 > - Depo: <https://github.com/mkaya13/dustin>
 > - Kaynağı doğrulanabilir (provenance) 0.2.0 npm paketi: <https://www.npmjs.com/package/@mkaya13/stellar-dustin/v/0.2.0>
 > - SOW'a satır satır eşlenmiş kanıt paketi (6.1, 6.2 ve takip tablosu): <https://github.com/mkaya13/dustin/blob/main/evidence/instaward-2/README.md>
-> - Tarayıcıdan, cüzdanla imzalanarak yapılan bir kapanışın 60 saniyelik videosu: `<pending: the YouTube link of the wallet-close video>`
+> - Tarayıcıdan, cüzdanla imzalanarak yapılan bir kapanışın 60 saniyelik videosu: <https://www.youtube.com/watch?v=fs1WzzXedf8>
 >
 > **SOW 6.1'in üç teslimatı:**
 >
